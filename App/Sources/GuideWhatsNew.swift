@@ -9,14 +9,22 @@ enum WhatsNewList {
         WhatsNewVersion(number: "0.1", date: "7 December 2026", groups: [
             WhatsNewGroup(title: "The whole app, first version", lines: [
                 "AMS Dive Log is new: a logbook for scuba diving and freediving on iPhone, iPad and Mac.",
-                "The look is always deep blue; the only colour that means something is the water of a dive.",
+                "The page is always deep blue; everything on it is in strong, full colour.",
                 "Your data lives in iCloud and syncs between your devices; every device also keeps its own full copy.",
             ]),
+            WhatsNewGroup(title: "The look", lines: [
+                "Full colour: every part of the app has its own colour, on its tile, its headings, its buttons and its cards.",
+                "A large icon for every field and every fact: food, temperature, feeling, waves, breath and so on, each in its own colour.",
+                "These colours are decoration. The round dot still means the water of a dive, and the golden star, \"To check\", \"Overdue\" and \"Private\" keep one meaning each; see \"Signs in this app\".",
+                "Tighter pages: less padding, so more fits on the screen.",
+                "Numbers and records have big coloured figures, coloured charts and numbered top lists.",
+                "Settings, Print or share and Import start every row with a large coloured icon.",
+            ]),
             WhatsNewGroup(title: "The board", lines: [
-                "One tile for each part; press and hold a tile and drag to put them in your order.",
+                "One full-colour tile for each part; press and hold a tile and drag to put them in your order.",
                 "Settings can hide tiles you do not use.",
                 "\"On this day\" shows dives from earlier years on this day.",
-                "Log a dive: a full-colour button for a scuba dive or a freediving session.",
+                "Two big buttons: Log a dive (royal blue) and Log freediving (pink).",
                 "iPad and Mac show the parts in a list at the side.",
             ]),
             WhatsNewGroup(title: "Scuba dives", lines: [
@@ -24,7 +32,7 @@ enum WhatsNewList {
                 "A new dive starts from your last dive in the same water.",
                 "Two divers in one form: the second diver's depth, time, stops and gas are copied from the first.",
                 "Calculated lines: MOD, pO2, END, air use and OTU, each marked \"calculated\"; air use can be typed over.",
-                "Stars for round numbers, firsts and the ones you set by hand.",
+                "Golden stars for round numbers, firsts and the ones you set by hand.",
                 "How complete a dive is: only a number or date, basic, or full.",
                 "\"To check\" marks a best guess; press Checked when you have looked.",
                 "Wet notes: photograph the page and the phone reads it into empty fields.",
@@ -45,7 +53,7 @@ enum WhatsNewList {
             ]),
             WhatsNewGroup(title: "Stories and people", lines: [
                 "Highlights with a map, a book, a journal, photos and links; stars join them by themselves.",
-                "Dive sites on a list and a map, coloured by water.",
+                "Dive sites on a list and a map; the pins show the water.",
                 "Sea life, people and trips.",
             ]),
             WhatsNewGroup(title: "Papers and career", lines: [
@@ -59,7 +67,7 @@ enum WhatsNewList {
                 "Due soon: overdue, the next 60 days and later, with reminders on this device.",
             ]),
             WhatsNewGroup(title: "Numbers, print and medical", lines: [
-                "Numbers and records with calm sentences and charts.",
+                "Numbers and records with calm sentences and charts: by water, each bar has the colour of its water.",
                 "Print or share a dive, a highlight, a site, certificates and the instructor record as a PDF.",
                 "Emergency card always open; medical notes locked with the device's unlock.",
             ]),

@@ -21,12 +21,12 @@ struct ImportProfileBody: View {
     @State private var slots: [ProfileSlot] = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(slots) { slot in
                 switch slot.state {
                 case .ready(let p): ProfileCard(profile: p).accessibilityIdentifier("import.profile")
                 case .waiting:
-                    Card { Label("Still coming from iCloud. The depth curve shows when the file is here.", systemImage: "icloud.and.arrow.down").font(.subheadline).foregroundStyle(Look.quiet) }
+                    Card { HStack(spacing: 8) { IconBadge(symbol: "icloud.and.arrow.down.fill", tint: .sky, size: 34); Text("Still coming from iCloud. The depth curve shows when the file is here.").font(.subheadline) } }
                         .accessibilityIdentifier("import.profile.waiting")
                 case .loading, .none: EmptyView()
                 }
@@ -72,10 +72,10 @@ private struct ProfileCard: View {
             Text(profile.summary).font(.subheadline).foregroundStyle(Look.quiet)
             Chart {
                 ForEach(Array(profile.points.enumerated()), id: \.offset) { _, s in
-                    AreaMark(x: .value("Minutes", s.seconds / 60), y: .value("Depth (m)", s.depth)).foregroundStyle(Look.line.opacity(0.35))
-                    LineMark(x: .value("Minutes", s.seconds / 60), y: .value("Depth (m)", s.depth)).foregroundStyle(Look.text).lineStyle(StrokeStyle(lineWidth: 1.5))
+                    AreaMark(x: .value("Minutes", s.seconds / 60), y: .value("Depth (m)", s.depth)).foregroundStyle(Tint.royal.color.opacity(0.35))
+                    LineMark(x: .value("Minutes", s.seconds / 60), y: .value("Depth (m)", s.depth)).foregroundStyle(Tint.sky.color).lineStyle(StrokeStyle(lineWidth: 2))
                 }
-                PointMark(x: .value("Minutes", Double(profile.maxAtMinute)), y: .value("Depth (m)", profile.maxDepth)).foregroundStyle(Look.text).symbolSize(40)
+                PointMark(x: .value("Minutes", Double(profile.maxAtMinute)), y: .value("Depth (m)", profile.maxDepth)).foregroundStyle(Tint.marigold.color).symbolSize(60)
             }
             .chartYScale(domain: .automatic(includesZero: true, reversed: true))
             .chartXAxisLabel("Minutes", alignment: .trailing)

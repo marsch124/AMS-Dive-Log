@@ -22,19 +22,19 @@ struct ImportFilesCard: View {
 
     var body: some View {
         Card {
-            Heading("Files to import", symbol: "square.and.arrow.down")
+            Heading("Files to import", symbol: "square.and.arrow.down.fill")
             Text("Files in the Import folder next to the app's data show up here. Nothing changes until you press Import, and the file itself is kept.")
                 .font(.footnote).foregroundStyle(Look.quiet)
             if let summary {
-                Text(summary).font(.subheadline).padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                Text(summary).font(.subheadline).padding(.horizontal, 8).padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Look.field, in: RoundedRectangle(cornerRadius: 8)).accessibilityIdentifier("import.file.summary")
             }
             ForEach(items) { item in row(item) }
             if items.isEmpty && !looking { Text("No files are waiting in the Import folder.").font(.subheadline).foregroundStyle(Look.quiet).accessibilityIdentifier("import.file.none") }
-            VStack(alignment: .leading, spacing: 8) {
-                Button { picking = true } label: { Label("Choose a file…", systemImage: "doc.badge.plus") }
+            HStack(spacing: 8) {
+                Button { picking = true } label: { Label("Choose a file…", systemImage: "doc.badge.plus").frame(maxWidth: .infinity) }
                     .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("import.file.choose")
-                Button { Task { await refresh() } } label: { Label("Look in the Import folder", systemImage: "arrow.clockwise") }
+                Button { Task { await refresh() } } label: { Label("Look in the folder", systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }
                     .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("import.file.refresh")
             }
         }
@@ -46,8 +46,10 @@ struct ImportFilesCard: View {
 
     @ViewBuilder private func row(_ item: Item) -> some View {
         let last = ImportHistory.lastImport(of: item.name, size: item.size, sha: item.sha, kind: "file", in: history)
+        HStack(alignment: .top, spacing: 8) {
+        IconBadge(symbol: "doc.text.fill", tint: .lime, size: 36)
         VStack(alignment: .leading, spacing: 4) {
-            Text(item.name).font(.headline)
+            Text(item.name).font(.headline).foregroundStyle(Tint.lime.color)
             if let plan = item.plan {
                 Text("Inside: \(plan.inside)").font(.subheadline)
                 Text(ImportPlanner.preview(plan.total)).font(.subheadline).foregroundStyle(Look.quiet)
@@ -63,7 +65,8 @@ struct ImportFilesCard: View {
                 Text("This file is not in the app's own format, so nothing was read from it.").font(.subheadline).foregroundStyle(Look.quiet)
             }
         }
-        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading)
         .background(Look.field, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .contain)
     }
@@ -125,15 +128,22 @@ struct ImportHistoryCard: View {
                 Text("Nothing has been imported yet.").font(.subheadline).foregroundStyle(Look.quiet)
             }
             ForEach(ImportHistory.newestFirst(history)) { e in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(e.name).font(.subheadline.weight(.semibold))
-                    Text("\(Day.shown(Day.text(e.at))) · \(kind(e.kind))").font(.footnote).foregroundStyle(Look.quiet)
-                    Text(e.summary).font(.footnote)
+                HStack(alignment: .top, spacing: 8) {
+                    IconBadge(symbol: look(e.kind).symbol, tint: look(e.kind).tint, size: 34)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(e.name).font(.subheadline.weight(.semibold)).foregroundStyle(look(e.kind).tint.color)
+                        Text("\(Day.shown(Day.text(e.at))) · \(kind(e.kind))").font(.footnote).foregroundStyle(Look.quiet)
+                        Text(e.summary).font(.footnote)
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }
         }
         .accessibilityIdentifier("import.history")
+    }
+    /// One colour per kind of import: record files lime, dive computers periwinkle, AMS Apnea pink.
+    private func look(_ k: String) -> (symbol: String, tint: Tint) {
+        k == "computer" ? ("applewatch", .periwinkle) : (k == "apnea" ? ("lungs.fill", .pink) : ("doc.text.fill", .lime))
     }
     private func kind(_ k: String) -> String { k == "computer" ? "dive computer files" : (k == "apnea" ? "AMS Apnea sessions" : "import file") }
 }

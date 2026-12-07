@@ -18,7 +18,7 @@ struct ImportApneaCard: View {
 
     var body: some View {
         Card {
-            Heading("AMS Apnea sessions", symbol: "timer")
+            Heading("AMS Apnea sessions", symbol: "lungs.fill")
             Text("Choose the backup file of your AMS Apnea app. Each static session comes in with its holds. The same backup can be imported again: nothing is added twice.")
                 .font(.footnote).foregroundStyle(Look.quiet)
             if let summary { Text(summary).font(.subheadline).accessibilityIdentifier("import.apnea.summary") }
@@ -36,8 +36,10 @@ struct ImportApneaCard: View {
     @ViewBuilder private func preview(_ b: ApneaBackup) -> some View {
         let result = sessions(b)
         let plan = ImportPlanner.plan(file: file(result.sessions), here: store.data, fileName: "AMS Apnea", mark: "preview")
+        HStack(alignment: .top, spacing: 8) {
+        IconBadge(symbol: "lungs.fill", tint: .pink, size: 36)
         VStack(alignment: .leading, spacing: 6) {
-            Text(fileName).font(.headline)
+            Text(fileName).font(.headline).foregroundStyle(Tint.pink.color)
             if b.people.count > 1 {
                 Picker("Whose sessions in the backup", selection: $personID) { ForEach(b.people) { Text("\($0.name) (\($0.sessions))").tag($0.id) } }
             }
@@ -52,7 +54,8 @@ struct ImportApneaCard: View {
                     .buttonStyle(MainButtonStyle()).accessibilityIdentifier("import.apnea.run")
             }
         }
-        .padding(8).frame(maxWidth: .infinity, alignment: .leading).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .padding(.horizontal, 8).padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func sessions(_ b: ApneaBackup) -> (sessions: [FreeSession], skipped: Int) {

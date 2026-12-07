@@ -33,12 +33,12 @@ enum GuideCircles {
 enum GuideParts {
     static let all: [GuidePart] = [
         GuidePart(key: "board", title: "The board", symbol: "square.grid.2x2", lines: [
-            "The board is the first page: one tile for each part of the app.",
+            "The board is the first page: one full-colour tile for each part, every part in its own colour.",
             "Press and hold a tile, then drag it, to put the tiles in your own order.",
             "Settings can hide a tile you do not use.",
             "Dives and \"With <partner>\" show the logbook of one diver or of the other.",
             "\"On this day\" shows up only when you dived on this day in an earlier year.",
-            "Log a dive: a full-colour button that offers a scuba dive or a freediving session.",
+            "Two big buttons at the bottom: Log a dive (royal blue) and Log freediving (pink).",
             "On an iPad and a Mac the tiles sit in a list at the side.",
         ]),
         GuidePart(key: "logdive", title: "Logging a scuba dive", symbol: "square.and.pencil", lines: [
@@ -60,7 +60,7 @@ enum GuideParts {
             "Draw a sketch with a finger or a pencil (a mouse on the Mac).",
             "Signatures of others: a buddy or an instructor signs on the screen.",
             "Near miss and \"Unwell after the dive\" are private notes; they are never printed unless you ask.",
-            "Star this dive puts a white star on it by hand.",
+            "Star this dive puts a golden star on it by hand.",
         ]),
         GuidePart(key: "scubalist", title: "The scuba logbook", symbol: "water.waves", lines: [
             "Dives are grouped by year, newest first.",
@@ -179,7 +179,8 @@ enum GuideParts {
             "One calm sentence stands above each chart.",
             "Dives by year, with years without a dive shown as empty.",
             "Depth bands: 0 to 10, 10 to 20, 20 to 30, 30 to 40, 40 to 60, 60 and deeper (the lower end belongs to the band).",
-            "By water: bars in the colour of the water.",
+            "By water: each bar has the colour of its water; the other charts have their own colours.",
+            "Top lists (sites, countries, buddies) are numbered 1, 2, 3.",
             "Records: deepest, longest, coldest water, warmest water.",
             "Top 8 sites, top 6 countries, top 6 buddies.",
         ]),
@@ -207,7 +208,7 @@ enum GuideParts {
         GuidePart(key: "settings", title: "Settings and safety copies", symbol: "gearshape", lines: [
             "The two divers: who you are, and who the other diver is.",
             "Sync and storage: the data lives in iCloud; every device keeps its own full copy as well.",
-            "Make a copy now writes a safety copy; \"Prove a copy can be read\" reads one back byte for byte.",
+            "Make a copy writes a safety copy; \"Prove a copy\" reads one back byte for byte.",
             "A copy is also made once a day; the last 60 daily copies are kept.",
             "Put back from this copy: first a copy of today is made, then the old state returns.",
             "The change log lists who changed what and when.",
