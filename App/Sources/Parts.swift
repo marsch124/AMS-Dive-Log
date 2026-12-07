@@ -82,3 +82,18 @@ struct ComingScreen: View {
     let name: String
     var body: some View { Page { EmptyInvite(symbol: "hammer", title: "\(name) is being built.") } }
 }
+
+extension Route {
+    /// "dive=dive_2380", "site=…": a page named in a launch argument, for picture and test runs.
+    init?(argument: String) {
+        let parts = argument.split(separator: "=", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return nil }
+        switch parts[0] {
+        case "dive": self = .dive(parts[1]); case "session": self = .session(parts[1]); case "site": self = .site(parts[1])
+        case "contact": self = .contact(parts[1]); case "trip": self = .trip(parts[1]); case "highlight": self = .highlight(parts[1])
+        case "gear": self = .gear(parts[1]); case "certificate": self = .certificate(parts[1]); case "competition": self = .competition(parts[1])
+        case "book": self = .book(parts[1])
+        default: return nil
+        }
+    }
+}

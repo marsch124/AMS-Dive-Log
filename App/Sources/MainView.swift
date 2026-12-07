@@ -63,6 +63,10 @@ struct MainView: View {
             if let key = RunMode.openKey, let p = Part(rawValue: key) { if width == .compact { path = [.part(p)] } else { selection = p.rawValue } }
             if RunMode.showKey == "logScuba" { logging = .scuba }
             if RunMode.showKey == "logFree" { logging = .free }
+            // Picture runs: "-route:dive=dive_2380" opens one page directly (after "-open:<part>", if given).
+            if RunMode.isUITest, let r = RunMode.value("route").flatMap(Route.init(argument:)) {
+                if width == .compact { path.append(r) } else { DispatchQueue.main.async { detailPath = [r] } }
+            }
         }
     }
 }
