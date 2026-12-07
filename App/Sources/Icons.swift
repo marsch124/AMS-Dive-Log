@@ -47,6 +47,17 @@ struct FieldIcon {
     private static let table: [Line] = [
         // — body and mind —
         // ▼ lane free adds its lines here ▼
+        l("every dive|best", "trophy.fill", .marigold),
+        l("clean training|clean dive", "checkmark.seal.fill", .green),
+        l("competition|starts", "flag.checkered", .coral),
+        l("weight|weights", "scalemass.fill", .amber),
+        l("hold time|breath hold|breath-hold", "hourglass", .pink),
+        l("kind of session", "square.stack.3d.up.fill", .pink),
+        l("judges card|white card|yellow card|red card", "rectangle.portrait.fill", .ice),
+        l("placing", "medal.fill", .marigold),
+        l("exercise", "figure.flexibility", .lime),
+        l("planned session|planned", "calendar.badge.checkmark", .amber),
+        l("penalty|penalties", "exclamationmark.triangle.fill", .orange),
         // ▲ lane free ▲
         l("food|eaten|meal", "fork.knife", .orange),
         l("how i feel|what i felt|feeling|felt|mood", "face.smiling.inverse", .marigold),
