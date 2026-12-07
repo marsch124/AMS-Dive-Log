@@ -1,0 +1,103 @@
+# XcodeGen spec — run `xcodegen generate`, then open AMSDiveLog.xcodeproj (the .xcodeproj is not in git).
+# ONE app for iPhone, iPad and Mac. The rules live in Core/ (DiveCore, tested with `swift test --package-path Core`),
+# the screens in App/. 🚨 Nothing real ever goes in this repository: invented divers, places and dives only.
+name: AMSDiveLog
+options:
+  bundleIdPrefix: com.schabbauer
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: D24ENP83QQ
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    # The version lives here only; the Info.plist reads it from these two.
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  DiveCore:
+    path: Core
+targets:
+  AMSDiveLog:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+    dependencies:
+      - package: DiveCore
+    entitlements:
+      path: App/Config/App.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.schabbauer.AMSDiveLog]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.schabbauer.AMSDiveLog]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.files.bookmarks.app-scope: true
+        com.apple.security.device.camera: true
+        com.apple.security.print: true
+    settings:
+      base:
+        # The Mac file reads "AMS Dive Log.app"; module and executable keep the joined name.
+        PRODUCT_NAME: "AMS Dive Log"
+        PRODUCT_MODULE_NAME: AMSDiveLog
+        EXECUTABLE_NAME: AMSDiveLog
+        # The owner's app identity in App Store Connect — never change it.
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSDiveLog
+        # iPhone AND iPad. iPad means all four orientations (upload error 90474).
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_FILE: App/Config/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Config/App-macOS.entitlements
+    info:
+      path: App/Config/Info.plist
+      properties:
+        CFBundleDisplayName: Dive Log
+        CFBundleName: AMS Dive Log
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleIconName: AppIcon
+        # A Mac category — a wrong one makes the Mac TestFlight install fail.
+        LSApplicationCategoryType: public.app-category.sports
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: The camera takes a picture of a wet-notes page, a logbook page or a certificate to keep with your dive log.
+        NSPhotoLibraryUsageDescription: The app offers the photos you took on the day of a dive, and you pick the ones to keep with the dive.
+        NSFaceIDUsageDescription: Face ID opens your private medical notes.
+        NSLocationWhenInUseUsageDescription: The app uses your place to put a new dive site on the map.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.schabbauer.AMSDiveLog
+            CFBundleURLSchemes: [amsdivelog]
+            CFBundleTypeRole: Viewer
+        UIApplicationSupportsIndirectInputEvents: true
+        UIFileSharingEnabled: false
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  AMSDiveLogUITests:
+    type: bundle.ui-testing
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: UITests
+    dependencies:
+      - target: AMSDiveLog
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSDiveLogUITests
+        TEST_TARGET_NAME: AMSDiveLog
+schemes:
+  AMSDiveLog:
+    build:
+      targets:
+        AMSDiveLog: all
+    test:
+      targets:
+        - AMSDiveLogUITests

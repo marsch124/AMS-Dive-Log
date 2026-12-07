@@ -1,0 +1,37 @@
+import SwiftUI
+import DiveCore
+
+@main
+struct DiveLogApp: App {
+    @StateObject private var store = Store()
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            MainView()
+                .environmentObject(store)
+                // Always deep blue, like deep water — the owner's pick. There is no bright day look.
+                .preferredColorScheme(.dark)
+                .onChange(of: phase) { _, p in
+                    // Coming back to the app: fetch what another device saved. Leaving it: write at once.
+                    if p == .active { store.syncNow() } else if p == .background { store.saveNow() }
+                }
+                #if os(macOS)
+                .frame(minWidth: 760, minHeight: 520)
+                #endif
+        }
+        #if os(macOS)
+        .defaultSize(width: 1100, height: 760)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Log a Scuba Dive") { openLog("scuba") }.keyboardShortcut("n")
+                Button("Log a Freediving Session") { openLog("free") }.keyboardShortcut("n", modifiers: [.command, .shift])
+            }
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    private func openLog(_ kind: String) { if let url = URL(string: "amsdivelog://log/\(kind)") { NSWorkspace.shared.open(url) } }
+    #endif
+}

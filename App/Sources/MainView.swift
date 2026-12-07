@@ -1,0 +1,210 @@
+import SwiftUI
+import DiveCore
+
+/// The frame of the app. iPhone: the board of tiles, and every part opens from its tile.
+/// iPad and Mac: the parts in a sidebar, the board first.
+struct MainView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.horizontalSizeClass) private var width
+    @State private var path: [Route] = []
+    @State private var selection: String? = "board"
+    @State private var detailPath: [Route] = []
+    @State private var logging: Logging?
+
+    var body: some View {
+        Group {
+            if store.data.liveDivers.isEmpty && store.fileState == .ready && !store.needsUpdate {
+                WelcomeView()
+            } else if width == .compact {
+                NavigationStack(path: $path) {
+                    BoardView(log: { logging = $0 })
+                        .navigationDestination(for: Route.self) { $0.screen }
+                }
+            } else {
+                NavigationSplitView {
+                    List(selection: $selection) {
+                        Label("Board", systemImage: "square.grid.2x2").tag("board" as String?)
+                        ForEach(Part.allCases) { p in Label(p.title, systemImage: p.symbol).tag(p.rawValue as String?).accessibilityIdentifier("side.\(p.rawValue)") }
+                    }
+                    .scrollContentBackground(.hidden)
+                    .background(Look.bg)
+                    .navigationTitle("Dive Log")
+                    #if os(macOS)
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+                    #endif
+                } detail: {
+                    NavigationStack(path: $detailPath) {
+                        Group {
+                            if let p = Part(rawValue: selection ?? "") { p.screen.navigationTitle(p.title) }
+                            else { BoardView(log: { logging = $0 }, open: { selection = $0.rawValue }) }
+                        }
+                        .navigationDestination(for: Route.self) { $0.screen }
+                    }
+                }
+                .onChange(of: selection) { _, _ in detailPath = [] }
+            }
+        }
+        .background(Look.bg)
+        .tint(Look.text)
+        .overlay(alignment: .bottom) { ToastView() }
+        .sheet(item: $logging) { l in
+            switch l { case .scuba: DiveEditor(); case .free: SessionEditor() }
+        }
+        .onOpenURL { url in
+            // amsdivelog://log/scuba and …/free: the "Log a dive" button on the iPhone's home screen.
+            guard url.scheme == "amsdivelog", url.host == "log" else { return }
+            logging = url.lastPathComponent == "free" ? .free : .scuba
+        }
+        .onAppear {
+            if let key = RunMode.openKey, let p = Part(rawValue: key) { if width == .compact { path = [.part(p)] } else { selection = p.rawValue } }
+            if RunMode.showKey == "logScuba" { logging = .scuba }
+            if RunMode.showKey == "logFree" { logging = .free }
+        }
+    }
+}
+
+enum Logging: String, Identifiable { case scuba, free; var id: String { rawValue } }
+
+// MARK: - The board of tiles
+
+/// One tile: a name with its figure directly beside it (below it, on the same tile), and where it leads.
+struct Tile: Identifiable {
+    let key: String
+    let title: String
+    var figure: String = ""
+    var line: String = ""
+    let symbol: String
+    var wide = false
+    let route: Route
+    var id: String { key }
+}
+
+struct BoardView: View {
+    @EnvironmentObject var store: Store
+    let log: (Logging) -> Void
+    /// iPad and Mac: a part opens in the sidebar's own place.
+    var open: ((Part) -> Void)? = nil
+    @State private var arranging = false
+
+    private var tiles: [Tile] {
+        let d = store.data
+        let me = store.me?.id ?? ""
+        var out: [Tile] = []
+        out.append(Tile(key: "dives", title: "Dives", figure: Num.grouped(d.dives(of: me).count), symbol: Part.scuba.symbol, route: .part(.scuba)))
+        if let partner = store.partner {
+            out.append(Tile(key: "together", title: "With \(partner.firstName)", figure: Num.grouped(d.divesTogether(me, partner.id).count), symbol: "person.2", route: .part(.scuba)))
+        }
+        if let old = Numbers.onThisDay(d).first {
+            let p = d.part(old, me) ?? old.parts.first
+            let facts = [d.placeName(old), p.map { $0.maxDepth > 0 ? Num.text($0.maxDepth) + " m" : "" } ?? "", p.map { $0.minutes > 0 ? Num.minutes($0.minutes) : "" } ?? ""].filter { !$0.isEmpty }
+            out.append(Tile(key: "onThisDay", title: "On this day · \(Day.year(old.day))", line: facts.joined(separator: " · "), symbol: "calendar", wide: true, route: .dive(old.id)))
+        }
+        out.append(Tile(key: "free", title: "Freediving", figure: Num.grouped(d.live(d.sessions).count), line: "sessions", symbol: Part.free.symbol, route: .part(.free)))
+        let toCheck = BookRules.toCheckCount(d)
+        out.append(Tile(key: "oldBooks", title: "Old logbooks", figure: Num.grouped(d.live(d.books).count), line: toCheck > 0 ? "\(toCheck) dives to check" : "", symbol: Part.oldBooks.symbol, route: .part(.oldBooks)))
+        out.append(Tile(key: "highlights", title: "Highlights", figure: Num.grouped(d.live(d.highlights).count), symbol: Part.highlights.symbol, route: .part(.highlights)))
+        out.append(Tile(key: "sites", title: "Dive sites", figure: Num.grouped(d.live(d.sites).count), symbol: Part.sites.symbol, route: .part(.sites)))
+        out.append(Tile(key: "life", title: "Sea life", figure: Num.grouped(d.live(d.species).count), line: "kinds seen", symbol: Part.life.symbol, route: .part(.life)))
+        out.append(Tile(key: "certificates", title: "Certificates", figure: Num.grouped(d.live(d.certificates).count), symbol: Part.certificates.symbol, route: .part(.certificates)))
+        let taught = Numbers.teaching(d, diverID: me)
+        out.append(Tile(key: "career", title: "Instructor career", figure: Num.grouped(taught.students), line: "students", symbol: Part.career.symbol, route: .part(.career)))
+        out.append(Tile(key: "people", title: "People", figure: Num.grouped(d.live(d.contacts).count), symbol: Part.people.symbol, route: .part(.people)))
+        out.append(Tile(key: "trips", title: "Trips", figure: Num.grouped(d.live(d.trips).count), symbol: Part.trips.symbol, route: .part(.trips)))
+        out.append(Tile(key: "equipment", title: "Equipment", figure: Num.grouped(d.live(d.gear).filter { !$0.retired }.count), symbol: Part.equipment.symbol, route: .part(.equipment)))
+        out.append(Tile(key: "planning", title: "Planning", figure: Num.grouped(d.live(d.events).count), line: "plans", symbol: Part.planning.symbol, route: .part(.planning)))
+        let soon = DueRules.soon(d)
+        out.append(Tile(key: "due", title: "Due soon", figure: Num.grouped(soon.count), line: soon.first.map { Day.shown($0.day) } ?? "", symbol: Part.due.symbol, route: .part(.due)))
+        out.append(Tile(key: "numbers", title: "Numbers and records", symbol: Part.numbers.symbol, route: .part(.numbers)))
+        out.append(Tile(key: "medical", title: "Medical and emergency", symbol: Part.medical.symbol, route: .part(.medical)))
+        out.append(Tile(key: "settings", title: "Settings", symbol: Part.settings.symbol, route: .part(.settings)))
+        // The owner's own order on this device; tiles he has not placed keep their built-in order after his.
+        let order = store.device.tileOrder
+        return out.enumerated().sorted { a, b in
+            let ia = order.firstIndex(of: a.element.key) ?? (order.count + a.offset), ib = order.firstIndex(of: b.element.key) ?? (order.count + b.offset)
+            return ia < ib
+        }.map(\.element)
+    }
+
+    var body: some View {
+        Page {
+            StorageNoticeView()
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+                ForEach(tiles) { t in tile(t) }
+            }
+            Text("To arrange the board: press and hold a tile, then drag it onto another tile.")
+                .font(.footnote).foregroundStyle(Look.quiet)
+        }
+        .navigationTitle("Dive Log")
+        .safeAreaInset(edge: .bottom) {
+            Menu {
+                Button { log(.scuba) } label: { Label("Scuba dive", systemImage: Part.scuba.symbol) }
+                Button { log(.free) } label: { Label("Freediving session", systemImage: Part.free.symbol) }
+            } label: {
+                Label("Log a dive", systemImage: "plus").font(.headline).foregroundStyle(.white)
+                    .frame(maxWidth: 420, minHeight: 48).background(Look.action, in: RoundedRectangle(cornerRadius: 12)).contentShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            #if os(macOS)
+            .menuStyle(.borderlessButton)
+            #endif
+            .padding(.horizontal, 12).padding(.bottom, 6)
+            .accessibilityIdentifier("board.log")
+        }
+    }
+
+    @ViewBuilder private func tile(_ t: Tile) -> some View {
+        let label = VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) { Image(systemName: t.symbol).foregroundStyle(Look.quiet); Text(t.title).font(.subheadline).foregroundStyle(Look.quiet).lineLimit(2) }
+            if !t.figure.isEmpty { Text(verbatim: t.figure).font(.title2.weight(.semibold)) }
+            if !t.line.isEmpty { Text(verbatim: t.line).font(.footnote).foregroundStyle(t.figure.isEmpty ? Look.text : Look.quiet).lineLimit(2) }
+        }
+        .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
+        .padding(10)
+        .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        Group {
+            if case .part(let p) = t.route, let open {
+                Button { open(p) } label: { label }.buttonStyle(.plain)
+            } else {
+                NavigationLink(value: t.route) { label }.buttonStyle(.plain)
+            }
+        }
+        .gridCellColumns(t.wide ? 2 : 1)
+        .accessibilityIdentifier("tile.\(t.key)")
+        .draggable(t.key)
+        .dropDestination(for: String.self) { keys, _ in
+            guard let moved = keys.first, moved != t.key else { return false }
+            var order = tiles.map(\.key)
+            guard let from = order.firstIndex(of: moved), let to = order.firstIndex(of: t.key) else { return false }
+            order.remove(at: from)
+            order.insert(moved, at: to)
+            store.device.tileOrder = order
+            return true
+        }
+    }
+}
+
+// MARK: - The first start
+
+/// Asked once: whose logbook this is. Anna's dives are kept in the same logbook, with her own dive numbers.
+struct WelcomeView: View {
+    @EnvironmentObject var store: Store
+    @State private var me = ""
+    @State private var partner = ""
+    var body: some View {
+        Page {
+            Image(systemName: "water.waves").font(.largeTitle).foregroundStyle(Look.quiet)
+            Text("Welcome to your dive log").font(.title2.weight(.semibold))
+            Text("Two divers share this logbook. Each has an own dive number; a dive you make together is entered once.").font(.subheadline).foregroundStyle(Look.quiet)
+            Card {
+                TextRow("Your name", text: $me)
+                TextRow("Your dive partner's name (leave empty if none)", text: $partner)
+            }
+            Button("Start my logbook") { store.makeDivers(me: me, partner: partner) }
+                .buttonStyle(MainButtonStyle())
+                .disabled(me.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityIdentifier("welcome.start")
+            StorageNoticeView()
+        }
+    }
+}

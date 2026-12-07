@@ -1,0 +1,104 @@
+import XCTest
+@testable import DiveCore
+
+final class CoreTests: XCTestCase {
+    func testFileRoundTripKeepsEverything() throws {
+        let a = Sample.data
+        let bytes = try JSONEncoder.app.encode(a)
+        let back = try JSONDecoder.app.decode(AppData.self, from: bytes)
+        XCTAssertEqual(back, a)
+        XCTAssertEqual(back.counts, a.counts)
+    }
+    func testMissingKeysReadAsDefaults() throws {
+        let json = #"{"dives":[{"id":"d1","day":"2020-01-02"}],"format":1}"#
+        let d = try JSONDecoder.app.decode(AppData.self, from: Data(json.utf8))
+        XCTAssertEqual(d.dives.count, 1)
+        XCTAssertEqual(d.dives[0].day, "2020-01-02")
+        XCTAssertEqual(d.dives[0].parts, [])
+    }
+    func testUnreadableRecordIsKeptAsItIs() throws {
+        let json = #"{"dives":[{"id":"d1","day":12},{"id":"d2","day":"2020"}]}"#
+        let d = try JSONDecoder.app.decode(AppData.self, from: Data(json.utf8))
+        XCTAssertEqual(d.dives.map(\.id), ["d2"])
+        XCTAssertEqual(d.unreadableCount, 1)
+        let again = try JSONDecoder.app.decode(AppData.self, from: JSONEncoder.app.encode(d))
+        XCTAssertEqual(again.unreadableCount, 1)
+    }
+    func testMergeNewestWinsAndNothingIsDropped() {
+        var a = AppData(), b = AppData()
+        var x = Dive(); x.id = "x"; x.meta = Meta(now: Date(timeIntervalSince1970: 100)); x.notes = "old"
+        var y = x; y.meta.modifiedAt = Date(timeIntervalSince1970: 200); y.notes = "new"
+        var z = Dive(); z.id = "z"
+        a.dives = [x]; b.dives = [y, z]
+        XCTAssertEqual(AppData.merged(a, b).dives.map(\.notes), ["new", ""])
+        XCTAssertEqual(AppData.merged(b, a).dives.first { $0.id == "x" }?.notes, "new")
+    }
+    func testCountByDateAndWrittenNumberAreSeparate() {
+        let d = Sample.data
+        let count = d.countByDate(of: Sample.erik)
+        XCTAssertEqual(count["dive_first"], 1)
+        XCTAssertEqual(count["dive_2380"], 9)
+        XCTAssertEqual(d.part(d.dive("dive_2380")!, Sample.erik)?.number, "2380")
+        XCTAssertEqual(d.divesTogether(Sample.erik, Sample.maria).count, 5)
+    }
+    func testCompleteness() {
+        let d = Sample.data
+        XCTAssertEqual(Completeness.of(d.dive("dive_first")!, place: d.placeName(d.dive("dive_first")!)), .skeleton)
+        XCTAssertEqual(Completeness.of(d.dive("dive_1998")!, place: "Harbour wall"), .basic)
+        XCTAssertEqual(Completeness.of(d.dive("dive_2380")!, place: "Coral wall"), .full)
+    }
+    func testAirUseIsWorkedOut() {
+        var p = DiverPart(); p.minutes = 40; p.avgDepth = 10
+        var g = GasUse(); g.litres = 12; g.startBar = 200; g.endBar = 100; p.gases = [g]
+        XCTAssertEqual(Calc.sac(p)!, 15, accuracy: 0.01)
+        p.sacTyped = 14
+        XCTAssertEqual(Calc.sacShown(p)?.calculated, false)
+        XCTAssertEqual(Calc.mixName(o2: 18, he: 45), "Tx 18/45")
+        XCTAssertEqual(Calc.mod(o2: 32), 33)
+    }
+    func testPanelsFollowTheTicksAndNeverHideData() {
+        var d = Dive(); d.water = "tropical"
+        XCTAssertFalse(Panel.shown(for: d).contains(.deco))
+        d.ticks = ["deco"]
+        XCTAssertTrue(Panel.shown(for: d).contains(.deco))
+        d.ticks = []; d.wreckName = "M/S Example"
+        XCTAssertTrue(Panel.shown(for: d).contains(.wreck))
+    }
+    func testStars() {
+        XCTAssertTrue(Milestones.isRound(2500)); XCTAssertFalse(Milestones.isRound(2380)); XCTAssertTrue(Milestones.isRound(250))
+        let stars = Milestones.stars(in: Sample.data, diverID: Sample.erik).map(\.text)
+        XCTAssertTrue(stars.contains("Erik's first dive"))
+        XCTAssertTrue(stars.contains("Erik's first tropical dive"))
+    }
+    func testPersonalBestsAndPoints() {
+        var d = Sample.data
+        XCTAssertEqual(PersonalBests.everyDive(d, diverID: Sample.erik).first { $0.discipline == "CWT" }?.value, 27)
+        XCTAssertEqual(PersonalBests.cleanTraining(d, diverID: Sample.erik).first { $0.discipline == "CWT" }?.value, 24)
+        XCTAssertEqual(PersonalBests.competition(d, diverID: Sample.erik).map(\.discipline), ["STA"])
+        d.sessions[2].dives[2].event = "blackout"
+        XCTAssertEqual(PersonalBests.everyDive(d, diverID: Sample.erik).first { $0.discipline == "STA" }?.value, 250)
+        XCTAssertEqual(AidaPoints.raw(discipline: "STA", reached: 296), 59.2)
+        XCTAssertEqual(AidaPoints.final(d.competitions[0].starts[1]), 44)
+        XCTAssertEqual(FreeFormat.time(312), "5:12")
+    }
+    func testDueAndTombstones() {
+        let d = Sample.data
+        XCTAssertTrue(DueRules.all(d).contains { $0.title == "Service: Regulator set 1" && $0.day == "2027-01-15" })
+        var gone = d
+        gone.dives[0].meta.deletedAt = Date(timeIntervalSince1970: 0)
+        let b = DataGuard.blankOldTombstones(gone)
+        XCTAssertTrue(b.changed)
+        XCTAssertEqual(b.data.dives[0].notes, "")
+        XCTAssertEqual(b.data.dives[0].id, d.dives[0].id)
+        XCTAssertEqual(Num.grouped(2380), "2 380")
+    }
+    func testRestoreHoldsOnEveryDevice() {
+        let copy = Sample.data
+        var current = copy
+        var extra = Dive(); extra.id = "later"; extra.meta = Meta(now: Date())
+        current.dives.append(extra)
+        let r = DataGuard.restored(copy: copy, current: current, by: "Erik")
+        XCTAssertEqual(r.removed, 1)
+        XCTAssertNotNil(r.data.dives.first { $0.id == "later" }?.meta.deletedAt)
+    }
+}

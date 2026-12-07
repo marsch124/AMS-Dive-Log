@@ -1,0 +1,245 @@
+import SwiftUI
+import PhotosUI
+import PDFKit
+import ImageIO
+import UniformTypeIdentifiers
+import DiveCore
+
+// Photos, scans, sketches and PDFs on a page: a strip of small pictures, a viewer to see one big, and a PDF
+// view that can stand beside the fields (for typing an old dive from its logbook page).
+
+#if os(macOS)
+typealias PlatformImage = NSImage
+#else
+typealias PlatformImage = UIImage
+#endif
+
+enum Pictures {
+    /// A small picture of a file: an image scaled down, or the first page of a PDF. Nil when it is not a picture
+    /// or not on this device yet.
+    static func thumbnail(url: URL, ext: String, side: CGFloat) -> CGImage? {
+        let px = side * 3
+        if ext == "pdf" {
+            guard let doc = PDFDocument(url: url), let page = doc.page(at: 0) else { return nil }
+            return cg(page.thumbnail(of: CGSize(width: px, height: px), for: .mediaBox))
+        }
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: px]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+    }
+    static func cg(_ image: PlatformImage) -> CGImage? {
+        #if os(macOS)
+        return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        #else
+        return image.cgImage
+        #endif
+    }
+    /// JPEG bytes of a picked photo, turned upright and not larger than 3 000 points on its long side.
+    static func jpeg(from data: Data) -> Data? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 3000]
+        guard let img = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+        let out = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, img, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        return CGImageDestinationFinalize(dest) ? out as Data : nil
+    }
+    /// The day a photo was taken ("2026-08-14"), read from the picture itself; "" when it does not say.
+    static func dayTaken(_ data: Data) -> String {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
+              let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String, text.count >= 10 else { return "" }
+        return text.prefix(10).replacingOccurrences(of: ":", with: "-")
+    }
+}
+
+/// A small square picture of one file. Shows a symbol while the file is still on its way from iCloud.
+struct FileThumb: View {
+    @EnvironmentObject var store: Store
+    let id: String
+    var side: CGFloat = 72
+    @State private var image: CGImage?
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8).fill(Look.field)
+            if let image {
+                Image(decorative: image, scale: 1).resizable().scaledToFill()
+            } else {
+                Image(systemName: symbol).font(.title3).foregroundStyle(Look.quiet)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .task(id: id) { await load() }
+        .accessibilityLabel(store.data.file(id)?.caption.isEmpty == false ? store.data.file(id)!.caption : (store.data.file(id)?.kind ?? "file"))
+    }
+    private var symbol: String {
+        switch store.data.file(id)?.kind { case "computer": "waveform.path.ecg"; case "pdf", "scan": "doc"; case "video": "film"; case "signature": "signature"; default: "photo" }
+    }
+    private func load() async {
+        guard let ref = store.data.file(id) else { return }
+        let url = store.files.url(ref.fileName), ext = ref.ext, side = side
+        if store.files.isWaitingForCloud(ref.fileName) { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
+        image = await Task.detached(priority: .utility) { Pictures.thumbnail(url: url, ext: ext, side: side) }.value
+    }
+}
+
+/// A strip of files on a page or in a form: tap one to see it big; "Add" brings in photos or files.
+/// In a form (`ids` is changed) a file can be taken off the strip again with Remove.
+struct FileStrip: View {
+    @EnvironmentObject var store: Store
+    let title: String
+    @Binding var ids: [String]
+    /// The kind new files get: "photo", "scan", "sketch", "pdf" …
+    var kind = "photo"
+    var editable = true
+    /// The day of the dive, to keep with the files.
+    var day = ""
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var importing = false
+    @State private var viewing: ViewedFile?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !title.isEmpty { Text(title).font(.footnote).foregroundStyle(Look.quiet) }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(ids, id: \.self) { id in
+                        Button { viewing = ViewedFile(id: id) } label: { FileThumb(id: id) }
+                            .buttonStyle(.plain)
+                            .contextMenu { if editable { Button("Remove from here", role: .destructive) { ids.removeAll { $0 == id } } } }
+                    }
+                    if editable {
+                        PhotosPicker(selection: $picked, matching: .images) { addLabel("Photos", "photo.on.rectangle") }.buttonStyle(.plain)
+                        Button { importing = true } label: { addLabel("Files", "folder") }.buttonStyle(.plain)
+                    }
+                }
+            }
+            if editable && !ids.isEmpty { Text("Press and hold a picture to remove it from here.").font(.footnote).foregroundStyle(Look.quiet) }
+        }
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
+            Task {
+                for item in items {
+                    guard let raw = try? await item.loadTransferable(type: Data.self), let jpg = Pictures.jpeg(from: raw) else { continue }
+                    let taken = Pictures.dayTaken(raw)
+                    if let id = store.addFile(jpg, ext: "jpg", kind: kind, day: taken.isEmpty ? day : taken) { ids.append(id) }
+                }
+                picked = []
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.image, .pdf, .movie, .data], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            for url in urls {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                guard let bytes = try? Data(contentsOf: url) else { continue }
+                let ext = url.pathExtension.lowercased()
+                let k = ext == "pdf" ? (kind == "photo" ? "pdf" : kind) : kind
+                if let id = store.addFile(bytes, ext: ext, kind: k, name: url.lastPathComponent, day: day) { ids.append(id) }
+            }
+        }
+        .sheet(item: $viewing) { v in FileViewer(id: v.id) }
+    }
+    private func addLabel(_ word: String, _ symbol: String) -> some View {
+        VStack(spacing: 4) { Image(systemName: symbol); Text(word).font(.footnote) }
+            .foregroundStyle(Look.text)
+            .frame(width: 72, height: 72)
+            .background(RoundedRectangle(cornerRadius: 8).stroke(Look.line, style: StrokeStyle(lineWidth: 1, dash: [4])))
+            .contentShape(Rectangle())
+    }
+}
+struct ViewedFile: Identifiable { let id: String }
+
+/// One file, big: a picture to zoom into, or a PDF to page through. Done closes it.
+struct FileViewer: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    let id: String
+    @State private var zoom: CGFloat = 1
+    @State private var page = 1
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let ref = store.data.file(id) {
+                    let url = store.files.url(ref.fileName)
+                    if store.files.isWaitingForCloud(ref.fileName) {
+                        VStack(spacing: 8) { ProgressView(); Text("Coming from iCloud …").font(.subheadline) }
+                            .onAppear { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
+                    } else if ref.ext == "pdf" {
+                        PDFPageView(url: url, page: $page, singlePage: false)
+                    } else if let img = PlatformImage(contentsOfFile: url.path), let cg = Pictures.cg(img) {
+                        ScrollView([.horizontal, .vertical]) {
+                            Image(decorative: cg, scale: 1).resizable().scaledToFit()
+                                .containerRelativeFrame([.horizontal, .vertical]) { length, _ in length * zoom }
+                        }
+                        .gesture(MagnifyGesture().onChanged { zoom = min(6, max(1, $0.magnification)) })
+                        .onTapGesture(count: 2) { zoom = zoom > 1 ? 1 : 2.5 }
+                    } else {
+                        VStack(spacing: 8) { Image(systemName: "doc").font(.largeTitle); Text(ref.name.isEmpty ? ref.fileName : ref.name) }
+                    }
+                } else { Text("This file is gone.") }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Look.bg)
+            .foregroundStyle(Look.text)
+            .navigationTitle(store.data.file(id)?.caption ?? "")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                if let url = store.fileURL(id) { ToolbarItem(placement: .automatic) { ShareLink("Share", item: url) } }
+            }
+        }
+        .preferredColorScheme(.dark)
+        #if os(macOS)
+        .frame(minWidth: 720, minHeight: 560)
+        #endif
+    }
+}
+
+/// A PDF shown inside a page. `singlePage` shows exactly the page in `page` (1 = first) — the logbook page
+/// that stands beside the fields while an old dive is typed; pinch or scroll to zoom.
+struct PDFPageView: View {
+    let url: URL
+    @Binding var page: Int
+    var singlePage = true
+    var body: some View { PDFRep(url: url, page: $page, singlePage: singlePage) }
+
+    /// How many pages the PDF at this address has (0 when it cannot be opened).
+    static func pageCount(_ url: URL) -> Int { PDFDocument(url: url)?.pageCount ?? 0 }
+}
+
+#if os(macOS)
+private struct PDFRep: NSViewRepresentable {
+    let url: URL
+    @Binding var page: Int
+    let singlePage: Bool
+    func makeNSView(context: Context) -> PDFView { PDFRep.make(url: url, singlePage: singlePage) }
+    func updateNSView(_ v: PDFView, context: Context) { PDFRep.show(v, url: url, page: page) }
+}
+#else
+private struct PDFRep: UIViewRepresentable {
+    let url: URL
+    @Binding var page: Int
+    let singlePage: Bool
+    func makeUIView(context: Context) -> PDFView { PDFRep.make(url: url, singlePage: singlePage) }
+    func updateUIView(_ v: PDFView, context: Context) { PDFRep.show(v, url: url, page: page) }
+}
+#endif
+private extension PDFRep {
+    static func make(url: URL, singlePage: Bool) -> PDFView {
+        let v = PDFView()
+        v.autoScales = true
+        v.displayMode = singlePage ? .singlePage : .singlePageContinuous
+        v.backgroundColor = .clear
+        v.document = PDFDocument(url: url)
+        return v
+    }
+    static func show(_ v: PDFView, url: URL, page: Int) {
+        if v.document?.documentURL != url { v.document = PDFDocument(url: url) }
+        guard let doc = v.document, page >= 1, page <= doc.pageCount, let p = doc.page(at: page - 1), v.currentPage != p else { return }
+        v.go(to: p)
+    }
+}
