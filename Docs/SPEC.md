@@ -1,0 +1,170 @@
+# AMS Dive Log - specification (version 0.1)
+
+Platforms: iPhone, iPad (iOS 26) and Mac (macOS 26). SwiftUI. Built with XcodeGen (`project.yml`).
+Rules live in the Swift package `Core/Sources/DiveCore` (no screens; `swift test --package-path Core`). Screens live in `App/Sources`.
+A widget target (`Widget/LogWidget.swift`) is embedded on iOS only. The AMSKeys package supplies the all-keys window (Shift-Command-?).
+All example names in the app and in tests are invented (Erik and Maria Testsson).
+
+## 1. Look
+
+- The app is always deep blue (no day look). Colours: page `071E3D`, card `11325C`, field `194174`, line `2A5288`, quiet text `A9C3E4`, button `2F8CFF`.
+- The only colour with a meaning is the water of a dive: tropical `F6C21A`, home waters `3DBB63`, deep and caves `2F8CFF`, ice white, pool `9CCBFF`. Other things are told by name and symbol.
+- Note: the button blue and the deep-water blue are the same RGB value. They are told apart by shape (a filled button versus a dot), but this is a known weakness of the sign check.
+- Icons are SF Symbols. Text uses Apple text styles; padding is small; rows are as tall as their words.
+- Building blocks: `Page` (scrolling page), `Card`, `Heading(title, symbol)`, `Fact(name, value)` (the figure stands beside its name), `Flow` (wrapping row), `Chip` (on or off; a tick when on), `EmptyInvite`, `FormSheet` (Cancel and Save), `MarkRow` (five dots, 1 to 5; pressing the set dot again clears it), `MainButtonStyle` (full colour), `SmallButtonStyle` (outline).
+- A page where something is changed has Cancel and Save (or Done). Escape is Cancel on the Mac; Command-Return saves.
+- Marks (one meaning each): `WaterDot` / `WaterLabel` (an unknown or empty water shows a hollow ring and "Water not said"); `StarMark` (white star); `ToCheckMark` (questionmark.circle, "To check"); `CompletenessMark` (circle.dotted, circle.lefthalf.filled, circle.fill); `CalculatedMark` (function, "calculated"); `OverdueMark` (exclamationmark.circle, "Overdue"); `PrivateMark` (lock, "Private").
+- Other symbols: checkmark on a picked chip; checkmark.square.fill / square on a checklist item; checkmark.circle.fill / circle for a done page or a finished book; line.3.horizontal for a drag grip; a progress bar for a training plan; plain quiet bars in Numbers (only "By water" bars and the sites map pins use water colours).
+
+## 2. Structure
+
+The board (`MainView`) has tiles: Dives, With <partner>, On this day (a wide tile, only when there is a dive on this day in an earlier year), Freediving, Old logbooks (with "N dives to check"), Highlights, Dive sites, Sea life, Certificates, Instructor career, People, Trips, Equipment, Planning, Due soon, Numbers and records, Medical and emergency, Settings.
+Tiles are put in order by press-and-hold and drag; order, hidden tiles, who is at the keyboard and the last section are device-only settings (UserDefaults). iPad and Mac show a sidebar with the same parts.
+"Log a dive" is a menu: "Scuba dive" and "Freediving session". The URL `amsdivelog://log/scuba` or `amsdivelog://log/free` opens the matching form (used by the widget).
+
+## 3. Scuba logbook
+
+### 3.1 The list (`LogbookList`)
+- A switch: me / partner / both (whose dives). Search. A "Filter by water and tick" button. A count line (Dives / Shown / Mine). Year headings, newest first. A row shows: the water dot, the star, "To check" and the completeness mark.
+- Search matches place, country, boat, wreck, notes, names of buddies, guides and centres, numbers and suits; all words must match.
+- Water filter: a dive matches if it has ANY of the picked waters. Tick filter: a dive matches only if it has EVERY picked tick.
+- The `LogbookIndex` (grouping and the by-date count) is built once per data change.
+- "Log a dive" is the full-colour button (Option-Command-N on the Mac).
+
+### 3.2 Dive number
+- The number as written is stored (`number`). The count by date (position among the dives of that diver, ordered by day and time, starting at 1) is calculated.
+- `numberWords` shows "412" when they agree and "412 (410 by date)" when they differ.
+
+### 3.3 Water and ticks
+- Waters: Tropical, Home waters, Deep and caves, Ice, Pool (raw values tropical, home, deep, ice, pool).
+- Ticks (13): Decompression, Trimix, Nitrox, Wreck, Cave or mine, Night, Drift, Boat, Liveaboard, Teaching, Photo, Altitude, Drysuit.
+- A panel is shown when the dive's ticks ask for it or when it holds something (`Panel.shown(for:)`); the rest are listed under "Add more" (`Panel.addable(for:)`). There are 21 panels.
+
+### 3.4 The editor
+- Sheet "Log a dive" / "Change dive" (Cancel and Save; Command-S saves in the embedded variant that sits beside a scanned page).
+- Panels: The dive (day, time, water chips, place, ticks), "<Partner> dived too" toggle, a part for each diver, Conditions, Team, Plan, Wreck, Cave, Ice, Altitude, Teaching, Sea life, Notes, Photos and sketches, Signatures of others, More details, "Star this dive".
+- Each diver has: depth, average depth, minutes, stops, gases (start and end bar, cylinder litres, mix, role), suit, weights, equipment.
+- Quick mixes: Air, EAN32, EAN36, EAN40, EAN50, Oxygen, Tx 21/35, Tx 18/45, Tx 10/70. `mixName` names a mix: Air, EAN32, Tx 18/45, Oxygen.
+- New dive: copies place, water, ticks, buddies, guide, centre, boat and, per diver, gases (end bar emptied), suit, weights and equipment from the last dive of the same water. Number = highest written number + 1, or the count + 1 when none is written.
+- Choosing a water on an untouched form starts again from the last dive in that water.
+- Second diver: `partnerPart` copies depth, time, stops and gas from the main diver.
+- Old books: `nextDive` keeps day, place, trip, ticks, buddies, scan reference and gases and goes on with number + 1.
+
+### 3.5 Calculations (`Calc`, for the log only, never for planning a dive)
+- Pressure in bar at depth d (m): bar = d / 10 + 1.
+- Litres from a cylinder: litres = max(0, start - end) x cylinder litres.
+- SAC (air use at the surface, l/min) = litres used from gases whose role is not "deco" and not "stage", divided by minutes, divided by bar at the average depth (or at two thirds of the deepest point when no average). Nil when minutes, litres or depth are missing. A typed SAC overrides the calculated one (the only calculated line that can be typed over).
+- pO2 = O2 / 100 x bar.
+- MOD (m) = floor((1.4 / (O2 / 100) - 1) x 10).
+- END (m) = max(0, (1 - He / 100) x (depth + 10) - 10).
+- OTU = minutes x ((pO2 - 0.5) / 0.5)^0.83 when pO2 > 0.5.
+- MOD, pO2, END, SAC and OTU carry the "calculated" mark.
+
+### 3.6 Stars
+A dive gets a star (shown white) when: its number is round (1, 100, 250, 500, 750, 1000, then every 500); or it is the first dive of a water kind other than home waters and pool; or the first decompression, trimix, wreck, cave or night dive; or a star was set by hand. The dive page says why ("Why this dive has a star"). Starred dives are listed under "Stars" in Highlights.
+
+### 3.7 Completeness (`Completeness.of`)
+- skeleton: day not valid, or no place, or no part with depth and minutes above zero ("Only a number or a date").
+- basic: valid day, place, depth and time ("Date, place, depth and time").
+- full: basic plus any gas, water temperature, visibility, notes or notes performed ("Basic, plus gas, conditions or notes").
+
+### 3.8 To check
+- A dive carries a list of field names that are a best guess: day, time, place, depth, average depth, minutes, gas, pressure, weights, suit, water temperature, visibility, notes, number.
+- Set by: reading wet notes (every field read), and a new dive made from a computer import (day, depth, minutes). Cleared with the "Checked" button on the dive page.
+
+### 3.9 The dive page (`LogbookDivePage`)
+Hero photo (or a band in the water colour), head card, a "To check" card with the "Checked" main button, a side for each diver, the plan beside what happened, "first seen on this dive" sea life, near-miss and unwell cards (private), "Open the emergency card" (inside the unwell card only), the scan page, "Why this dive has a star", and a completeness card with "Still missing: ...". Top bar: Change (Command-E), Print or share, Remove (with Undo toast).
+
+### 3.10 Near miss, unwell, signatures, sketch, photos
+- Near-miss kinds: Gas, Equipment, Buddy, Navigation, Ascent, Entanglement, Other. Near-miss and unwell notes are private (lock mark; not printed unless asked).
+- Sketch: PencilKit (finger or Pencil on iOS, mouse on the Mac), stored as a file.
+- Day photos: pick photos of the day, then "Keep N".
+- Wet notes: a photo is read with Vision on the device; `WetNotesRules` finds day, time, pressures, temperature, depth and minutes. Values go only into EMPTY fields and are marked to check.
+- Photos are re-encoded to JPEG, at most 3000 points on the long side. Removing a photo shows a toast with Undo.
+
+## 4. Old logbooks (`LaneBooks`, `BooksDesk`)
+- Add a scanned logbook as a PDF (drop accepted on the Mac). Books are grouped by diver and rearranged by drag.
+- Edit sheet: title, whose, first and last day, first number, notes. "Remove this logbook" keeps the typed dives.
+- Desk: the page above (iPhone) or at the left (wide), a stepper, "Mark page done", "Next page not done", tabs "Typing" and "To check (n)". Keys Option-Command left, right, down, Return.
+- The total line: "N of M books finished - K dives typed".
+
+## 5. Freediving
+
+- Four sections: Sessions, Personal bests, Competitions, Training plans.
+- Disciplines (9): STA, DYN, DYNB, DNF, CWT, CWTB, CNF, FIM, VWT. Session kinds: depth, pool, static, dry. Filters by kind and diver.
+- Readiness: four marks (1 to 5) and a note. A dive row: discipline, value, quick marks, first contractions, "Not clean", event, note.
+- Personal bests (three lists): every dive (any training dive with no event); clean training (the same, without "Not clean"); competition (starts with a white card and reached above 0). Dry sessions are excluded.
+- Competitions: role Athlete, Organiser, Judge or Safety diver; rules AIDA, CMAS, Swedish federation, Club.
+- Points = floor(reached) x factor - penalties, with factor 0.2 per second (static), 0.5 per metre (distance), 1 per metre (depth). A red card gives 0. The same formula is used for every rule set. Points may be changed by hand ("changed by hand").
+- Blackout or loss of motor control is a private fact. It creates one neutral reminder "Look back at a freediving session" for the follow-up day (default the next day), id `rem_<sessionID>`.
+- Training plan: weeks; the day of a plan entry = start day + weekIndex x 7 + weekday - 1. The session kind is guessed from the planned words. "Log this session" opens a session ("plan-draft", removed on Cancel); saving marks the entry done.
+
+## 6. Highlights, sites, sea life, people, trips
+- Highlights: cards, a "Stars" list, a story page (map, PDF book, journal, photos and video, dives, sessions, people, links, places). Add: Option-Command-N.
+- Sites: List or Map (pins in the water colour). Kinds: shore, boat, pool, quarry, mine, cave, lake, wreck. A site page shows its dives and can be printed.
+- Sea life: search and sort. Groups: Fish, Rays and sharks, Reptiles, Mammals, Invertebrates, Corals and plants, Other.
+- People: grouped by role; roles are chips (a person may have several).
+- Trips: first and last day; "Add the N dives between these days".
+
+## 7. Certificates and career
+- Ladders: Diver levels, Professional levels, Technical, Freediving. The kind is guessed from the title words; the level rank comes from a word table.
+- Display: Ladder, Wall or List, with a switch of whose. A certificate is valid through the last day of its expiry date.
+- Paper groups: Diving certificates, Instructor ratings, Other papers. Courses taken name the teacher and the certificate they led to.
+- Career: totals (students, certifications, years teaching, by level, by year) and a timeline of typed entries. Kinds: Courses taught, Worked at, Milestone.
+
+## 8. Equipment, planning, due soon, medical
+- Equipment grouped by kind; use and next day. Next service, visual or hydro day = day of the last note of that kind (or the day bought) + N months. Retire; service notes with cost and papers.
+- Planning: coming and past plans; a dive plan; a gas plan (gas need = air use x bar x minutes, ascent at 9 m/min, stops at their own pressure, no reserve added); "Write the calculation into the note"; checklists by days before; a schedule; a charging list; after-dive to-dos; templates "Dive day" (scuba) and "Freediving day"; "Log this dive".
+- Due soon: groups Overdue (before today), Next 60 days, Later. "Done" only on reminders; a repeating reminder moves to its next day. "Remind me" N days before; notifications are local, per device. For medical and insurance kinds the notification text is "A reminder from Dive Log".
+- Medical: the emergency card is always open (call links). The medical notes are locked with `deviceOwnerAuthentication`, lock again when the app leaves the front; a device without a lock opens them with a note.
+
+## 9. Numbers
+- Depth bands: 0-10, 10-20, 20-30, 30-40, 40-60, 60 and deeper (lower end included).
+- Records: Deepest, Longest, Coldest water, Warmest water. Top 8 sites, top 6 countries, top 6 buddies.
+- Year charts use a true axis with zero-filled years. One calm sentence stands above each chart.
+
+## 10. Print
+- `PrintPlan` builds a document for: a dive, a year, the whole logbook, a highlight, certificates, a site, the instructor record. Looks: "Logbook page" and "Plain".
+- A4 (595 x 842 pt), dark ink on white. Share PDF or Print; pages are rendered one at a time.
+- Buttons exist for: dive, highlight, site, certificates, career.
+
+## 11. Import
+- Record files: JSON in the app's own format, from the `Import/` folder (beside `Data`) or chosen. Per record: new, updated (only if untouched since a previous import), same, kept (changed here) or skipped. Each import carries an `importMark` run and fingerprint and is listed under "Earlier imports".
+- Dive computer files (UDDF, Shearwater CSV): matched by exact day and a start within 30 minutes; with no time, by depth and minutes within a tolerance (10 percent, at least 1.5 m / 5 min). When it is not clear the person chooses: Join / Make new dive (marked to check: day, depth, minutes) / Leave out. Only empty fields are filled; the file is stored once and the depth curve is drawn on the dive page.
+- AMS Apnea backup: each session becomes a static session with its holds. IDs are deterministic, so a second import adds nothing.
+
+## 12. Storage, sync and safety
+- One file `divelog.json` in the iCloud container `iCloud.com.schabbauer.AMSDiveLog`, folder `Data`. Beside it: `Safety copies/`, `Log/` (per device, monthly `.jsonl`), `Files/` (photos, scans, sketches, PDFs, computer files), `Imports.json`.
+- Each device keeps its own full copy in Application Support/AMSDiveLog/`divelog-local.json`.
+- Saving is debounced by 0.4 s, and happens at once when the app goes to the background. Syncing happens when the app becomes active and on "Sync now".
+- `format` is 2 (`AppData.currentFormat`). It is raised whenever a stored field is added. A file with a newer format makes this device read-only: "Update this device first."
+- Times are stamped to whole milliseconds; moments are ISO8601 with milliseconds.
+- Merge: for each record the newest `meta.modifiedAt` wins; an exact tie is settled by a JSON tie key; a record only one side has is kept.
+- Removal is a tombstone (`meta.deletedAt`). After 30 days a tombstone loses its content; the empty tombstone stays for good.
+- Entries that cannot be read are kept untouched (`unreadable`). A file that exists but cannot be read is never written over. A file holding nothing is never written; damaged bytes are parked as "Could not be read <sha>.json".
+- Daily safety copy "Daily yyyy-MM-dd.json" (60 kept), each read back and counted. Named copies ("Before putting back", "Proof...", "Copy...") are all kept.
+- Put back: first a "Before putting back" copy; then every restored record is stamped "now", and what exists now but not in the copy is tombstoned.
+- Proof: writes a copy, reads it back byte for byte, decodes and counts it; sets `lastRestoreProofAt`.
+- iCloud conflict copies are merged in. A changed iCloud account sets the old local copy aside.
+- Change log: who, when, what, before, after; actions: new, changed, removed, put back, imported, checked.
+
+## 13. Mac keys
+Command-N Log a Scuba Dive; Shift-Command-N Log a Freediving Session; Shift-Command-? All Keys; Option-Command-N add new (in lists); Command-E Change a dive; Command-Return Save; Escape Cancel; Command-S Save (embedded editor); Option-Command left, right, down, Return in old books.
+
+## 14. Widget (iOS)
+Small: one button. Medium: two buttons ("Log a dive", "Log freediving"). Lock screen: circular and rectangular. A tap opens `amsdivelog://log/scuba` or `.../free`.
+
+## 15. How it works and What's new
+`GuideView` (parts in `GuideParts.swift`; a part's picture is the asset `guide-<key>`, shown only when it exists; numbered circles come from one table `GuideCircles.table`; "Signs in this app" in `GuideSigns.swift`) and `WhatsNewView` (`GuideWhatsNew.swift`, newest first). Picture keys: board, logdive, logmore, scubalist, divepage, books, free, bests, highlights, sites, life, people, trips, certificates, career, equipment, planning, due, numbers, print, medical, import, settings.
+
+## 16. NOT built yet (where the code does less than the owner's picks ask)
+1. No way to mark a hand-typed, hard-to-read value "to check" in the dive editor or on the old-books desk; "to check" is set only by wet-notes reading and by computer import.
+2. Printing a whole year or the whole logbook as a book has rules (`PrintPlan.year`, `.logbook`) but no button opens them. Freediving sessions cannot be printed.
+3. Only air use can be typed over by hand. MOD, pO2, END, OTU and equipment next days are calculated only. Competition points can be changed by hand.
+4. The emergency card is reachable from a dive page only inside the "Unwell after the dive" card, not on every dive page.
+5. Career milestones are typed by hand; there are no automatic milestones (students, courses, levels, places, years exist as totals).
+6. "Athlete and organiser" is only a role tick; there is no event-organising feature. Points use the AIDA formula for all rule sets.
+7. A star never becomes its own story page (the `automatic` highlight flag is unused); stars are listed under "Stars".
+8. The medical lock covers the notes only; the setting `lockMedical` in the model is unused.
+9. The All keys window text says Command with the arrows for scan pages; the code uses Option-Command. The free list also binds Command-N to "Log a session", which clashes with the menu's Command-N.
+10. The widget is embedded for iPhone and iPad.
