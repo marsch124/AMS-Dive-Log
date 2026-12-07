@@ -63,7 +63,8 @@ public enum Completeness: String, CaseIterable {
     public static func of(_ d: Dive, place: String) -> Completeness {
         let hasDepthTime = d.parts.contains { $0.maxDepth > 0 && $0.minutes > 0 }
         guard Day.isValid(d.day), !place.isEmpty, hasDepthTime else { return .skeleton }
-        let more = d.parts.contains { !$0.gases.isEmpty } || d.waterTemp != nil || d.visibility != nil || !d.notes.isEmpty || !d.notesPerformed.isEmpty
+        // A gas row copied from the last dive (mix and cylinder, no pressures) is not yet something he filled in.
+        let more = d.parts.contains { $0.gases.contains { $0.startBar > 0 || $0.endBar > 0 } } || d.waterTemp != nil || d.visibility != nil || !d.notes.isEmpty || !d.notesPerformed.isEmpty
         return more ? .full : .basic
     }
 }

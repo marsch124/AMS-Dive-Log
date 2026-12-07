@@ -162,6 +162,16 @@ final class ReviewFixTests: XCTestCase {
 }
 
 final class SparseFileTests: XCTestCase {
+    /// A gas row carried over from the last dive, without pressures, does not make a dive "Full".
+    func testCopiedGasRowIsNotFull() {
+        var d = Dive(); d.day = "2026-08-14"
+        var p = DiverPart(); p.maxDepth = 31; p.minutes = 47
+        var g = GasUse(); g.litres = 12; p.gases = [g]; d.parts = [p]
+        XCTAssertEqual(Completeness.of(d, place: "Coral wall"), .basic)
+        d.parts[0].gases[0].startBar = 200
+        XCTAssertEqual(Completeness.of(d, place: "Coral wall"), .full)
+    }
+
     /// An empty field is not written; reading the file back gives exactly the same logbook.
     func testEmptyFieldsAreNotWrittenAndComeBackTheSame() throws {
         var d = Dive(); d.id = "dive_sparse"; d.day = "2026-08-14"
