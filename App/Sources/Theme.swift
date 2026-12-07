@@ -1,12 +1,79 @@
 import SwiftUI
 import DiveCore
 
-// The look the owner picked on 7 Dec 2026: ALWAYS deep blue, like deep water (no bright day look).
-// Colours mean ONE thing in the whole app: the WATER of a dive
-//   tropical = sun yellow · home waters = green · deep and caves = ocean blue · ice = white · pool = light blue.
-// Nothing else is told by a colour: scuba and freediving, and the ten parts, are told apart by their name and
-// their symbol; the star is white; "to check" and "overdue" are a symbol with a word. Never teal.
-// Icons inside the app are Apple's SF Symbols only.
+// The look, as the owner asked on 7 Dec 2026 (second word, after seeing the first screens): MORE COLOUR,
+// LESS PADDING, LARGE ICONS — "take inspiration from India, where people take pride in colouring their
+// lorries, houses and elephants".
+//   · The page stays deep blue, like deep water; everything on it is in full, strong colour.
+//   · Every part of the app has its OWN colour (`Part.tint`): its tile, headings, buttons, chips and cards.
+//   · Every field and fact has a LARGE icon in a full-colour square (`FieldIcon`, in Icons.swift).
+//   · The round DOT is still the water of a dive: tropical yellow · home green · deep blue · ice white · pool light blue.
+//   · Never teal. Icons inside the app are Apple's SF Symbols only.
+
+extension Color {
+    init(hex: UInt32) { self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255) }
+}
+
+/// The paint box: strong colours that sing on deep blue (marigold, hot pink, vermilion, royal blue, lime, violet …).
+enum Tint: String, CaseIterable {
+    case royal, pink, paper, marigold, green, coral, violet, sky, lime, magenta, orange, amber, red, periwinkle, ice, silver, rose
+    var color: Color {
+        switch self {
+        case .royal: Color(hex: 0x3D7BFF)
+        case .pink: Color(hex: 0xFF3D9A)
+        case .paper: Color(hex: 0xE8BC72)
+        case .marigold: Color(hex: 0xFFD21A)
+        case .green: Color(hex: 0x2FCB6B)
+        case .coral: Color(hex: 0xFF7A5C)
+        case .violet: Color(hex: 0x8A63FF)
+        case .sky: Color(hex: 0x4FB8FF)
+        case .lime: Color(hex: 0xB4E033)
+        case .magenta: Color(hex: 0xC94DFF)
+        case .orange: Color(hex: 0xFF7A1A)
+        case .amber: Color(hex: 0xFFA51A)
+        case .red: Color(hex: 0xF0443A)
+        case .periwinkle: Color(hex: 0x8FA8FF)
+        case .ice: Color(hex: 0xA9D8FF)
+        case .silver: Color(hex: 0xC9D6E8)
+        case .rose: Color(hex: 0xFF8FB3)
+        }
+    }
+    /// Words and symbols ON a full-colour fill: white on the strong colours, deep navy on the light ones.
+    var ink: Color {
+        switch self {
+        case .royal, .pink, .violet, .magenta, .red: .white
+        default: Look.bg
+        }
+    }
+}
+
+private struct PartTintKey: EnvironmentKey { static let defaultValue: Tint = .royal }
+extension EnvironmentValues {
+    /// The colour of the part of the app this screen belongs to.
+    var partTint: Tint {
+        get { self[PartTintKey.self] }
+        set { self[PartTintKey.self] = newValue }
+    }
+}
+extension View {
+    /// Everything inside is in this part's colour: headings, buttons, chips, cards, switches.
+    func part(_ tint: Tint) -> some View { environment(\.partTint, tint).tint(tint.color) }
+}
+
+/// An icon in a full-colour rounded square — the large icon of a field, a fact or a heading.
+struct IconBadge: View {
+    let symbol: String
+    let tint: Tint
+    var size: CGFloat = 34
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.54, weight: .semibold))
+            .foregroundStyle(tint.ink)
+            .frame(width: size, height: size)
+            .background(tint.color, in: RoundedRectangle(cornerRadius: size * 0.28))
+            .accessibilityHidden(true)
+    }
+}
 
 enum Look {
     /// The page: deep water.
@@ -19,8 +86,8 @@ enum Look {
     static let text = Color.white
     /// Names and quiet words beside a figure.
     static let quiet = Color(red: 0xA9 / 255, green: 0xC3 / 255, blue: 0xE4 / 255)
-    /// The main button: full colour, never grey.
-    static let action = Color(red: 0x2F / 255, green: 0x8C / 255, blue: 0xFF / 255)
+    /// A full colour for the few places that belong to no part (a progress bar in a guide picture).
+    static let action = Tint.royal.color
 
     static func water(_ w: Water) -> Color {
         switch w {
@@ -36,27 +103,29 @@ enum Look {
 /// The main button of a page: full colour, white words, as wide as it is given.
 struct MainButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.partTint) private var tint
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(.horizontal, 12)
-            .background(Look.action.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.5), in: RoundedRectangle(cornerRadius: 12))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .foregroundStyle(tint.ink)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .padding(.horizontal, 10)
+            .background(tint.color.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.5), in: RoundedRectangle(cornerRadius: 11))
+            .contentShape(RoundedRectangle(cornerRadius: 11))
     }
 }
 
 /// A smaller button beside others: an outline, same height for all of them.
 struct SmallButtonStyle: ButtonStyle {
+    @Environment(\.partTint) private var tint
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(Look.text)
-            .frame(minHeight: 36)
-            .padding(.horizontal, 12)
-            .background(Look.field.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Look.line, lineWidth: 1))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(tint.color)
+            .frame(minHeight: 34)
+            .padding(.horizontal, 10)
+            .background(tint.color.opacity(configuration.isPressed ? 0.30 : 0.16), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(tint.color, lineWidth: 1.5))
             .contentShape(RoundedRectangle(cornerRadius: 10))
     }
 }
@@ -82,16 +151,16 @@ struct WaterLabel: View {
         HStack(spacing: 6) { WaterDot(water: water); Text(Water.of(water)?.title ?? "Water not said").font(.subheadline).foregroundStyle(Look.quiet) }
     }
 }
-/// A white star: a round number, a first, or set by hand. It also puts the dive into Highlights.
+/// A golden star: a round number, a first, or set by hand. It also puts the dive into Highlights.
 struct StarMark: View {
-    var body: some View { Image(systemName: "star.fill").foregroundStyle(.white).accessibilityLabel("Star") }
+    var body: some View { Image(systemName: "star.fill").foregroundStyle(Tint.marigold.color).accessibilityLabel("Star") }
 }
 /// "To check": a best guess that a person still has to look at.
 struct ToCheckMark: View {
     var word = true
     var body: some View {
-        HStack(spacing: 4) { Image(systemName: "questionmark.circle"); if word { Text("To check") } }
-            .font(.footnote).foregroundStyle(Look.text).accessibilityLabel("To check")
+        HStack(spacing: 4) { Image(systemName: "questionmark.circle.fill"); if word { Text("To check") } }
+            .font(.footnote.weight(.semibold)).foregroundStyle(Tint.amber.color).accessibilityLabel("To check")
     }
 }
 /// How complete a dive is: a dotted, half or full circle with its word.
@@ -112,7 +181,7 @@ struct CalculatedMark: View {
 /// "Overdue": the day has passed. A symbol with its word — never a colour alone.
 struct OverdueMark: View {
     var body: some View {
-        HStack(spacing: 4) { Image(systemName: "exclamationmark.circle"); Text("Overdue") }.font(.footnote.weight(.semibold)).foregroundStyle(Look.text).accessibilityLabel("Overdue")
+        HStack(spacing: 4) { Image(systemName: "exclamationmark.circle.fill"); Text("Overdue") }.font(.footnote.weight(.semibold)).foregroundStyle(Tint.red.color).accessibilityLabel("Overdue")
     }
 }
 /// "Private": shown only here, never printed or shared unless asked.

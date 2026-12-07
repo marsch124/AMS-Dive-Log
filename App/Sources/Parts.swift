@@ -1,8 +1,7 @@
 import SwiftUI
 import DiveCore
 
-/// The parts of the app. They are told apart by their name and their symbol — never by a colour
-/// (colours mean the water of a dive, and nothing else).
+/// The parts of the app. Each has its name, its symbol and its OWN colour (tile, headings, buttons, cards).
 enum Part: String, CaseIterable, Identifiable, Hashable {
     case scuba, free, oldBooks, highlights, sites, life, people, trips, certificates, career, equipment, planning, due, numbers, medical, settings
     var id: String { rawValue }
@@ -23,8 +22,19 @@ enum Part: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The screen of a part. Each screen lives in its own Lane…swift file.
-    @ViewBuilder var screen: some View {
+    /// The colour of this part, everywhere in the app.
+    var tint: Tint {
+        switch self {
+        case .scuba: .royal; case .free: .pink; case .oldBooks: .paper; case .highlights: .marigold
+        case .sites: .green; case .life: .coral; case .people: .violet; case .trips: .sky; case .certificates: .lime
+        case .career: .magenta; case .equipment: .orange; case .planning: .amber; case .due: .rose
+        case .numbers: .ice; case .medical: .red; case .settings: .silver
+        }
+    }
+
+    /// The screen of a part, in the part's colour. Each screen lives in its own Lane…swift file.
+    var screen: some View { rawScreen.part(tint) }
+    @ViewBuilder private var rawScreen: some View {
         switch self {
         case .scuba: ScubaLogScreen()
         case .free: FreeLogScreen()
@@ -60,7 +70,23 @@ enum Route: Hashable {
     case competition(String)
     case book(String)
 
-    @ViewBuilder var screen: some View {
+    /// The part a page belongs to: a dive's page is in the scuba logbook's colour, a site's in the sites' colour.
+    var part: Part {
+        switch self {
+        case .part(let p): p
+        case .dive: .scuba
+        case .session, .competition: .free
+        case .site: .sites
+        case .contact: .people
+        case .trip: .trips
+        case .highlight: .highlights
+        case .gear: .equipment
+        case .certificate: .certificates
+        case .book: .oldBooks
+        }
+    }
+    var screen: some View { rawScreen.part(part.tint) }
+    @ViewBuilder private var rawScreen: some View {
         switch self {
         case .part(let p): p.screen.navigationTitle(p.title)
         case .dive(let id): DivePage(diveID: id)

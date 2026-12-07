@@ -24,8 +24,8 @@ struct MainView: View {
             } else {
                 NavigationSplitView {
                     List(selection: $selection) {
-                        Label("Board", systemImage: "square.grid.2x2").tag("board" as String?)
-                        ForEach(Part.allCases) { p in Label(p.title, systemImage: p.symbol).tag(p.rawValue as String?).accessibilityIdentifier("side.\(p.rawValue)") }
+                        SideRow(title: "Board", symbol: "square.grid.2x2.fill", tint: .royal).tag("board" as String?)
+                        ForEach(Part.allCases) { p in SideRow(title: p.title, symbol: p.symbol, tint: p.tint).tag(p.rawValue as String?).accessibilityIdentifier("side.\(p.rawValue)") }
                     }
                     .scrollContentBackground(.hidden)
                     .background(Look.bg)
@@ -49,10 +49,10 @@ struct MainView: View {
             }
         }
         .background(Look.bg)
-        .tint(Look.text)
+        .tint(Look.text)   // the frame's own buttons are white; every part then sets its own colour
         .overlay(alignment: .bottom) { ToastView() }
         .sheet(item: $logging) { l in
-            switch l { case .scuba: DiveEditor(); case .free: SessionEditor() }
+            switch l { case .scuba: DiveEditor().part(Part.scuba.tint); case .free: SessionEditor().part(Part.free.tint) }
         }
         .sheet(isPresented: $showKeys) { AllKeysSheet(isShown: $showKeys) }
         .modifier(AllKeysKeyCatcher())
@@ -78,6 +78,20 @@ struct MainView: View {
 
 enum Logging: String, Identifiable { case scuba, free; var id: String { rawValue } }
 
+/// A part in the sidebar (iPad, Mac): its icon in its own full-colour square, then its name.
+struct SideRow: View {
+    let title: String
+    let symbol: String
+    let tint: Tint
+    var body: some View {
+        HStack(spacing: 8) {
+            IconBadge(symbol: FilledSymbol.of(symbol), tint: tint, size: 26)
+            Text(title).foregroundStyle(Look.text)
+        }
+        .padding(.vertical, 1)
+    }
+}
+
 // MARK: - The board of tiles
 
 /// One tile: a name with its figure directly beside it (below it, on the same tile), and where it leads.
@@ -90,6 +104,14 @@ struct Tile: Identifiable {
     var wide = false
     let route: Route
     var id: String { key }
+    /// The tile's colour: its part's; the two tiles that belong to no part have their own.
+    var tint: Tint {
+        switch key {
+        case "together": .rose
+        case "onThisDay": .periwinkle
+        default: route.part.tint
+        }
+    }
 }
 
 struct BoardView: View {
@@ -143,7 +165,7 @@ struct BoardView: View {
     var body: some View {
         Page {
             StorageNoticeView()
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6)], spacing: 6) {
                 ForEach(tiles) { t in tile(t) }
             }
             Text("To arrange the board: press and hold a tile, then drag it onto another tile.")
@@ -151,32 +173,50 @@ struct BoardView: View {
         }
         .navigationTitle("Dive Log")
         .safeAreaInset(edge: .bottom) {
-            Menu {
-                Button { log(.scuba) } label: { Label("Scuba dive", systemImage: Part.scuba.symbol) }
-                Button { log(.free) } label: { Label("Freediving session", systemImage: Part.free.symbol) }
-            } label: {
-                Label("Log a dive", systemImage: "plus").font(.headline).foregroundStyle(.white)
-                    .frame(maxWidth: 420, minHeight: 48).background(Look.action, in: RoundedRectangle(cornerRadius: 12)).contentShape(RoundedRectangle(cornerRadius: 12))
+            // What the app is opened for: one tap to log. Two equal buttons, each in its logbook's colour.
+            HStack(spacing: 6) {
+                logButton("Log a dive", symbol: Part.scuba.symbol, tint: Part.scuba.tint, key: "board.log") { log(.scuba) }
+                logButton("Log freediving", symbol: Part.free.symbol, tint: Part.free.tint, key: "board.logFree") { log(.free) }
             }
-            .buttonStyle(.plain)
-            #if os(macOS)
-            .menuStyle(.borderlessButton)
-            #endif
-            .padding(.horizontal, 12).padding(.bottom, 6)
-            .accessibilityIdentifier("board.log")
+            .frame(maxWidth: 560)
+            .padding(.horizontal, 8).padding(.bottom, 4)
         }
     }
 
-    @ViewBuilder private func tile(_ t: Tile) -> some View {
-        let label = VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) { Image(systemName: t.symbol).foregroundStyle(Look.quiet); Text(t.title).font(.subheadline).foregroundStyle(Look.quiet).lineLimit(2) }
-            if !t.figure.isEmpty { Text(verbatim: t.figure).font(.title2.weight(.semibold)) }
-            if !t.line.isEmpty { Text(verbatim: t.line).font(.footnote).foregroundStyle(t.figure.isEmpty ? Look.text : Look.quiet).lineLimit(2) }
+    private func logButton(_ title: String, symbol: String, tint: Tint, key: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "plus.circle.fill").font(.title2.weight(.bold))
+                Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                Image(systemName: FilledSymbol.of(symbol)).font(.title3.weight(.semibold))
+            }
+            .foregroundStyle(tint.ink)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(tint.color, in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(RoundedRectangle(cornerRadius: 14))
         }
-        .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
-        .padding(10)
-        .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(key)
+    }
+
+    @ViewBuilder private func tile(_ t: Tile) -> some View {
+        // A tile is painted in its part's full colour: the large icon, the figure beside it, the name below.
+        let tint = t.tint
+        let label = VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .center, spacing: 6) {
+                Image(systemName: FilledSymbol.of(t.symbol)).font(.system(size: 30, weight: .semibold)).frame(height: 36)
+                Spacer(minLength: 0)
+                if !t.figure.isEmpty { Text(verbatim: t.figure).font(.title.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6) }
+            }
+            Text(t.title).font(.subheadline.weight(.bold)).lineLimit(2)
+            if !t.line.isEmpty { Text(verbatim: t.line).font(.footnote.weight(.medium)).lineLimit(2).opacity(0.85) }
+        }
+        .foregroundStyle(tint.ink)
+        .frame(maxWidth: .infinity, minHeight: 58, alignment: .topLeading)
+        .padding(8)
+        .background(LinearGradient(colors: [tint.color, tint.color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14))
+        .background(Look.bg, in: RoundedRectangle(cornerRadius: 14))
+        .contentShape(RoundedRectangle(cornerRadius: 14))
         Group {
             if case .part(let p) = t.route, let open {
                 Button { open(p) } label: { label }.buttonStyle(.plain)

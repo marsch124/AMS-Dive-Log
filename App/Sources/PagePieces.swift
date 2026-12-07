@@ -11,8 +11,8 @@ struct Page<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) { content }
-                .padding(12)
+            VStack(alignment: .leading, spacing: 6) { content }
+                .padding(.horizontal, 8).padding(.vertical, 6)
                 .frame(maxWidth: 900, alignment: .leading)
                 .frame(maxWidth: .infinity)
         }
@@ -25,11 +25,28 @@ struct Page<Content: View>: View {
 /// A block on a page.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.partTint) private var tint
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) { content }
-            .padding(10)
+        VStack(alignment: .leading, spacing: 4) { content }
+            .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
+            // A card takes the colour of its heading ("Gas" lime, "Conditions" periwinkle …); without one, the part's colour.
+            .backgroundPreferenceValue(CardTintKey.self) { t in CardPaint(tint: t ?? tint) }
+    }
+}
+/// A heading tells the card around it which colour to wear.
+struct CardTintKey: PreferenceKey {
+    static let defaultValue: Tint? = nil
+    static func reduce(value: inout Tint?, nextValue: () -> Tint?) { value = value ?? nextValue() }
+}
+/// The paint of a card: the part's colour washing in from the top corner, and a rim in the same colour.
+struct CardPaint: View {
+    let tint: Tint
+    var radius: CGFloat = 12
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius).fill(Look.card)
+            .overlay(RoundedRectangle(cornerRadius: radius).fill(LinearGradient(colors: [tint.color.opacity(0.30), tint.color.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(tint.color.opacity(0.55), lineWidth: 1))
     }
 }
 
@@ -38,13 +55,19 @@ struct Heading: View {
     let title: String
     var symbol: String? = nil
     init(_ title: String, symbol: String? = nil) { self.title = title; self.symbol = symbol }
+    @Environment(\.partTint) private var tint
     var body: some View {
+        // The heading's own colour comes from its words; a heading no line knows wears the part's colour.
+        let own = FieldIcon.isUnknown(title) ? tint : FieldIcon.of(title).tint
         HStack(spacing: 6) {
-            if let symbol { Image(systemName: symbol).foregroundStyle(Look.quiet) }
-            Text(title).font(.headline)
+            IconBadge(symbol: symbol.map(Self.filled) ?? FieldIcon.of(title).symbol, tint: own, size: 30)
+            Text(title).font(.headline).foregroundStyle(own.color)
         }
         .accessibilityAddTraits(.isHeader)
+        .preference(key: CardTintKey.self, value: own)
     }
+    /// Headings were written with outline symbols; in a full-colour square the filled one reads better.
+    static func filled(_ symbol: String) -> String { FilledSymbol.of(symbol) }
 }
 
 /// A figure directly beside its name: "Depth 22 m".
@@ -53,11 +76,15 @@ struct Fact: View {
     let value: String
     init(_ name: String, _ value: String) { self.name = name; self.value = value }
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(name).foregroundStyle(Look.quiet)
-            Text(verbatim: value)
+        // A large icon in its own colour, the name in the same colour, the figure directly under its name.
+        let icon = FieldIcon.of(name, unit: value)
+        HStack(alignment: .center, spacing: 5) {
+            if !name.isEmpty { IconBadge(symbol: icon.symbol, tint: icon.tint, size: 32) }
+            VStack(alignment: .leading, spacing: 0) {
+                if !name.isEmpty { Text(name).font(.caption.weight(.medium)).foregroundStyle(icon.tint.color) }
+                Text(verbatim: value).font(.subheadline.weight(.semibold)).foregroundStyle(Look.text)
+            }
         }
-        .font(.subheadline)
         .accessibilityElement(children: .combine)
     }
 }
@@ -94,16 +121,17 @@ struct Chip: View {
     var symbol: String? = nil
     let on: Bool
     let action: () -> Void
+    @Environment(\.partTint) private var tint
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: on ? "checkmark" : (symbol ?? "plus")).font(.footnote)
-                Text(title).font(.subheadline)
+                Image(systemName: on ? "checkmark" : (symbol ?? "plus")).font(.footnote.weight(.bold))
+                Text(title).font(.subheadline.weight(on ? .semibold : .regular))
             }
-            .padding(.horizontal, 10).frame(minHeight: 32)
-            .background(on ? Look.field : Color.clear, in: Capsule())
-            .overlay(Capsule().stroke(on ? Look.text : Look.line, lineWidth: 1))
-            .foregroundStyle(on ? Look.text : Look.quiet)
+            .padding(.horizontal, 9).frame(minHeight: 30)
+            .background(on ? tint.color : tint.color.opacity(0.12), in: Capsule())
+            .overlay(Capsule().strokeBorder(tint.color.opacity(on ? 1 : 0.7), lineWidth: 1.5))
+            .foregroundStyle(on ? tint.ink : Look.text)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -119,14 +147,15 @@ struct EmptyInvite: View {
     var action: (() -> Void)? = nil
     var body: some View {
         Card {
-            VStack(spacing: 8) {
-                Image(systemName: symbol).font(.title).foregroundStyle(Look.quiet)
+            VStack(spacing: 6) {
+                IconBadge(symbol: FilledSymbol.of(symbol), tint: tint, size: 56)
                 Text(title).font(.subheadline).multilineTextAlignment(.center)
                 if let button, let action { Button(button, action: action).buttonStyle(MainButtonStyle()) }
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 8)
+            .frame(maxWidth: .infinity).padding(.vertical, 4)
         }
     }
+    @Environment(\.partTint) private var tint
 }
 
 #if os(macOS)
@@ -134,10 +163,10 @@ struct EmptyInvite: View {
 private struct SheetCancelStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).foregroundStyle(Look.text)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Look.field.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Look.line, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background(Look.field.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 11))
+            .overlay(RoundedRectangle(cornerRadius: 11).stroke(Look.line, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 11))
     }
 }
 #endif
@@ -150,20 +179,27 @@ struct FormSheet<Content: View>: View {
     let onSave: () -> Void
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.partTint) private var tint
     @EnvironmentObject private var store: Store
     var body: some View {
         #if os(macOS)
         // On the Mac the system draws grey bars round a sheet; here the title and the buttons sit on the deep blue.
         VStack(spacing: 0) {
-            Text(title).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 12)
-            Page { content }
+            Text(title).font(.headline).foregroundStyle(tint.color).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.vertical, 8)
+            Page {
+                if store.needsUpdate {
+                    Label("This Mac cannot save yet: update the app here first. Another of your devices already uses a newer version.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline).foregroundStyle(Tint.amber.color).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                content
+            }
             Divider().overlay(Look.line)
             HStack(spacing: 8) {
                 Spacer()
                 Button("Cancel") { dismiss() }.buttonStyle(SheetCancelStyle()).frame(width: 120).keyboardShortcut(.cancelAction).accessibilityIdentifier("form.cancel")
-                Button(saveWord) { onSave(); dismiss() }.buttonStyle(MainButtonStyle()).frame(width: 120).disabled(!canSave).keyboardShortcut(.return, modifiers: .command).accessibilityIdentifier("form.save")
+                Button(saveWord) { onSave(); dismiss() }.buttonStyle(MainButtonStyle()).frame(width: 120).disabled(!canSave || store.needsUpdate).keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("form.save")
             }
-            .padding(.horizontal, 16).padding(.vertical, 10)
+            .padding(.horizontal, 10).padding(.vertical, 6)
         }
         .background(Look.bg)
         .preferredColorScheme(.dark)
@@ -173,8 +209,8 @@ struct FormSheet<Content: View>: View {
             Page {
                 // Another device already saved with a newer version: this one cannot save until it is updated. Say so before he types.
                 if store.needsUpdate {
-                    Label("This device cannot save yet: update the app here first. Another of your devices already uses a newer version.", systemImage: "exclamationmark.triangle")
-                        .font(.subheadline).foregroundStyle(Look.text).frame(maxWidth: .infinity, alignment: .leading)
+                    Label("This device cannot save yet: update the app here first. Another of your devices already uses a newer version.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline).foregroundStyle(Tint.amber.color).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 content
             }
@@ -192,20 +228,29 @@ struct FormSheet<Content: View>: View {
 
 // MARK: - Fields
 
-/// A name above a field.
+/// A field: its LARGE icon in its own colour, and the name above the field.
+/// The icon comes from the name by itself (Icons.swift); `unit` tells a temperature from a kind of water; `tall` is for note boxes.
 struct FieldBox<Content: View>: View {
     let name: String
+    var unit = ""
+    var tall = false
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if !name.isEmpty { Text(name).font(.footnote).foregroundStyle(Look.quiet) }
-            content
+        if name.isEmpty { content } else {
+            let icon = FieldIcon.of(name, unit: unit)
+            HStack(alignment: tall ? .top : .center, spacing: 6) {
+                IconBadge(symbol: icon.symbol, tint: icon.tint, size: 38)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.footnote.weight(.medium)).foregroundStyle(icon.tint.color).lineLimit(1).minimumScaleFactor(0.8)
+                    content
+                }
+            }
         }
     }
 }
 private extension View {
     func fieldLook() -> some View {
-        self.textFieldStyle(.plain).padding(.horizontal, 8).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+        self.textFieldStyle(.plain).padding(.horizontal, 7).frame(minHeight: 32).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -226,10 +271,10 @@ struct NoteRow: View {
     var minHeight: CGFloat = 80
     init(_ name: String, text: Binding<String>, minHeight: CGFloat = 80) { self.name = name; _text = text; self.minHeight = minHeight }
     var body: some View {
-        FieldBox(name: name) {
+        FieldBox(name: name, tall: true) {
             TextEditor(text: $text)
                 .scrollContentBackground(.hidden)
-                .padding(4)
+                .padding(2)
                 .frame(minHeight: minHeight)
                 .background(Look.field, in: RoundedRectangle(cornerRadius: 8))
         }
@@ -245,7 +290,7 @@ struct NumberRow: View {
     @FocusState private var focused: Bool
     init(_ name: String, value: Binding<Double>, unit: String = "") { self.name = name; _value = value; self.unit = unit }
     var body: some View {
-        FieldBox(name: name) {
+        FieldBox(name: name, unit: unit) {
             HStack(spacing: 6) {
                 TextField("", text: $text)
                     .textFieldStyle(.plain)
@@ -262,7 +307,7 @@ struct NumberRow: View {
                     }
                 if !unit.isEmpty { Text(unit).foregroundStyle(Look.quiet) }
             }
-            .padding(.horizontal, 8).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, 7).frame(minHeight: 32).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
         }
         .onAppear { text = value == 0 ? "" : Num.text(value).replacingOccurrences(of: " ", with: "") }
         .onChange(of: value) { _, v in if !focused { text = v == 0 ? "" : Num.text(v).replacingOccurrences(of: " ", with: "") } }
@@ -277,7 +322,7 @@ struct OptNumberRow: View {
     @FocusState private var focused: Bool
     init(_ name: String, value: Binding<Double?>, unit: String = "") { self.name = name; _value = value; self.unit = unit }
     var body: some View {
-        FieldBox(name: name) {
+        FieldBox(name: name, unit: unit) {
             HStack(spacing: 6) {
                 TextField("", text: $text)
                     .textFieldStyle(.plain)
@@ -293,7 +338,7 @@ struct OptNumberRow: View {
                     }
                 if !unit.isEmpty { Text(unit).foregroundStyle(Look.quiet) }
             }
-            .padding(.horizontal, 8).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, 7).frame(minHeight: 32).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
         }
         .onAppear { text = value.map { Num.text($0).replacingOccurrences(of: " ", with: "") } ?? "" }
     }
@@ -328,7 +373,7 @@ struct ChoiceRow: View {
                     Spacer(minLength: 4)
                     Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Look.quiet)
                 }
-                .padding(.horizontal, 8).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
+                .padding(.horizontal, 7).frame(minHeight: 32).background(Look.field, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             #if os(macOS)
@@ -342,7 +387,14 @@ struct ToggleRow: View {
     let name: String
     @Binding var isOn: Bool
     init(_ name: String, isOn: Binding<Bool>) { self.name = name; _isOn = isOn }
-    var body: some View { Toggle(name, isOn: $isOn).font(.subheadline).tint(Look.action).frame(minHeight: 36) }
+    var body: some View {
+        let icon = FieldIcon.of(name)
+        HStack(spacing: 6) {
+            IconBadge(symbol: icon.symbol, tint: icon.tint, size: 30)
+            Toggle(name, isOn: $isOn).font(.subheadline).tint(icon.tint.color)
+        }
+        .frame(minHeight: 32)
+    }
 }
 
 /// A day, picked from a calendar. An old dive may only have a month or a year — or no day at all.
@@ -369,7 +421,7 @@ struct DayRow: View {
                         Text(["Not known", "Year", "Month", "Day"][precision])
                         Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Look.quiet)
                     }
-                    .padding(.horizontal, 8).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
+                    .padding(.horizontal, 7).frame(minHeight: 32).background(Look.field, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 #if os(macOS)
@@ -379,7 +431,7 @@ struct DayRow: View {
                 case 3:
                     DatePicker("", selection: Binding(get: { date }, set: { day = Day.text($0) }), displayedComponents: .date).labelsHidden()
                         #if os(macOS)
-                        .datePickerStyle(.compact).padding(.horizontal, 6).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+                        .datePickerStyle(.compact).padding(.horizontal, 5).frame(minHeight: 32).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
                         #endif
                         .environment(\.timeZone, TimeZone(identifier: "Europe/Stockholm")!)
                 case 2:
@@ -421,7 +473,7 @@ struct TimeRow: View {
                         time = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
                     }), displayedComponents: .hourAndMinute).labelsHidden()
                     #if os(macOS)
-                    .datePickerStyle(.compact).padding(.horizontal, 6).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+                    .datePickerStyle(.compact).padding(.horizontal, 5).frame(minHeight: 32).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
                     #endif
                     Button("Not known") { time = "" }.buttonStyle(SmallButtonStyle())
                 }
@@ -437,11 +489,14 @@ struct MarkRow: View {
     @Binding var value: Int
     init(_ name: String, value: Binding<Int>) { self.name = name; _value = value }
     var body: some View {
-        HStack(spacing: 8) {
-            Text(name).font(.subheadline).foregroundStyle(Look.quiet).frame(minWidth: 90, alignment: .leading)
+        let icon = FieldIcon.of(name)
+        HStack(spacing: 6) {
+            IconBadge(symbol: icon.symbol, tint: icon.tint, size: 30)
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(icon.tint.color).frame(minWidth: 70, alignment: .leading)
             ForEach(1...5, id: \.self) { n in
                 Button { value = value == n ? 0 : n } label: {
-                    Image(systemName: n <= value ? "circle.fill" : "circle").frame(width: 30, height: 36).contentShape(Rectangle())
+                    Image(systemName: n <= value ? "circle.fill" : "circle").font(.title3).foregroundStyle(n <= value ? icon.tint.color : Look.line)
+                        .frame(width: 30, height: 32).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("\(name) \(n) of 5")
             }
             Text(value == 0 ? "not said" : "\(value) of 5").font(.footnote).foregroundStyle(Look.quiet)
