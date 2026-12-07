@@ -98,9 +98,31 @@ public enum ImportPlanner {
 
     /// Decides every record of the file against what is here. Never overwrites a record changed here after the file's version.
     public static func plan(file: AppData, here: AppData, fileName: String, mark: String) -> ImportPlan {
+        let file = withOwnDivers(file, here: here)
         var v = Planner(file: file, here: here, origin: fileName, mark: mark)
         AppData.visit(&v)
         return ImportPlan(toWrite: v.out, lists: v.lists)
+    }
+
+    /// A file made outside the app (from Notion) cannot know this logbook's divers: it says "diver_owner" and
+    /// "diver_partner". They become the owner and the partner of THIS logbook. Without a partner here, her parts are left out.
+    public static let ownerMark = "diver_owner", partnerMark = "diver_partner"
+    static func withOwnDivers(_ file: AppData, here: AppData) -> AppData {
+        guard let me = here.owner?.id else { return file }
+        let partner = here.liveDivers.first { $0.id != me }?.id
+        var out = file
+        for i in out.dives.indices {
+            if partner == nil { out.dives[i].parts.removeAll { $0.diverID == partnerMark } }
+            for j in out.dives[i].parts.indices {
+                if out.dives[i].parts[j].diverID == ownerMark { out.dives[i].parts[j].diverID = me }
+                else if out.dives[i].parts[j].diverID == partnerMark, let partner { out.dives[i].parts[j].diverID = partner }
+            }
+        }
+        for i in out.sessions.indices {
+            if out.sessions[i].diverID == ownerMark { out.sessions[i].diverID = me }
+            else if out.sessions[i].diverID == partnerMark, let partner { out.sessions[i].diverID = partner }
+        }
+        return out
     }
 
     private struct Planner: CollectionVisitor {

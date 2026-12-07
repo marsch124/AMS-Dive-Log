@@ -162,6 +162,14 @@ final class ReviewFixTests: XCTestCase {
 }
 
 final class SparseFileTests: XCTestCase {
+    /// A file from outside names "diver_owner": on import its dives belong to this logbook's owner.
+    func testImportGivesOutsideDivesToTheOwner() {
+        var file = AppData(); var d = Dive(); d.id = "dive_n_1"; d.day = "2020-05-01"
+        var p = DiverPart(); p.diverID = ImportPlanner.ownerMark; p.number = "1383a"; d.parts = [p]; file.dives = [d]
+        let plan = ImportPlanner.plan(file: file, here: Sample.data, fileName: "notion", mark: "m")
+        XCTAssertEqual(plan.toWrite.dives.first?.parts.first?.diverID, Sample.erik)
+    }
+
     /// A gas row carried over from the last dive, without pressures, does not make a dive "Full".
     func testCopiedGasRowIsNotFull() {
         var d = Dive(); d.day = "2026-08-14"
