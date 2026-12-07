@@ -4,7 +4,7 @@ import Foundation
 /// tombstone rules all walk that one list, so a new kind of record cannot be forgotten in one of them.
 public struct AppData: Equatable {
     /// 🚨 Raise by one whenever a stored field is added anywhere in Model.swift.
-    public static let currentFormat = 1
+    public static let currentFormat = 2
     public var format = AppData.currentFormat
     public var savedAt = Date.distantPast
     public var settings = AppSettings()
