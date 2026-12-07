@@ -658,7 +658,8 @@ final class Store: ObservableObject {
 
     /// The first start: the two divers are made once, with the names typed on the welcome page.
     func makeDivers(me: String, partner: String) {
-        guard data.liveDivers.isEmpty else { return }
+        // Never while the shared file is still unknown, waiting or damaged: a second pair of divers would be made beside the real one.
+        guard data.liveDivers.isEmpty, fileState == .ready else { return }
         var a = Diver(); a.name = me.trimmingCharacters(in: .whitespaces); a.isOwner = true; a.order = 0
         put(a, in: \.divers)
         let p = partner.trimmingCharacters(in: .whitespaces)
