@@ -6,6 +6,12 @@ struct DiveLogApp: App {
     @StateObject private var store = Store()
     @Environment(\.scenePhase) private var phase
 
+    init() {
+        #if DEBUG
+        StoreDrill.runIfAsked()     // "-storeDrill:<result file>": runs the saving code against real files, then quits
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             MainView()
