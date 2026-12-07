@@ -179,7 +179,9 @@ struct BoardView: View {
                 logButton("Log freediving", symbol: Part.free.symbol, tint: Part.free.tint, key: "board.logFree") { log(.free) }
             }
             .frame(maxWidth: 560)
-            .padding(.horizontal, 8).padding(.bottom, 4)
+            .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
+            .frame(maxWidth: .infinity)
+            .background(LinearGradient(colors: [Look.bg.opacity(0), Look.bg, Look.bg], startPoint: .top, endPoint: .bottom))
         }
     }
 
@@ -212,7 +214,7 @@ struct BoardView: View {
             if !t.line.isEmpty { Text(verbatim: t.line).font(.footnote.weight(.medium)).lineLimit(2).opacity(0.85) }
         }
         .foregroundStyle(tint.ink)
-        .frame(maxWidth: .infinity, minHeight: 58, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 58, maxHeight: .infinity, alignment: .topLeading)
         .padding(8)
         .background(LinearGradient(colors: [tint.color, tint.color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14))
         .background(Look.bg, in: RoundedRectangle(cornerRadius: 14))

@@ -19,6 +19,9 @@ struct Page<Content: View>: View {
         .background(Look.bg)
         .foregroundStyle(Look.text)
         .scrollDismissesKeyboard(.interactively)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)   // no tall title row: the page starts at the top
+        #endif
     }
 }
 
@@ -86,6 +89,23 @@ struct Fact: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Fields side by side, as many as fit: two on an iPhone, more on an iPad or a Mac. Never three squeezed on a phone.
+struct FieldGrid<Content: View>: View {
+    var minimum: CGFloat = 150
+    @ViewBuilder var content: Content
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 6, alignment: .topLeading)], alignment: .leading, spacing: 4) { content }
+    }
+}
+/// Facts side by side, as many as fit, each a large icon with its name and figure.
+struct FactGrid<Content: View>: View {
+    var minimum: CGFloat = 140
+    @ViewBuilder var content: Content
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 6, alignment: .topLeading)], alignment: .leading, spacing: 4) { content }
     }
 }
 

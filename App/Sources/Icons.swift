@@ -46,6 +46,8 @@ struct FieldIcon {
     // swiftlint:disable line_length
     private static let table: [Line] = [
         // — body and mind —
+        // ▼ lane free adds its lines here ▼
+        // ▲ lane free ▲
         l("food|eaten|meal", "fork.knife", .orange),
         l("how i feel|what i felt|feeling|felt|mood", "face.smiling.inverse", .marigold),
         l("mind|stress|calm", "brain.head.profile", .violet),
@@ -68,6 +70,8 @@ struct FieldIcon {
         l("medical|health|conditions a helper", "cross.case.fill", .red),
 
         // — the water and the day —
+        // ▼ lane logbook adds its lines here ▼
+        // ▲ lane logbook ▲
         l("temperature", "thermometer.medium", .red),
         l("wave", "water.waves", .sky),
         l("height of the water|tide", "water.waves.and.arrow.up", .sky),
@@ -97,6 +101,8 @@ struct FieldIcon {
         l("week|monday|day|date|when|bought|given|started|starts|start|end|next days|last|first", "calendar", .coral),
 
         // — gas and kit —
+        // ▼ lane kit adds its lines here ▼
+        // ▲ lane kit ▲
         l("oxygen units|oxygen pressure", "gauge.with.dots.needle.67percent", .green),
         l("oxygen", "o.circle.fill", .green),
         l("helium", "h.circle.fill", .magenta),
@@ -119,6 +125,8 @@ struct FieldIcon {
         l("equipment|used as|used", "wrench.and.screwdriver.fill", .orange),
 
         // — places —
+        // ▼ lane story adds its lines here ▼
+        // ▲ lane story ▲
         l("coordinates|latitude|longitude|where on the map", "location.fill", .green),
         l("map", "map.fill", .green),
         l("country|countries", "globe.europe.africa.fill", .sky),
@@ -145,6 +153,8 @@ struct FieldIcon {
         l("whose|who|diver|your name|partner|mine", "person.fill", .violet),
 
         // — papers and records —
+        // ▼ lane papers adds its lines here ▼
+        // ▲ lane papers ▲
         l("agency", "building.columns.fill", .lime),
         l("certificat|card|kind of paper", "person.text.rectangle.fill", .lime),
         l("level", "stairs", .lime),
@@ -161,6 +171,8 @@ struct FieldIcon {
         l("dive number|number|value", "number", .periwinkle),
 
         // — words and pictures —
+        // ▼ lane books adds its lines here ▼
+        // ▲ lane books ▲
         l("cover photo|photo|sketch", "photo.fill", .magenta),
         l("video", "video.fill", .magenta),
         l("logbook page|scan", "doc.text.image.fill", .paper),
