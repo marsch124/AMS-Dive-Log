@@ -1,0 +1,507 @@
+import SwiftUI
+import PhotosUI
+import DiveCore
+
+/// The fields of one scuba dive, new or changed.
+/// - `diveID` nil = a new dive, started from the last dive of the same kind.
+/// - `fromPlanID`: a plan event (Planning) whose dive plan fills the "planned" side.
+/// - `scan`: the scanned logbook page this dive is typed from (Old logbooks); it is saved on the dive.
+/// - `forDiverID`: whose logbook is being typed ("" or nil = the owner's; the partner can be added on the same dive).
+/// - `embedded`: true = shown inside another page (beside a scanned page), with its own Cancel and Save row and no sheet;
+///   after Save it calls `onSaved(diveID)` and clears itself for the next dive (next number, same day and place).
+struct DiveEditor: View {
+    var diveID: String? = nil
+    var fromPlanID: String? = nil
+    var scan: ScanRef? = nil
+    var forDiverID: String? = nil
+    var embedded = false
+    var onSaved: ((String) -> Void)? = nil
+
+    @EnvironmentObject var store: Store
+    @State private var dive = Dive()
+    @State private var baseline = Dive()
+    @State private var ready = false
+    @State private var extra: Set<Panel> = []
+    @State private var partnerOn = false
+    @State private var stashed: DiverPart?
+    @State private var drawing: DrawingTarget?
+    @State private var dayPhotos = false
+    @State private var wetPick: [PhotosPickerItem] = []
+    @State private var wetMessage = ""
+    @State private var wetBusy = false
+
+    private enum DrawingTarget: Identifiable {
+        case signature(diverID: String), otherSignature, sketch
+        var id: String { switch self { case .signature(let d): "sig_\(d)"; case .otherSignature: "other"; case .sketch: "sketch" } }
+    }
+
+    // MARK: Who
+
+    private var primaryID: String { (forDiverID ?? "").isEmpty ? (store.me?.id ?? "") : forDiverID! }
+    private var secondID: String {
+        store.data.liveDivers.first { $0.id != primaryID }?.id ?? ""
+    }
+    private var panels: Set<Panel> { Set(Panel.shown(for: dive)).union(extra) }
+
+    // MARK: Body
+
+    var body: some View {
+        Group {
+            if !ready {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Look.bg)
+            } else if embedded {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) { buttonRow; editorBody }
+                        .padding(12)
+                }
+                .background(Look.bg)
+                .foregroundStyle(Look.text)
+                .scrollDismissesKeyboard(.interactively)
+            } else {
+                FormSheet(title: diveID == nil ? "Log a dive" : "Change dive", saveWord: "Save", canSave: hasAnything, onSave: { save() }) { editorBody }
+            }
+        }
+        .task { if !ready { prepare() } }
+        .sheet(item: $drawing) { target in
+            DrawingSheet(title: drawingTitle(target), onDone: { png, raw in drawingDone(target, png: png, raw: raw) })
+        }
+        .sheet(isPresented: $dayPhotos) {
+            LogbookDayPhotos(day: dive.day) { datas in
+                for d in datas { if let id = store.addFile(d, ext: "jpg", kind: "photo", day: dive.day) { dive.photoFileIDs.append(id) } }
+            }
+        }
+        .onChange(of: wetPick) { _, items in
+            guard let item = items.first else { return }
+            wetPick = []
+            Task { await readWetNotes(item) }
+        }
+        .accessibilityIdentifier("editor.dive")
+    }
+
+    /// Cancel and Save for the embedded editor beside a scanned page: same width, same height.
+    private var buttonRow: some View {
+        HStack(spacing: 8) {
+            Button("Cancel") { reset(afterSave: nil) }
+                .buttonStyle(LogbookCancelStyle())
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("editor.cancel")
+            Button("Save") { saveEmbedded() }
+                .buttonStyle(MainButtonStyle())
+                .disabled(!hasAnything)
+                .keyboardShortcut("s", modifiers: .command)
+                .accessibilityIdentifier("editor.save")
+        }
+    }
+
+    private var hasAnything: Bool {
+        !dive.day.isEmpty || dive.parts.contains { !$0.number.isEmpty || $0.maxDepth > 0 || $0.minutes > 0 } || !dive.siteID.isEmpty || !dive.siteName.isEmpty
+    }
+
+    // MARK: The fields
+
+    @ViewBuilder private var editorBody: some View {
+        let id = primaryID
+        topCard
+        if let partner = store.data.diver(secondID) { partnerToggle(partner) }
+        LogbookPartEditor(part: partBinding(id), heading: "\(store.name(of: id).isEmpty ? "My" : store.name(of: id) + "'s") dive", panels: panels) { drawing = .signature(diverID: id) }
+        if partnerOn, let partner = store.data.diver(secondID) {
+            LogbookPartEditor(part: partBinding(secondID), heading: "\(partner.firstName)'s dive", panels: panels) { drawing = .signature(diverID: secondID) }
+            Button { copyFromMain() } label: { Label("Copy depth, time and gas again from \(store.name(of: id))", systemImage: "doc.on.doc") }
+                .buttonStyle(SmallButtonStyle())
+        }
+        conditionsCard
+        if panels.contains(.team) { teamCard }
+        if panels.contains(.plan) { planCard }
+        if panels.contains(.wreck) { Card { Heading("Wreck", symbol: "ferry"); TextRow("Wreck", text: $dive.wreckName); TextRow("Penetration", text: $dive.penetration) } }
+        if panels.contains(.cave) { Card { Heading("Cave or mine", symbol: "mountain.2"); TextRow("Line used", text: $dive.lineUsed) } }
+        if panels.contains(.ice) { Card { Heading("Ice", symbol: "snowflake"); NumberRow("Ice thickness", value: $dive.iceThicknessCm, unit: "cm"); NoteRow("Ice notes", text: $dive.iceNotes, minHeight: 50) } }
+        if panels.contains(.altitude) { Card { Heading("Altitude", symbol: "mountain.2.circle"); NumberRow("Height of the water", value: $dive.altitudeM, unit: "m") } }
+        if panels.contains(.teaching) { teachingCard }
+        if panels.contains(.seaLife) { Card { Heading("Sea life", symbol: "fish"); LogbookSeaLifeEditor(ids: $dive.speciesIDs) } }
+        if panels.contains(.notes) { Card { Heading("Notes", symbol: "note.text"); NoteRow("", text: $dive.notes, minHeight: 90).accessibilityIdentifier("editor.notes") } }
+        if panels.contains(.media) { mediaCard }
+        if panels.contains(.signatures) { otherSignaturesCard }
+        if panels.contains(.scan) { scanCard }
+        if panels.contains(.details) { detailsCard }
+        moreCard
+    }
+
+    // MARK: Top: day, water, place, ticks
+
+    private var topCard: some View {
+        Card {
+            Heading("The dive", symbol: "water.waves")
+            DayRow("Day", day: $dive.day, allowPartial: true).accessibilityIdentifier("editor.day")
+            TimeRow("In the water", time: $dive.timeIn)
+            FieldBox(name: "Water") {
+                Flow {
+                    ForEach(Water.allCases) { w in
+                        Chip(title: w.title, symbol: w.symbol, on: dive.water == w.rawValue) { pickWater(w.rawValue) }
+                    }
+                }
+            }
+            SiteRow(siteID: $dive.siteID, siteName: $dive.siteName)
+            FieldBox(name: "What else applies") {
+                Flow {
+                    ForEach(DiveTick.allCases) { t in
+                        Chip(title: t.title, symbol: t.symbol, on: dive.ticks.contains(t.rawValue)) {
+                            if let i = dive.ticks.firstIndex(of: t.rawValue) { dive.ticks.remove(at: i) } else { dive.ticks.append(t.rawValue) }
+                        }
+                    }
+                }
+            }
+            if !dive.meta.toCheck.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ToCheckMark()
+                    Text("Best guesses to check: \(dive.meta.toCheck.joined(separator: ", ")).").font(.footnote).foregroundStyle(Look.quiet)
+                    Button("Checked") { dive.meta.toCheck = [] }.buttonStyle(SmallButtonStyle())
+                }
+            }
+        }
+    }
+
+    private func partnerToggle(_ partner: Diver) -> some View {
+        Card {
+            ToggleRow("\(partner.firstName) dived too", isOn: Binding(get: { partnerOn }, set: { setPartner($0) }))
+                .accessibilityIdentifier("editor.partner")
+            Text(partnerOn ? "Her own number, depth, time, gas and notes are below. What you share is entered once." : "Switch on to add \(partner.firstName)'s own part. The shared facts are entered once.")
+                .font(.footnote).foregroundStyle(Look.quiet)
+        }
+    }
+
+    // MARK: Shared
+
+    private var conditionsCard: some View {
+        Card {
+            Heading("Conditions", symbol: "cloud.sun")
+            HStack(spacing: 8) {
+                OptNumberRow("Water", value: $dive.waterTemp, unit: "°C")
+                OptNumberRow("Air", value: $dive.airTemp, unit: "°C")
+                OptNumberRow("Visibility", value: $dive.visibility, unit: "m")
+            }
+            HStack(spacing: 8) {
+                ChoiceRow("Current", selection: $dive.current, options: [("none", "None"), ("light", "Light"), ("medium", "Medium"), ("strong", "Strong")])
+                ChoiceRow("Waves", selection: $dive.waves, options: [("flat", "Flat"), ("small", "Small"), ("medium", "Medium"), ("big", "Big")])
+            }
+            HStack(spacing: 8) {
+                ChoiceRow("Weather", selection: $dive.weather, options: [("sunny", "Sunny"), ("cloudy", "Cloudy"), ("rain", "Rain"), ("wind", "Windy"), ("snow", "Snow")])
+                ChoiceRow("Entry", selection: $dive.entry, options: [("shore", "From shore"), ("boat", "From a boat"), ("giant stride", "Giant stride"), ("backroll", "Back roll"), ("ice hole", "Ice hole")])
+            }
+        }
+    }
+
+    private var teamCard: some View {
+        Card {
+            Heading("Team", symbol: "person.2")
+            ContactsRow(name: "Buddies", ids: $dive.buddyIDs, roles: [.buddy, .teacher, .student])
+            ContactsRow(name: "Guide", ids: single($dive.guideID), roles: [.guide])
+            ContactsRow(name: "Dive centre", ids: single($dive.centreID), roles: [.centre])
+            TextRow("Boat", text: $dive.boat)
+        }
+    }
+
+    /// The one-person pickers (guide, centre) use the same chips; picking one replaces the other.
+    private func single(_ id: Binding<String>) -> Binding<[String]> {
+        Binding(get: { id.wrappedValue.isEmpty ? [] : [id.wrappedValue] },
+                set: { new in id.wrappedValue = new.last(where: { $0 != id.wrappedValue }) ?? new.last ?? "" })
+    }
+
+    private var planCard: some View {
+        Card {
+            Heading("Plan and what happened", symbol: "arrow.left.arrow.right")
+            Text("Planned").font(.subheadline.weight(.semibold))
+            HStack(spacing: 8) {
+                NumberRow("Max depth", value: $dive.plan.maxDepth, unit: "m")
+                NumberRow("Bottom time", value: $dive.plan.bottomMinutes, unit: "min")
+                NumberRow("Run time", value: $dive.plan.runtimeMinutes, unit: "min")
+            }
+            NumberRow("Turn at", value: $dive.plan.turnPressure, unit: "bar")
+            ForEach($dive.plan.gases) { $g in
+                LogbookGasRow(gas: $g, maxDepth: dive.plan.maxDepth) { dive.plan.gases.removeAll { $0.id == g.id } }
+            }
+            Button { var g = GasUse(); g.role = dive.plan.gases.isEmpty ? "back gas" : "deco"; dive.plan.gases.append(g) } label: { Label("Add a planned gas", systemImage: "plus") }
+                .buttonStyle(SmallButtonStyle())
+            ForEach($dive.plan.stops) { $s in
+                HStack(spacing: 8) {
+                    NumberRow("Stop depth", value: $s.depth, unit: "m")
+                    NumberRow("Time", value: $s.minutes, unit: "min")
+                    TextRow("Gas", text: $s.gas)
+                    Button("Remove") { dive.plan.stops.removeAll { $0.id == s.id } }.buttonStyle(SmallButtonStyle())
+                }
+            }
+            Button { dive.plan.stops.append(Stop()) } label: { Label("Add a planned stop", systemImage: "plus") }.buttonStyle(SmallButtonStyle())
+            NoteRow("Plan in words", text: $dive.notesPlanned, minHeight: 50)
+            Text("What really happened is the depth, time and stops of the diver above.").font(.footnote).foregroundStyle(Look.quiet)
+            NoteRow("What happened, in words", text: $dive.notesPerformed, minHeight: 50)
+        }
+    }
+
+    private var teachingCard: some View {
+        Card {
+            Heading("Teaching", symbol: "graduationcap")
+            TextRow("Course", text: $dive.teachingCourse)
+            ChoiceRow("Role", selection: $dive.teachingRole, options: [("Instructor", "Instructor"), ("Assistant", "Assistant"), ("Divemaster", "Divemaster"), ("Student", "Student")])
+            IntRow("Students", value: $dive.teachingStudents)
+            NoteRow("Teaching notes", text: $dive.teachingNotes, minHeight: 50)
+        }
+    }
+
+    // MARK: Pictures
+
+    private var mediaCard: some View {
+        Card {
+            Heading("Photos and sketches", symbol: "photo.on.rectangle")
+            FileStrip(title: "Photos", ids: $dive.photoFileIDs, kind: "photo", day: dive.day)
+            HStack(spacing: 8) {
+                PhotosPicker(selection: $wetPick, maxSelectionCount: 1, matching: .images) { Label("Photo of wet notes", systemImage: "doc.text.viewfinder") }
+                    .buttonStyle(SmallButtonStyle())
+                    .disabled(wetBusy)
+                    .accessibilityIdentifier("editor.wetNotes")
+                Button { dayPhotos = true } label: { Label("Photos from this day", systemImage: "calendar") }
+                    .buttonStyle(SmallButtonStyle())
+                    .accessibilityIdentifier("editor.dayPhotos")
+            }
+            Text(wetMessage.isEmpty ? "Wet notes: the picture is kept and its numbers are read into empty fields, marked to check." : wetMessage)
+                .font(.footnote).foregroundStyle(Look.quiet)
+            FileStrip(title: "Sketches (a photo of paper, or draw one)", ids: $dive.sketchFileIDs, kind: "sketch", day: dive.day)
+            Button { drawing = .sketch } label: { Label("Draw a sketch", systemImage: "pencil.tip") }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("editor.sketch")
+        }
+    }
+
+    private var otherSignaturesCard: some View {
+        Card {
+            Heading("Signatures of others", symbol: "signature")
+            HStack(spacing: 8) {
+                ForEach(dive.signatureFileIDs, id: \.self) { id in
+                    FileThumb(id: id, side: 72).contextMenu { Button("Remove", role: .destructive) { dive.signatureFileIDs.removeAll { $0 == id } } }
+                }
+            }
+            Button { drawing = .otherSignature } label: { Label("Sign on the screen (buddy, instructor or centre)", systemImage: "signature") }.buttonStyle(SmallButtonStyle())
+            if !dive.signatureFileIDs.isEmpty { Text("Press and hold a signature to remove it.").font(.footnote).foregroundStyle(Look.quiet) }
+        }
+    }
+
+    private var scanCard: some View {
+        Card {
+            Heading("Logbook page", symbol: "book")
+            Text(dive.scan.isSet ? "Typed from page \(dive.scan.page) of a scanned logbook. The page stays with the dive." : "A logbook page is attached from Old logbooks, where the scanned book is opened beside the fields.")
+                .font(.subheadline)
+        }
+    }
+
+    private var detailsCard: some View {
+        Card {
+            Heading("More details", symbol: "list.bullet")
+            ForEach(dive.details.keys.sorted(), id: \.self) { k in
+                TextRow(k, text: Binding(get: { dive.details[k] ?? "" }, set: { dive.details[k] = $0 }))
+            }
+            DetailAdder { name, value in dive.details[name] = value }
+        }
+    }
+
+    private var moreCard: some View {
+        let addable = Panel.addable(for: dive).filter { !extra.contains($0) }
+        return Card {
+            ToggleRow("Star this dive", isOn: $dive.starred)
+            if !addable.isEmpty {
+                Menu {
+                    ForEach(addable) { p in Button(p.title) { extra.insert(p) } }
+                } label: {
+                    Label("Add more", systemImage: "plus").font(.subheadline.weight(.medium)).foregroundStyle(Look.text)
+                        .padding(.horizontal, 12).frame(minHeight: 44).background(Look.field, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                #if os(macOS)
+                .menuStyle(.borderlessButton).fixedSize()
+                #endif
+                .accessibilityIdentifier("editor.addMore")
+                Text("Add more panels to this dive: stops, plan, near miss, signatures and others.").font(.footnote).foregroundStyle(Look.quiet)
+            }
+        }
+    }
+
+    // MARK: Behaviour
+
+    private func prepare() {
+        defer { ready = true }
+        if let id = diveID, let d = store.data.dive(id) {
+            dive = d
+        } else {
+            var d = LogbookRules.newDive(in: store.data, diverID: primaryID, water: "", day: scan == nil ? Day.today : "")
+            if let scan { d.scan = scan; d.meta.origin = "logbook" }
+            if let pid = fromPlanID, let ev = store.data.events.first(where: { $0.id == pid && !$0.isRemoved }) {
+                d.plan = ev.divePlan
+                if !ev.siteID.isEmpty { d.siteID = ev.siteID }
+                if !ev.tripID.isEmpty { d.tripID = ev.tripID }
+                if Day.isValid(ev.day) { d.day = ev.day }
+                if !ev.notes.isEmpty { d.notesPlanned = ev.notes }
+            }
+            dive = d
+        }
+        baseline = dive
+        partnerOn = dive.parts.contains { $0.diverID == secondID }
+    }
+
+    /// A new dive that has not been touched follows the last dive of the water just picked; once he has typed anything, only the water changes.
+    private func pickWater(_ w: String) {
+        if diveID == nil && dive == baseline {
+            var d = LogbookRules.newDive(in: store.data, diverID: primaryID, water: w, day: dive.day)
+            d.water = w
+            d.scan = dive.scan; d.meta = dive.meta; d.plan = dive.plan; d.tripID = dive.tripID
+            if d.siteID.isEmpty && d.siteName.isEmpty { d.siteID = dive.siteID; d.siteName = dive.siteName }
+            dive = d
+            baseline = d
+            partnerOn = false; stashed = nil
+        } else {
+            dive.water = w
+        }
+    }
+
+    private func partBinding(_ id: String) -> Binding<DiverPart> {
+        Binding(
+            get: { dive.parts.first { $0.diverID == id } ?? DiverPart(diverID: id) },
+            set: { v in if let i = dive.parts.firstIndex(where: { $0.diverID == id }) { dive.parts[i] = v } else { dive.parts.append(v) } })
+    }
+
+    private func setPartner(_ on: Bool) {
+        partnerOn = on
+        let second = secondID
+        if on {
+            if let s = stashed { dive.parts.append(s); stashed = nil }
+            else if !dive.parts.contains(where: { $0.diverID == second }) {
+                let main = dive.parts.first { $0.diverID == primaryID } ?? DiverPart(diverID: primaryID)
+                dive.parts.append(LogbookRules.partnerPart(copying: main, partnerID: second, in: store.data))
+            }
+        } else if let i = dive.parts.firstIndex(where: { $0.diverID == second }) {
+            stashed = dive.parts.remove(at: i)
+        }
+    }
+
+    private func copyFromMain() {
+        guard let main = dive.parts.first(where: { $0.diverID == primaryID }), let i = dive.parts.firstIndex(where: { $0.diverID == secondID }) else { return }
+        let copy = LogbookRules.partnerPart(copying: main, partnerID: secondID, in: store.data)
+        dive.parts[i].maxDepth = copy.maxDepth; dive.parts[i].avgDepth = copy.avgDepth; dive.parts[i].minutes = copy.minutes
+        dive.parts[i].stops = copy.stops; dive.parts[i].gases = copy.gases
+    }
+
+    private func finalDive() -> Dive {
+        var d = dive
+        if !partnerOn { d.parts.removeAll { $0.diverID == secondID } }
+        if d.scan.isSet && d.meta.origin.isEmpty { d.meta.origin = "logbook" }
+        // Nothing the person pressed or typed is dropped; only an untouched empty partner part never reaches here.
+        return d
+    }
+
+    /// Saves a sheet's dive. The FormSheet closes itself afterwards.
+    private func save() {
+        let d = finalDive()
+        store.put(d, in: \.dives)
+        onSaved?(d.id)
+    }
+
+    private func saveEmbedded() {
+        let d = finalDive()
+        store.put(d, in: \.dives)
+        onSaved?(d.id)
+        reset(afterSave: d)
+    }
+
+    /// Clears the editor for the next dive: next number, same day and place (after a Save), or the plain start (after Cancel).
+    private func reset(afterSave saved: Dive?) {
+        extra = []; stashed = nil; wetMessage = ""
+        if let saved {
+            var d = LogbookRules.nextDive(after: saved, in: store.data, diverID: primaryID)
+            if partnerOn, let sp = saved.parts.first(where: { $0.diverID == secondID }) {
+                var p = DiverPart(diverID: secondID)
+                p.number = LogbookRules.nextNumber(in: store.data, diverID: secondID, after: sp.number)
+                p.gases = sp.gases.map { var g = GasUse(); g.role = $0.role; g.o2 = $0.o2; g.he = $0.he; g.litres = $0.litres; g.startBar = $0.startBar; return g }
+                p.suit = sp.suit; p.weightKg = sp.weightKg; p.equipmentIDs = sp.equipmentIDs
+                d.parts.append(p)
+            }
+            dive = d
+        } else {
+            var d = LogbookRules.newDive(in: store.data, diverID: primaryID, water: "", day: scan == nil ? Day.today : "")
+            if let scan { d.scan = scan; d.meta.origin = "logbook" }
+            dive = d
+            partnerOn = false
+        }
+        baseline = dive
+    }
+
+    // MARK: Drawing
+
+    private func drawingTitle(_ t: DrawingTarget) -> String {
+        switch t { case .signature(let d): "Signature of \(store.name(of: d))"; case .otherSignature: "Signature"; case .sketch: "Sketch" }
+    }
+
+    private func drawingDone(_ t: DrawingTarget, png: Data, raw: Data?) {
+        let drawingID = raw.flatMap { store.addFile($0, ext: "drawing", kind: "drawing", day: dive.day) } ?? ""
+        switch t {
+        case .signature(let who):
+            if let id = store.addFile(png, ext: "png", kind: "signature", caption: "Signature", day: dive.day, drawingFileID: drawingID) {
+                var p = partBinding(who).wrappedValue; p.signatureFileID = id; partBinding(who).wrappedValue = p
+            }
+        case .otherSignature:
+            if let id = store.addFile(png, ext: "png", kind: "signature", caption: "Signature", day: dive.day, drawingFileID: drawingID) { dive.signatureFileIDs.append(id) }
+        case .sketch:
+            if let id = store.addFile(png, ext: "png", kind: "sketch", caption: "Sketch", day: dive.day, drawingFileID: drawingID) { dive.sketchFileIDs.append(id) }
+        }
+    }
+
+    // MARK: Wet notes
+
+    private func readWetNotes(_ item: PhotosPickerItem) async {
+        wetBusy = true
+        defer { wetBusy = false }
+        guard let raw = try? await item.loadTransferable(type: Data.self), let jpg = Pictures.jpeg(from: raw) else { wetMessage = "That picture could not be opened."; return }
+        // The picture is kept first, whatever the reading finds.
+        if let id = store.addFile(jpg, ext: "jpg", kind: "photo", caption: "Wet notes", day: dive.day) { dive.photoFileIDs.append(id) }
+        let r = await WetNotes.read(jpg)
+        var filled: [String] = []
+        if dive.day.isEmpty, Day.isValid(r.day) { dive.day = r.day; filled.append("day") }
+        if dive.timeIn.isEmpty, !r.timeIn.isEmpty { dive.timeIn = r.timeIn; filled.append("time") }
+        var p = partBinding(primaryID).wrappedValue
+        if p.maxDepth == 0, let v = r.maxDepth { p.maxDepth = v; filled.append("depth") }
+        if p.minutes == 0, let v = r.minutes { p.minutes = v; filled.append("minutes") }
+        if r.startBar != nil || r.endBar != nil {
+            if p.gases.isEmpty { var g = GasUse(); g.role = "back gas"; p.gases = [g] }
+            if p.gases[0].startBar == 0, let v = r.startBar { p.gases[0].startBar = v; filled.append("pressure") }
+            if p.gases[0].endBar == 0, let v = r.endBar { p.gases[0].endBar = v; if !filled.contains("pressure") { filled.append("pressure") } }
+        }
+        partBinding(primaryID).wrappedValue = p
+        if dive.waterTemp == nil, let v = r.temperature { dive.waterTemp = v; filled.append("water temperature") }
+        if dive.notes.isEmpty, !r.text.isEmpty { dive.notes = r.text; filled.append("notes") }
+        LogbookRules.addToCheck(&dive.meta, filled)
+        wetMessage = filled.isEmpty ? "The picture is kept. Nothing could be read from it." : "The picture is kept. Read into the empty fields: \(filled.joined(separator: ", ")). They are marked to check."
+    }
+}
+
+/// A second "name and value" pair for the "more details" panel.
+private struct DetailAdder: View {
+    let add: (String, String) -> Void
+    @State private var name = ""
+    @State private var value = ""
+    var body: some View {
+        HStack(spacing: 8) {
+            TextRow("New detail", text: $name, prompt: "Name, e.g. Tide")
+            TextRow("Value", text: $value)
+            Button("Add") { add(name.trimmingCharacters(in: .whitespaces), value); name = ""; value = "" }
+                .buttonStyle(SmallButtonStyle())
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .padding(.top, 14)
+        }
+    }
+}
+
+/// Cancel beside the full-colour Save: the same height, an outline, never the main look.
+struct LogbookCancelStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(Look.text)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Look.field.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Look.line, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+    }
+}
