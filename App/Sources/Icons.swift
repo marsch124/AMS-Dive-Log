@@ -190,6 +190,8 @@ struct FieldIcon {
         l("kind|what|state|mark|for", "square.grid.2x2.fill", .periwinkle),
 
         // — the app itself —
+        // ▼ lane rest adds its lines here ▼
+        // ▲ lane rest ▲
         l("last synced|sync|storage|icloud", "icloud.fill", .sky),
         l("safety cop|proof that a copy", "externaldrive.fill", .green),
         l("change log|earlier imports", "clock.arrow.circlepath", .periwinkle),
