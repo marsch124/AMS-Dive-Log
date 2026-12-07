@@ -146,7 +146,13 @@ public enum Day {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "Europe/Stockholm"); return f
     }()
     public static func text(_ date: Date) -> String { f.string(from: date) }
-    public static var today: String { text(Date()) }
+    /// Today WHERE THE DEVICE IS: a dive logged in the evening far west of Sweden belongs to that place's day, not to Sweden's next day.
+    public static var today: String { local(Date()) }
+    /// The day of a real moment (now, a photo's time) on the device's own clock.
+    public static func local(_ date: Date) -> String {
+        let l = DateFormatter(); l.dateFormat = "yyyy-MM-dd"; l.locale = Locale(identifier: "en_US_POSIX"); l.timeZone = .current
+        return l.string(from: date)
+    }
     /// The first day the text can mean: "2019" → 1 Jan 2019, "2019-06" → 1 Jun 2019.
     public static func date(_ text: String) -> Date? {
         let t = text.trimmingCharacters(in: .whitespaces)
