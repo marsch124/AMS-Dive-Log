@@ -16,22 +16,28 @@ struct CertificateEditor: View {
             Card {
                 ChoiceRow("Whose", selection: $c.diverID, options: store.data.liveDivers.map { ($0.id, $0.name) }, none: nil)
                 ChoiceRow("Kind of paper", selection: $c.kind, options: PaperKind.allCases.map { ($0.rawValue, $0.title) }, none: nil)
-                ChoiceRow("Agency", selection: $c.agency, options: Papers.agencies.map { ($0, $0) }, none: "Not said")
-                TextRow("Agency, if not in the list", text: $c.agency)
-                ChoiceRow("Level", selection: $c.title, options: levels.map { ($0, $0) }, none: "Not said")
-                TextRow("Level or name, in your own words", text: $c.title)
+                FieldGrid {
+                    ChoiceRow("Agency", selection: $c.agency, options: Papers.agencies.map { ($0, $0) }, none: "Not said")
+                    TextRow("Agency, if not in the list", text: $c.agency)
+                    ChoiceRow("Level", selection: $c.title, options: levels.map { ($0, $0) }, none: "Not said")
+                    TextRow("Level or name, in your own words", text: $c.title)
+                }
                 TextRow("Number", text: $c.number)
             }
             Card {
-                DayRow("Day it was given", day: $c.issueDay, allowPartial: true)
-                DayRow("Valid until (leave empty if it never runs out)", day: $c.expiryDay, allowPartial: true)
-                if !c.expiryDay.isEmpty { Text("A paper that runs out turns up in Due soon.").font(.footnote).foregroundStyle(Look.quiet) }
+                FieldGrid {
+                    DayRow("Day it was given", day: $c.issueDay, allowPartial: true)
+                    DayRow("Valid until", day: $c.expiryDay, allowPartial: true)
+                }
+                Label(c.expiryDay.isEmpty ? "Leave “Valid until” empty if it never runs out." : "A paper that runs out turns up in Due soon.", systemImage: "calendar.badge.clock").font(.footnote).foregroundStyle(Tint.coral.color)
             }
             Card {
                 ContactsRow(name: "Instructor who signed (from People)", ids: instructorBinding, roles: [.teacher])
-                if c.instructorID.isEmpty { TextRow("Instructor, as written", text: $c.instructor) }
-                TextRow("Place", text: $c.place)
-                TextRow("Dive centre", text: $c.centre)
+                FieldGrid {
+                    if c.instructorID.isEmpty { TextRow("Instructor, as written", text: $c.instructor) }
+                    TextRow("Place", text: $c.place)
+                    TextRow("Dive centre", text: $c.centre)
+                }
             }
             Card {
                 FileStrip(title: "Pictures: front, then back, or a scanned PDF", ids: $c.fileIDs, kind: "scan", day: c.issueDay)
@@ -81,14 +87,18 @@ struct CourseEditor: View {
     var body: some View {
         FormSheet(title: courseID == nil ? "Add a course taken" : "Change course", canSave: !c.title.isEmpty, onSave: save) {
             Card {
-                ChoiceRow("Course", selection: $c.title, options: Papers.courseLevels.map { ($0, $0) }, none: "Not said")
-                TextRow("Course, in your own words", text: $c.title)
-                ChoiceRow("Agency", selection: $c.agency, options: Papers.agencies.map { ($0, $0) }, none: "Not said")
-                TextRow("Agency, if not in the list", text: $c.agency)
+                FieldGrid {
+                    ChoiceRow("Course", selection: $c.title, options: Papers.courseLevels.map { ($0, $0) }, none: "Not said")
+                    TextRow("Course, in your own words", text: $c.title)
+                    ChoiceRow("Agency", selection: $c.agency, options: Papers.agencies.map { ($0, $0) }, none: "Not said")
+                    TextRow("Agency, if not in the list", text: $c.agency)
+                }
             }
             Card {
-                DayRow("First day", day: $c.startDay, allowPartial: true)
-                DayRow("Last day", day: $c.endDay, allowPartial: true)
+                FieldGrid {
+                    DayRow("First day", day: $c.startDay, allowPartial: true)
+                    DayRow("Last day", day: $c.endDay, allowPartial: true)
+                }
                 TextRow("Place", text: $c.place)
             }
             Card {
@@ -132,24 +142,28 @@ struct CareerEditor: View {
                 ChoiceRow("What it is", selection: $e.kind, options: Papers.careerKinds.map { ($0.value, $0.title) }, none: nil)
                 DayRow("Day, month or year", day: $e.day, allowPartial: true)
                 if e.kind == "numbers" {
-                    ChoiceRow("Course level taught", selection: $e.level, options: Papers.courseLevels.map { ($0, $0) }, none: "Not said")
-                    TextRow("Level, in your own words", text: $e.level)
-                    IntRow("Students taught", value: $e.students)
-                    IntRow("Certifications issued", value: $e.certifications)
+                    FieldGrid {
+                        ChoiceRow("Course level taught", selection: $e.level, options: Papers.courseLevels.map { ($0, $0) }, none: "Not said")
+                        TextRow("Level, in your own words", text: $e.level)
+                        IntRow("Students taught", value: $e.students)
+                        IntRow("Certifications issued", value: $e.certifications)
+                    }
                 } else {
                     TextRow(e.kind == "post" ? "Dive centre or school" : "Title", text: $e.title)
                 }
-                ChoiceRow("Agency", selection: $e.agency, options: Papers.agencies.map { ($0, $0) }, none: "Not said")
-                TextRow("Place", text: $e.place)
+                FieldGrid {
+                    ChoiceRow("Agency", selection: $e.agency, options: Papers.agencies.map { ($0, $0) }, none: "Not said")
+                    TextRow("Place", text: $e.place)
+                }
                 NoteRow("Words about it", text: $e.text)
                 FileStrip(title: "Pictures and papers", ids: $e.fileIDs, kind: "photo", day: e.day)
             }
             if entryID != nil {
-                Button("Remove this entry") {
+                Button {
                     if let id = entryID { store.remove(id, in: \.career, undoWord: "Entry") }
                     dismiss()
-                }
-                .buttonStyle(SmallButtonStyle())
+                } label: { Label("Remove this entry", systemImage: "minus.circle.fill") }
+                .buttonStyle(SmallButtonStyle()).part(.coral)
                 .accessibilityIdentifier("career.remove")
             }
         }

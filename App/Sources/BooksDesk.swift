@@ -62,7 +62,7 @@ struct BookPage: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .accessibilityIdentifier("book.scan")
         } else {
-            Card { Text("Still coming from iCloud. The page shows when the file has arrived.").font(.subheadline) }
+            Card { Label("Still coming from iCloud. The page shows when the file has arrived.", systemImage: "icloud.and.arrow.down.fill").font(.subheadline).foregroundStyle(Tint.sky.color) }
         }
     }
 
@@ -70,22 +70,22 @@ struct BookPage: View {
         let done = BookRules.doneSet(book).contains(page)
         return VStack(spacing: 6) {
             HStack(spacing: 6) {
-                Button { go(page - 1, book) } label: { Label("Previous", systemImage: "chevron.left") }
-                    .buttonStyle(SmallButtonStyle()).disabled(page <= 1)
+                Button { go(page - 1, book) } label: { Label("Previous", systemImage: "chevron.left").frame(maxWidth: .infinity) }
+                    .buttonStyle(SmallButtonStyle()).part(.sky).disabled(page <= 1)
                     .keyboardShortcut(.leftArrow, modifiers: [.option, .command]).accessibilityIdentifier("book.prev")
-                Text("Page \(page) of \(book.pages)").font(.headline).frame(maxWidth: .infinity).accessibilityIdentifier("book.pageLabel")
-                Button { go(page + 1, book) } label: { Label("Next", systemImage: "chevron.right") }
-                    .buttonStyle(SmallButtonStyle()).disabled(page >= book.pages)
+                Text("Page \(page) of \(book.pages)").font(.headline).foregroundStyle(Tint.paper.color).lineLimit(1).minimumScaleFactor(0.8).accessibilityIdentifier("book.pageLabel")
+                Button { go(page + 1, book) } label: { Label("Next", systemImage: "chevron.right").frame(maxWidth: .infinity) }
+                    .buttonStyle(SmallButtonStyle()).part(.sky).disabled(page >= book.pages)
                     .keyboardShortcut(.rightArrow, modifiers: [.option, .command]).accessibilityIdentifier("book.next")
             }
             HStack(spacing: 6) {
-                Button { toggleDone(book) } label: { Label(done ? "Page done" : "Mark page done", systemImage: done ? "checkmark.circle.fill" : "circle") }
-                    .buttonStyle(SmallButtonStyle()).keyboardShortcut(.return, modifiers: [.option, .command]).accessibilityIdentifier("book.done")
-                Button { if let n = BookRules.nextPageNotDone(after: page, in: book) { go(n, book) } else { store.showToast("Every page is done") } } label: { Label("Next page not done", systemImage: "forward.end") }
-                    .buttonStyle(SmallButtonStyle()).keyboardShortcut(.downArrow, modifiers: [.option, .command]).accessibilityIdentifier("book.nextNotDone")
+                Button { toggleDone(book) } label: { Label(done ? "Page done" : "Mark page done", systemImage: done ? "checkmark.circle.fill" : "circle").frame(maxWidth: .infinity) }
+                    .buttonStyle(SmallButtonStyle()).part(.green).keyboardShortcut(.return, modifiers: [.option, .command]).accessibilityIdentifier("book.done")
+                Button { if let n = BookRules.nextPageNotDone(after: page, in: book) { go(n, book) } else { store.showToast("Every page is done") } } label: { Label("Next page not done", systemImage: "forward.end.fill").frame(maxWidth: .infinity) }
+                    .buttonStyle(SmallButtonStyle()).part(.orange).keyboardShortcut(.downArrow, modifiers: [.option, .command]).accessibilityIdentifier("book.nextNotDone")
             }
             #if os(macOS)
-            Text("Keys: ⌥⌘← previous page, ⌥⌘→ next page, ⌥⌘↓ next page not done, ⌥⌘Return page done.").font(.footnote).foregroundStyle(Look.quiet)
+            Label("Keys: ⌥⌘← previous page, ⌥⌘→ next page, ⌥⌘↓ next page not done, ⌥⌘Return page done.", systemImage: "keyboard.fill").font(.footnote).foregroundStyle(Tint.paper.color)
             #endif
         }
     }
@@ -105,10 +105,11 @@ struct BookPage: View {
         let check = BookRules.toCheck(of: book, in: store.data)
         return ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Picker("", selection: $tab) {
-                    Text("Typing").tag(0)
-                    Text("To check (\(check.count))").tag(1)
-                }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("book.tab")
+                HStack(spacing: 6) {
+                    tabButton("Typing", symbol: "keyboard.fill", tag: 0, tint: .paper)
+                    tabButton("To check (\(check.count))", symbol: "questionmark.circle.fill", tag: 1, tint: .amber)
+                }
+                .accessibilityElement(children: .contain).accessibilityIdentifier("book.tab")
                 if tab == 0 { typing(book) } else { toCheckList(book, check) }
             }
             .padding(.vertical, 2)
@@ -116,19 +117,34 @@ struct BookPage: View {
         .foregroundStyle(Look.text)
     }
 
+    /// The typing / to-check switch: the chosen side is full colour, the other an outline.
+    private func tabButton(_ title: String, symbol: String, tag: Int, tint: Tint) -> some View {
+        let on = tab == tag
+        return Button { tab = tag } label: {
+            Label(title, systemImage: symbol).font(.subheadline.weight(.semibold))
+                .foregroundStyle(on ? tint.ink : tint.color)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .background(on ? tint.color : tint.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(tint.color, lineWidth: 1.5))
+                .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
     @ViewBuilder private func typing(_ book: ScanBook) -> some View {
         let onPage = BookRules.dives(of: book, page: page, in: store.data)
         Card {
             Heading("Dives typed from this page", symbol: "list.number")
-            if onPage.isEmpty { Text("None yet. Type the first dive below.").font(.subheadline).foregroundStyle(Look.quiet) }
+            if onPage.isEmpty { Label("None yet. Type the first dive below.", systemImage: "arrow.down.circle.fill").font(.subheadline).foregroundStyle(Tint.paper.color) }
             ForEach(onPage) { d in
                 Button { editingID = d.id } label: { diveLine(d, book) }.buttonStyle(.plain).accessibilityIdentifier("book.dive")
             }
-            if !onPage.isEmpty { Text("Tap a dive to change it.").font(.footnote).foregroundStyle(Look.quiet) }
+            if !onPage.isEmpty { Label("Tap a dive to change it.", systemImage: "hand.tap.fill").font(.footnote).foregroundStyle(Tint.paper.color) }
         }
         if let id = editingID, store.data.dive(id) != nil {
             Card {
-                HStack { Heading("Change this dive", symbol: "pencil"); Spacer(); Button("New dive instead") { editingID = nil }.buttonStyle(SmallButtonStyle()) }
+                HStack { Heading("Change this dive", symbol: "pencil"); Spacer(); Button { editingID = nil } label: { Label("New dive instead", systemImage: "plus") }.buttonStyle(SmallButtonStyle()) }
             }
             DiveEditor(diveID: id, embedded: true, onSaved: { saved(book, $0) }).id("edit-\(id)")
         } else {
@@ -148,32 +164,49 @@ struct BookPage: View {
     private func diveLine(_ d: Dive, _ book: ScanBook) -> some View {
         let part = store.data.part(d, book.diverID)
         return HStack(spacing: 8) {
-            Text("Dive \(part?.number ?? "")").font(.subheadline.bold())
-            Text(Day.shown(d.day)).font(.subheadline)
-            Text(store.data.placeName(d)).font(.subheadline).foregroundStyle(Look.quiet).lineLimit(1)
-            if let m = part?.maxDepth, m > 0 { Text("\(Num.text(m)) m max depth").font(.footnote) }
-            if !d.meta.toCheck.isEmpty { ToCheckMark() }
+            IconBadge(symbol: "water.waves", tint: .royal, size: 36)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text("Dive \(part?.number ?? "")").font(.subheadline.bold())
+                    WaterDot(water: d.water)
+                    if !d.meta.toCheck.isEmpty { ToCheckMark() }
+                }
+                HStack(spacing: 6) {
+                    Text(Day.shown(d.day)).font(.footnote)
+                    Text(store.data.placeName(d)).font(.footnote).foregroundStyle(Look.quiet).lineLimit(1)
+                }
+            }
             Spacer(minLength: 0)
+            if let m = part?.maxDepth, m > 0 { Text("\(Num.text(m)) m max depth").font(.footnote.weight(.semibold)).foregroundStyle(Tint.sky.color) }
         }
-        .frame(minHeight: 44).contentShape(Rectangle())
+        .frame(minHeight: 40).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
+    /// The number a NEW dive typed in this book should start with: the highest number among THIS book's dives plus one;
+    /// when the book has none yet, the book's own first dive number, else empty. (Not wired: the shared dive editor picks the
+    /// starting number itself — see the report.)
+    static func startNumber(for book: ScanBook, in data: AppData) -> String {
+        let used = BookRules.dives(of: book, in: data).compactMap { d in data.part(d, book.diverID).flatMap { Int($0.number.trimmingCharacters(in: .whitespaces)) } }
+        if let top = used.max() { return String(top + 1) }
+        return book.firstNumber.trimmingCharacters(in: .whitespaces)
+    }
+
     private func toCheckList(_ book: ScanBook, _ list: [Dive]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             if list.isEmpty {
                 EmptyInvite(symbol: "checkmark.circle", title: "Nothing to check in this book.")
             }
             ForEach(list) { d in
                 Card {
                     diveLine(d, book)
-                    Text("Page \(d.scan.page)").font(.footnote).foregroundStyle(Look.quiet)
-                    Flow { ForEach(d.meta.toCheck, id: \.self) { Text($0).font(.footnote).padding(.horizontal, 8).padding(.vertical, 3).overlay(Capsule().stroke(Look.line, lineWidth: 1)) } }
-                    HStack(spacing: 8) {
-                        Button("Open beside its page") { page = min(max(d.scan.page, 1), max(book.pages, 1)); editingID = d.id; tab = 0 }
+                    Label("Page \(d.scan.page)", systemImage: "doc.text.image.fill").font(.footnote.weight(.semibold)).foregroundStyle(Tint.paper.color)
+                    Flow { ForEach(d.meta.toCheck, id: \.self) { Text($0).font(.footnote).foregroundStyle(Tint.amber.color).padding(.horizontal, 8).padding(.vertical, 3).overlay(Capsule().stroke(Tint.amber.color, lineWidth: 1)) } }
+                    HStack(spacing: 6) {
+                        Button { page = min(max(d.scan.page, 1), max(book.pages, 1)); editingID = d.id; tab = 0 } label: { Label("Open beside its page", systemImage: "rectangle.split.2x1.fill").frame(maxWidth: .infinity) }
                             .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("book.openCheck")
-                        Button("Checked") { store.markChecked(d.id, in: \.dives) }
-                            .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("book.checked")
+                        Button { store.markChecked(d.id, in: \.dives) } label: { Label("Checked", systemImage: "checkmark.circle.fill").frame(maxWidth: .infinity) }
+                            .buttonStyle(SmallButtonStyle()).part(.green).accessibilityIdentifier("book.checked")
                     }
                 }
             }

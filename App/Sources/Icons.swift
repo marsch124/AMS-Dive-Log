@@ -154,6 +154,9 @@ struct FieldIcon {
 
         // — papers and records —
         // ▼ lane papers adds its lines here ▼
+        l("instructor ratings|rating", "graduationcap.fill", .magenta),
+        l("other papers|papers", "doc.text.fill", .periwinkle),
+        l("led to", "arrow.right.circle.fill", .lime),
         // ▲ lane papers ▲
         l("agency", "building.columns.fill", .lime),
         l("certificat|card|kind of paper", "person.text.rectangle.fill", .lime),
@@ -172,6 +175,9 @@ struct FieldIcon {
 
         // — words and pictures —
         // ▼ lane books adds its lines here ▼
+        l("pages done|pages|page", "doc.on.doc.fill", .paper),
+        l("dives typed|typed", "keyboard.fill", .coral),
+        l("to check", "questionmark.circle.fill", .amber),
         // ▲ lane books ▲
         l("cover photo|photo|sketch", "photo.fill", .magenta),
         l("video", "video.fill", .magenta),
