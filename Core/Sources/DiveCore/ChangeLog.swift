@@ -39,7 +39,8 @@ public enum ChangeLog {
     public static func line<T: Record>(before: T?, after: T?, action: String? = nil, by: String, device: String, now: Date = Date()) -> ChangeLine? {
         guard before != nil || after != nil else { return nil }
         let b = before.flatMap { json($0) }, a = after.flatMap { json($0) }
-        let fields = diff(b, a)
+        // Medical notes and a diver's emergency card: the readable lines name the field only, never its words.
+        let fields = diff(b, a, namesOnly: T.self == MedicalNote.self || T.self == Diver.self)
         let removed = after?.isRemoved == true && before?.isRemoved != true
         let act = action ?? (before == nil ? "new" : (after == nil || removed) ? "removed" : "changed")
         if act == "changed" && fields.isEmpty { return nil }
@@ -51,7 +52,9 @@ public enum ChangeLog {
     static func json<T: Encodable>(_ v: T) -> String? { (try? JSONEncoder.line.encode(v)).flatMap { String(data: $0, encoding: .utf8) } }
 
     /// "field: before → after" for every top-level field that differs. Bookkeeping fields are left out.
-    public static func diff(_ before: String?, _ after: String?) -> [String] {
+    /// A field that holds a list of things or a thing inside (a diver's part of a dive, the dives of a session, a near miss)
+    /// reads "changed": its words — some of them private — stay out of the readable lines.
+    public static func diff(_ before: String?, _ after: String?, namesOnly: Bool = false) -> [String] {
         func dict(_ s: String?) -> [String: Any] {
             guard let s, let d = s.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return [:] }
             return o
@@ -68,13 +71,21 @@ public enum ChangeLog {
         let b = flat(dict(before)), a = flat(dict(after))
         return Set(b.keys).union(a.keys).sorted().compactMap { k in
             let x = b[k] ?? "", y = a[k] ?? ""
-            return x == y ? nil : "\(k): \(x.isEmpty ? "–" : x) → \(y.isEmpty ? "–" : y)"
+            if x == y { return nil }
+            if namesOnly || x.hasPrefix(nested) || y.hasPrefix(nested) { return "\(k): changed" }
+            return "\(k): \(x.isEmpty ? "–" : x) → \(y.isEmpty ? "–" : y)"
         }
     }
+    /// Marks the text of a field that holds things inside; never shown.
+    private static let nested = "\u{1}nested "
     private static func show(_ v: Any) -> String {
         if let s = v as? String { return s }
         if let n = v as? NSNumber { return CFGetTypeID(n) == CFBooleanGetTypeID() ? (n.boolValue ? "yes" : "no") : n.stringValue }
-        if let a = v as? [Any] { return a.map(show).joined(separator: ", ") }
+        if let a = v as? [Any] {
+            if a.contains(where: { $0 is [Any] || $0 is [String: Any] }) { return nested + ((try? JSONSerialization.data(withJSONObject: a, options: [.sortedKeys])).flatMap { String(data: $0, encoding: .utf8) } ?? "") }
+            return a.map(show).joined(separator: ", ")
+        }
+        if v is [String: Any] { return nested + ((try? JSONSerialization.data(withJSONObject: v, options: [.sortedKeys])).flatMap { String(data: $0, encoding: .utf8) } ?? "") }
         if v is NSNull { return "" }
         if let d = try? JSONSerialization.data(withJSONObject: v, options: [.sortedKeys]), let s = String(data: d, encoding: .utf8) { return s }
         return "\(v)"

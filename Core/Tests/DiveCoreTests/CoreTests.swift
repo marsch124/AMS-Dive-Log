@@ -102,3 +102,45 @@ final class CoreTests: XCTestCase {
         XCTAssertNotNil(r.data.dives.first { $0.id == "later" }?.meta.deletedAt)
     }
 }
+
+final class ReviewFixTests: XCTestCase {
+    /// Dives of one day without a time stand in the order of their numbers as written, not of their random ids.
+    func testSameDayOrderFollowsTheWrittenNumber() {
+        func dive(_ id: String, _ number: String) -> Dive {
+            var d = Dive(); d.id = id; d.day = "1998-07-04"
+            var p = DiverPart(); p.diverID = "e"; p.number = number; d.parts = [p]; return d
+        }
+        let keys = [dive("zz", "41"), dive("aa", "43"), dive("mm", "42")].sorted { DiveOrder.key($0) < DiveOrder.key($1) }
+        XCTAssertEqual(keys.map(\.id), ["zz", "mm", "aa"])
+    }
+    /// The readable change lines never carry a medical note's words or what is inside a diver's part.
+    func testChangeLinesKeepPrivateWordsOut() {
+        var d1 = Dive(); d1.id = "d1"; var d2 = d1
+        var p = DiverPart(); p.diverID = "e"; p.notes = "SECRETWORD"; d2.parts = [p]
+        let line = ChangeLog.line(before: d1, after: d2, by: "Erik", device: "Mac")
+        XCTAssertEqual(line?.changes.contains { $0.contains("SECRETWORD") }, false)
+        XCTAssertEqual(line?.changes.contains("parts: changed"), true)
+        XCTAssertEqual(Num.text(.infinity), "–")
+        XCTAssertEqual(Num.minutes(.nan), "–")
+    }
+}
+
+final class SpeedTests: XCTestCase {
+    /// 3 000 dives: how long one save's work takes (read the file, merge, write it out twice).
+    func testThreeThousandDivesSaveWork() throws {
+        var data = Sample.data
+        let base = data.dives[0]
+        for i in 0..<3000 { var d = base; d.id = "speed_\(i)"; d.day = String(format: "20%02d-%02d-%02d", i % 25, i % 12 + 1, i % 28 + 1); d.notes = String(repeating: "Good dive with fine visibility. ", count: 6); data.dives.append(d) }
+        let t0 = Date()
+        let bytes = try JSONEncoder.app.encode(data)
+        let t1 = Date()
+        let back = try JSONDecoder.app.decode(AppData.self, from: bytes)
+        let t2 = Date()
+        let merged = AppData.merged(back, data)
+        let t3 = Date()
+        print(String(format: "SPEED bytes=%d encode=%.0f ms decode=%.0f ms merge=%.0f ms", bytes.count, t1.timeIntervalSince(t0) * 1000, t2.timeIntervalSince(t1) * 1000, t3.timeIntervalSince(t2) * 1000))
+        XCTAssertEqual(merged.dives.count, data.dives.count)
+        let t4 = Date(); _ = Milestones.starredDiveIDs(in: data); let t5 = Date(); _ = data.dives(of: Sample.erik); let t6 = Date()
+        print(String(format: "SPEED stars=%.0f ms sortedDives=%.0f ms", t5.timeIntervalSince(t4) * 1000, t6.timeIntervalSince(t5) * 1000))
+    }
+}

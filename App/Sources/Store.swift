@@ -499,9 +499,13 @@ final class Store: ObservableObject {
     }
 
     /// Saves a record (new or changed): stamps it, writes the log line, saves.
-    func put<T: Record>(_ record: T, in path: WritableKeyPath<AppData, [T]>, action: String? = nil) {
-        guard !needsUpdate else { showToast("Update this device first."); return }
+    @discardableResult
+    func put<T: Record>(_ record: T, in path: WritableKeyPath<AppData, [T]>, action: String? = nil) -> Bool {
+        guard !needsUpdate else { showToast("Update this device first."); return false }
         var r = record
+        // A dive or session keeps its place's NAME too, so it still reads right if the dive site is ever removed.
+        if var d = r as? Dive, let s = data.site(d.siteID), !s.name.isEmpty, d.siteName != s.name { d.siteName = s.name; if let x = d as? T { r = x } }
+        if var f = r as? FreeSession, let s = data.site(f.siteID), !s.name.isEmpty, f.siteName != s.name { f.siteName = s.name; if let x = f as? T { r = x } }
         let now = Date.stamp
         let before = data[keyPath: path].first { $0.id == r.id }
         // Someone else changed this record while it was open in a form here. This version is saved (it is what
@@ -516,6 +520,7 @@ final class Store: ObservableObject {
         log(ChangeLog.line(before: before, after: r, action: action, by: operatorName, device: deviceName, now: now))
         data.savedAt = now
         scheduleSave()
+        return true
     }
 
     /// Many records at once (an import): one save, one log line each.
@@ -544,6 +549,15 @@ final class Store: ObservableObject {
         guard !needsUpdate, let i = data[keyPath: path].firstIndex(where: { $0.id == id }) else { return }
         let before = data[keyPath: path][i]
         let now = Date.stamp
+        // A dive site that leaves: its dives and sessions keep its name (older ones may not have it written down yet).
+        if let site = before as? Site, !site.name.isEmpty {
+            for j in data.dives.indices where data.dives[j].siteID == site.id && data.dives[j].siteName != site.name {
+                data.dives[j].siteName = site.name; data.dives[j].meta.modifiedAt = now
+            }
+            for j in data.sessions.indices where data.sessions[j].siteID == site.id && data.sessions[j].siteName != site.name {
+                data.sessions[j].siteName = site.name; data.sessions[j].meta.modifiedAt = now
+            }
+        }
         data[keyPath: path][i].meta.deletedAt = now
         data[keyPath: path][i].meta.modifiedAt = now
         data[keyPath: path][i].meta.changedBy = operatorName

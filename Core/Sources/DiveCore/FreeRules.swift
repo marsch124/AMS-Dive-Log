@@ -100,6 +100,7 @@ public enum FreeRules {
 
     /// Dives that are a hold (seconds) take the time typed as minutes and seconds.
     public static func split(seconds: Double) -> (minutes: Int, seconds: Int) {
+        guard seconds.isFinite, abs(seconds) < 1e9 else { return (0, 0) }
         let t = Int(seconds.rounded()); return (t / 60, t % 60)
     }
     public static func join(minutes: Int, seconds: Int) -> Double { Double(max(0, minutes) * 60 + max(0, seconds)) }

@@ -59,7 +59,7 @@ struct ScubaLogScreen: View {
 
     @ViewBuilder private func header(count: Int) -> some View {
         let d = store.data
-        let mine = d.dives(of: ownerID).count
+        let mine = d.diveCount(of: ownerID)
         VStack(alignment: .leading, spacing: 8) {
             if let partner = store.partner {
                 Picker("Whose dives", selection: $filter.who) {

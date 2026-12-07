@@ -137,16 +137,24 @@ struct FormSheet<Content: View>: View {
     let onSave: () -> Void
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: Store
     var body: some View {
         NavigationStack {
-            Page { content }
+            Page {
+                // Another device already saved with a newer version: this one cannot save until it is updated. Say so before he types.
+                if store.needsUpdate {
+                    Label("This device cannot save yet: update the app here first. Another of your devices already uses a newer version.", systemImage: "exclamationmark.triangle")
+                        .font(.subheadline).foregroundStyle(Look.text).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                content
+            }
                 .navigationTitle(title)
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("form.cancel") }
-                    ToolbarItem(placement: .confirmationAction) { Button(saveWord) { onSave(); dismiss() }.disabled(!canSave).keyboardShortcut(.return, modifiers: .command).accessibilityIdentifier("form.save") }
+                    ToolbarItem(placement: .confirmationAction) { Button(saveWord) { onSave(); dismiss() }.disabled(!canSave || store.needsUpdate).keyboardShortcut(.return, modifiers: .command).accessibilityIdentifier("form.save") }
                 }
         }
         .preferredColorScheme(.dark)
@@ -219,7 +227,12 @@ struct NumberRow: View {
                     .keyboardType(.decimalPad)
                     #endif
                     .focused($focused)
-                    .onChange(of: text) { _, t in value = Double(t.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) ?? 0 }
+                    .onChange(of: text) { _, t in
+                        // Only what he types is written back. Showing a stored 7.25 as "7.3" must never store 7.3.
+                        guard focused else { return }
+                        let v = Double(t.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) ?? 0
+                        if v.isFinite, abs(v) < 1_000_000_000 { value = v }
+                    }
                 if !unit.isEmpty { Text(unit).foregroundStyle(Look.quiet) }
             }
             .padding(.horizontal, 8).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
@@ -234,6 +247,7 @@ struct OptNumberRow: View {
     @Binding var value: Double?
     var unit = ""
     @State private var text = ""
+    @FocusState private var focused: Bool
     init(_ name: String, value: Binding<Double?>, unit: String = "") { self.name = name; _value = value; self.unit = unit }
     var body: some View {
         FieldBox(name: name) {
@@ -243,7 +257,12 @@ struct OptNumberRow: View {
                     #if os(iOS)
                     .keyboardType(.numbersAndPunctuation)
                     #endif
-                    .onChange(of: text) { _, t in value = Double(t.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) }
+                    .focused($focused)
+                    .onChange(of: text) { _, t in
+                        guard focused else { return }
+                        let v = Double(t.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces))
+                        if v == nil || (v!.isFinite && abs(v!) < 1_000_000_000) { value = v }
+                    }
                 if !unit.isEmpty { Text(unit).foregroundStyle(Look.quiet) }
             }
             .padding(.horizontal, 8).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8))

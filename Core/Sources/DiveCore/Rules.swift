@@ -8,7 +8,12 @@ import Foundation
 
 public enum DiveOrder {
     /// A text that sorts dives by day and time; a dive with only a year sorts first in that year.
-    public static func key(_ d: Dive) -> String { pad(d.day) + " " + (d.timeIn.isEmpty ? "99:99" : d.timeIn) + " " + d.id }
+    /// Same day and no time (most dives typed from old logbooks): the number as written decides, then when it was typed.
+    public static func key(_ d: Dive) -> String {
+        let n = d.parts.compactMap { Int($0.number.filter(\.isNumber)) }.min().map { String(format: "%09d", min($0, 999_999_999)) } ?? "999999999"
+        let made = String(format: "%015.3f", max(0, d.meta.createdAt.timeIntervalSince1970))
+        return pad(d.day) + " " + (d.timeIn.isEmpty ? "99:99" : d.timeIn) + " " + n + " " + made + " " + d.id
+    }
     public static func key(_ s: FreeSession) -> String { pad(s.day) + " " + (s.timeStart.isEmpty ? "99:99" : s.timeStart) + " " + s.id }
     static func pad(_ day: String) -> String {
         switch day.count { case 4: day + "-00-00"; case 7: day + "-00"; case 10: day; default: "0000-00-00" }
@@ -16,6 +21,8 @@ public enum DiveOrder {
 }
 
 public extension AppData {
+    /// How many dives a diver has — counted, not sorted (the board and the search field ask this often).
+    func diveCount(of diverID: String) -> Int { dives.reduce(0) { $0 + (!$1.isRemoved && $1.parts.contains { $0.diverID == diverID } ? 1 : 0) } }
     /// A diver's own facts of a dive, if the diver was on it.
     func part(_ d: Dive, _ diverID: String) -> DiverPart? { d.parts.first { $0.diverID == diverID } }
     /// The live dives a diver was on, oldest first.
@@ -214,6 +221,7 @@ public enum AidaPoints {
 /// "5:12" for 312 seconds; "62 m" for metres.
 public enum FreeFormat {
     public static func time(_ seconds: Double) -> String {
+        guard seconds.isFinite, abs(seconds) < 1e9 else { return "–" }
         let s = Int(seconds.rounded())
         return "\(s / 60):" + String(format: "%02d", s % 60)
     }
@@ -225,6 +233,7 @@ public enum FreeFormat {
 /// Numbers as the logbook shows them: no ".0", one decimal at most, a space between thousands, never on a year.
 public enum Num {
     public static func text(_ v: Double, decimals: Int = 1) -> String {
+        guard v.isFinite, abs(v) < 1e15 else { return "–" }
         if v == v.rounded() { return grouped(Int(v)) }
         return String(format: "%.\(decimals)f", v)
     }
@@ -236,6 +245,7 @@ public enum Num {
     }
     /// "48 min", "1 h 12 min".
     public static func minutes(_ m: Double) -> String {
+        guard m.isFinite, abs(m) < 1e9 else { return "–" }
         let n = Int(m.rounded())
         return n >= 60 ? "\(n / 60) h \(n % 60) min" : "\(n) min"
     }

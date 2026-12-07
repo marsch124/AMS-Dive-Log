@@ -98,7 +98,7 @@ struct BoardView: View {
         let d = store.data
         let me = store.me?.id ?? ""
         var out: [Tile] = []
-        out.append(Tile(key: "dives", title: "Dives", figure: Num.grouped(d.dives(of: me).count), symbol: Part.scuba.symbol, route: .part(.scuba)))
+        out.append(Tile(key: "dives", title: "Dives", figure: Num.grouped(d.diveCount(of: me)), symbol: Part.scuba.symbol, route: .part(.scuba)))
         if let partner = store.partner {
             out.append(Tile(key: "together", title: "With \(partner.firstName)", figure: Num.grouped(d.divesTogether(me, partner.id).count), symbol: "person.2", route: .part(.scuba)))
         }
