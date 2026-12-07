@@ -515,7 +515,7 @@ struct MarkRow: View {
             Text(name).font(.subheadline.weight(.medium)).foregroundStyle(icon.tint.color).frame(minWidth: 70, alignment: .leading)
             ForEach(1...5, id: \.self) { n in
                 Button { value = value == n ? 0 : n } label: {
-                    Image(systemName: n <= value ? "circle.fill" : "circle").font(.title3).foregroundStyle(n <= value ? icon.tint.color : Look.line)
+                    Image(systemName: n <= value ? "circle.fill" : "circle").font(.title3).foregroundStyle(n <= value ? icon.tint.color : icon.tint.color.opacity(0.5))
                         .frame(width: 30, height: 32).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("\(name) \(n) of 5")
             }
