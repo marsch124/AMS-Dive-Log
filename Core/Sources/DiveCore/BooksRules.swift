@@ -33,7 +33,7 @@ public extension BookRules {
     }
     /// "3 of 27 books finished · 412 dives typed".
     static func totalLine(_ books: [ScanBook], in data: AppData) -> String {
-        "\(finishedCount(books)) of \(books.count) books finished · \(Num.grouped(divesTyped(books, in: data))) dives typed"
+        "\(finishedCount(books)) of \(Num.count(books.count, "book", "books")) finished · \(Num.count(divesTyped(books, in: data), "dive", "dives")) typed"
     }
     /// "2012–2013", "2012" or "" from the first and last day of the book.
     static func years(_ b: ScanBook) -> String {

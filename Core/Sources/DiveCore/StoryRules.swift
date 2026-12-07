@@ -95,7 +95,7 @@ public enum StoryRules {
         return out
     }
     /// "1 dive", "37 dives", "1 021 dives" — the figure stands beside the name.
-    public static func diveWord(_ n: Int) -> String { n == 1 ? "1 dive" : "\(Num.grouped(n)) dives" }
+    public static func diveWord(_ n: Int) -> String { Num.count(n, "dive", "dives") }
     /// Dives together, first and last day.
     public static func togetherFacts(contactID: String, in data: AppData) -> (count: Int, first: String, last: String) {
         let list = divesTogether(contactID: contactID, in: data)

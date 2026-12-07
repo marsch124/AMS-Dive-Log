@@ -47,7 +47,7 @@ struct ImportComputerCard: View {
                 Text("Tap the choice on a line to change it.").font(.footnote).foregroundStyle(Look.quiet)
                 ForEach(proposals) { p in row(p) }
                 let n = proposals.filter { active($0) }.count
-                Button("Add \(n) \(n == 1 ? "dive" : "dives") to the logbook") { confirm() }
+                Button("Add \(Num.count(n, "dive", "dives")) to the logbook") { confirm() }
                     .buttonStyle(MainButtonStyle()).disabled(n == 0).accessibilityIdentifier("import.computer.confirm")
             }
             Button { picking = true } label: { Label("Add dive computer files", systemImage: "plus") }
@@ -186,7 +186,7 @@ struct ImportComputerCard: View {
             }
         }
         var parts: [String] = []
-        if joined > 0 { parts.append("Joined \(joined) \(joined == 1 ? "dive" : "dives") to their file.") }
+        if joined > 0 { parts.append("Joined \(Num.count(joined, "dive", "dives")) to their file.") }
         if made > 0 { parts.append("Made \(made) new \(made == 1 ? "dive" : "dives") to check.") }
         let left = proposals.filter { !active($0) && !$0.joinedAlready }.count
         if left > 0 { parts.append("\(left) left out.") }

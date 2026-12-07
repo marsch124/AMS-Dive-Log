@@ -114,7 +114,7 @@ struct SitesScreen: View {
                         .font(.footnote).padding(8).background(Look.card.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
                 }
                 if sites.count > placed.count && !placed.isEmpty {
-                    Text("\(sites.count - placed.count) sites have no coordinates yet.").font(.footnote).padding(6)
+                    Text("\(Num.count(sites.count - placed.count, "site", "sites")) \(sites.count - placed.count == 1 ? "has" : "have") no coordinates yet.").font(.footnote).padding(6)
                         .background(Look.card.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
                 }
             }

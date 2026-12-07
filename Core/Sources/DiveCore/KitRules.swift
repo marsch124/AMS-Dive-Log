@@ -125,7 +125,7 @@ public enum KitRules {
     /// "214 dives · 186 h" (hours in the water, one decimal under 100).
     public static func useWords(dives: Int, minutes: Double) -> String {
         let h = minutes / 60
-        return "\(Num.grouped(dives)) \(dives == 1 ? "dive" : "dives") · \(h < 100 ? Num.text(h) : Num.grouped(Int(h.rounded()))) h"
+        return "\(Num.count(dives, "dive", "dives")) · \(h < 100 ? Num.text(h) : Num.grouped(Int(h.rounded()))) h"
     }
 
     // MARK: Due soon

@@ -88,7 +88,8 @@ struct LogbookDayPhotos: View {
     }
 
     private func load() async {
-        guard Day.isExact(day), let start = Day.date(day), let end = Day.date(Day.adding(day, days: 1) ?? "") else { phase = .noDay; return }
+        guard Day.isExact(day), let bounds = Day.localBounds(day) else { phase = .noDay; return }
+        let (start, end) = (bounds.start, bounds.end)
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         guard status == .authorized || status == .limited else { phase = .refused; return }
         let opts = PHFetchOptions()

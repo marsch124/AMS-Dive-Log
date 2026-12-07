@@ -98,7 +98,7 @@ struct KitPlanPage: View {
                 Text(p.title.isEmpty ? KitRules.kindWord(p.kind) : p.title).font(.title3.weight(.semibold))
                 Text([KitRules.kindWord(p.kind), Day.isValid(p.day) ? "\(Day.shown(p.day)), \(KitRules.inWords(p.day))" : "No day yet", store.data.site(p.siteID)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.subheadline).foregroundStyle(Look.quiet)
-                if !p.diveIDs.isEmpty { Text("\(p.diveIDs.count) \(p.diveIDs.count == 1 ? "dive" : "dives") logged from this plan").font(.footnote).foregroundStyle(Look.quiet) }
+                if !p.diveIDs.isEmpty { Text("\(Num.count(p.diveIDs.count, "dive", "dives")) logged from this plan").font(.footnote).foregroundStyle(Look.quiet) }
                 Button { logging = true } label: { Label("Log this dive", systemImage: "square.and.pencil") }
                     .buttonStyle(MainButtonStyle()).accessibilityIdentifier("plan.log")
                 HStack(spacing: 8) {
@@ -462,7 +462,7 @@ struct KitTemplatesPage: View {
                     Button { editing = KitTemplateTarget(templateID: t.id) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(t.name.isEmpty ? "Template" : t.name).font(.headline)
-                            Text("\(t.section == "freediving" ? "Freediving" : "Scuba") · \(t.checklists.count) lists · \(t.checklists.reduce(0) { $0 + $1.items.count }) items").font(.subheadline).foregroundStyle(Look.quiet)
+                            Text("\(t.section == "freediving" ? "Freediving" : "Scuba") · \(Num.count(t.checklists.count, "list", "lists")) · \(Num.count(t.checklists.reduce(0) { $0 + $1.items.count }, "item", "items"))").font(.subheadline).foregroundStyle(Look.quiet)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                     }.buttonStyle(.plain)

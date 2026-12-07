@@ -184,7 +184,7 @@ struct TripEditor: View {
                 Heading("Dives of the trip", symbol: "water.waves")
                 Text("\(StoryRules.diveWord(diveIDs.count)) on this trip").font(.subheadline)
                 if !between.isEmpty {
-                    Button { diveIDs.append(contentsOf: between.map(\.id)) } label: { Label("Add the \(between.count) dives between these days", systemImage: "plus") }
+                    Button { diveIDs.append(contentsOf: between.map(\.id)) } label: { Label("Add the \(Num.count(between.count, "dive", "dives")) between these days", systemImage: "plus") }
                         .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("trip.edit.addRange")
                 }
                 Button { picking = true } label: { Label("Pick dives from the list", systemImage: "list.bullet") }

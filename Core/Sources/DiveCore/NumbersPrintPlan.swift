@@ -205,8 +205,8 @@ public enum PrintPlan {
         var inYear = AppData(); inYear.divers = data.divers; inYear.dives = dives; inYear.sites = data.sites; inYear.contacts = data.contacts
         let n = NumbersRules.scuba(inYear, diverID: diverID)
         var pages = [cover("Logbook \(year)", who, rows: facts(n), chapter: "Cover")]
-        var numRows: [PrintRow] = n.byWater.map { PrintRow($0.label, Num.grouped($0.count) + " dives") }
-        numRows += n.topSites.prefix(5).map { PrintRow($0.label, Num.grouped($0.count) + " dives") }
+        var numRows: [PrintRow] = n.byWater.map { PrintRow($0.label, Num.count($0.count, "dive", "dives")) }
+        numRows += n.topSites.prefix(5).map { PrintRow($0.label, Num.count($0.count, "dive", "dives")) }
         pages.append(PrintPage(chapter: "The year in numbers", blocks: [PrintBlock(.title, heading: "The year in numbers", text: String(year)),
                                                                       PrintBlock(.facts, heading: "By water and by place", rows: numRows)]))
         pages += divePages(data, dives, diverID: diverID, counts: counts) { d in
@@ -228,7 +228,7 @@ public enum PrintPlan {
             let mins = list.compactMap { data.part($0, diverID)?.minutes }.reduce(0, +)
             let deepest = list.compactMap { data.part($0, diverID)?.maxDepth }.max() ?? 0
             let label = y.isEmpty ? "Year not said" : y
-            pages.append(PrintPage(chapter: label, blocks: [PrintBlock(.title, heading: label, text: "\(Num.grouped(list.count)) dives"),
+            pages.append(PrintPage(chapter: label, blocks: [PrintBlock(.title, heading: label, text: Num.count(list.count, "dive", "dives")),
                 PrintBlock(.facts, heading: "In numbers", rows: [PrintRow("Dives", Num.grouped(list.count)), PrintRow("Time under water", NumbersRules.longTime(minutes: mins)), PrintRow("Deepest", m(deepest))].filter { !$0.value.isEmpty })]))
             pages += divePages(data, list, diverID: diverID, counts: counts) { _ in label }
         }
@@ -245,6 +245,9 @@ public enum PrintPlan {
         }
         let chunks = chunk(h.story, maxChars: 2600)
         var first: [PrintBlock] = [PrintBlock(.title, heading: h.title, text: [h.subtitle, Day.shown(h.day)].filter { !$0.isEmpty }.joined(separator: " · "))]
+        let linkRows = [row("Sites", h.siteIDs.compactMap { data.site($0)?.name }.joined(separator: ", ")),
+                        row("People", h.contactIDs.compactMap { data.contact($0)?.name }.joined(separator: ", "))].compactMap { $0 }
+        if !linkRows.isEmpty { first.append(PrintBlock(.facts, heading: "Linked", rows: linkRows)) }
         if !h.coverFileID.isEmpty { first.append(PrintBlock(.photos, fileIDs: [h.coverFileID])) }
         if let t = chunks.first { first.append(PrintBlock(.paragraph, text: t)) }
         var pages = [PrintPage(blocks: first)]
@@ -271,9 +274,13 @@ public enum PrintPlan {
         guard let s = data.site(id) else { return PrintDocument(title: "Dive site", pages: []) }
         let ownerID = data.owner?.id ?? ""
         let dives = data.live(data.dives).filter { $0.siteID == id }.sorted { DiveOrder.key($0) < DiveOrder.key($1) }
+        // The people met on the dives here (team, guide, centre), each once, by name.
+        var people: [String] = []
+        for d in dives { for id in d.buddyIDs + [d.guideID, d.centreID] { if let n = data.contact(id)?.name, !people.contains(n) { people.append(n) } } }
         let facts: [PrintRow] = [row("Country", s.country), row("Region", s.region), row("Water", Water.of(s.water)?.title ?? ""), row("Kind", s.kinds.joined(separator: ", ")),
                                  row("Deepest", m(s.maxDepth)), row("Position", s.latitude.flatMap { la in s.longitude.map { String(format: "%.4f, %.4f", la, $0) } } ?? ""),
-                                 row("Getting there", s.access), row("Hazards", s.hazards), row("Dives here", Num.grouped(dives.count))].compactMap { $0 }
+                                 row("Getting there", s.access), row("Hazards", s.hazards), row("Dives here", Num.grouped(dives.count)),
+                                 row("People", people.joined(separator: ", "))].compactMap { $0 }
         var first: [PrintBlock] = [PrintBlock(.title, heading: s.name, text: s.country), PrintBlock(.facts, heading: "The site", rows: facts)]
         if !s.text.isEmpty { first.append(PrintBlock(.paragraph, heading: "About the site", text: String(s.text.prefix(2000)))) }
         let lines = dives.map { d -> PrintEntry in
@@ -295,7 +302,7 @@ public enum PrintPlan {
         let levels = Dictionary(grouping: numbers) { $0.level.isEmpty ? $0.title : $0.level }.map { name, list -> PrintRow in
             let years = list.map { Day.year($0.day) }.filter { !$0.isEmpty }.sorted()
             let span = years.first == years.last ? (years.first ?? "") : "\(years.first ?? "")–\(years.last ?? "")"
-            return PrintRow(name, [span, "\(Num.grouped(list.map(\.students).reduce(0, +))) students", "\(Num.grouped(list.map(\.certifications).reduce(0, +))) certifications"].filter { !$0.hasPrefix(" ") && !$0.isEmpty }.joined(separator: " · "))
+            return PrintRow(name, [span, Num.count(list.map(\.students).reduce(0, +), "student", "students"), Num.count(list.map(\.certifications).reduce(0, +), "certification", "certifications")].filter { !$0.hasPrefix(" ") && !$0.isEmpty }.joined(separator: " · "))
         }.sorted { $0.label < $1.label }
         let timeline = rows.filter { $0.kind == "milestone" }.sorted { ($0.day, $0.id) < ($1.day, $1.id) }
             .map { PrintEntry(title: Day.shown($0.day) + " · " + $0.title, subtitle: $0.place, text: String($0.text.prefix(200))) }

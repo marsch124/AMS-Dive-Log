@@ -24,7 +24,10 @@ public extension AppData {
     }
     /// All live dives, newest first.
     var divesNewestFirst: [Dive] { live(dives).sorted { DiveOrder.key($0) > DiveOrder.key($1) } }
-    var sessionsNewestFirst: [FreeSession] { live(sessions).sorted { DiveOrder.key($0) > DiveOrder.key($1) } }
+    /// Live freediving sessions the person has saved. A draft made by "Log this session" from a plan (origin "plan-draft")
+    /// is never one of them: it is not counted, listed or printed until he saves it.
+    var liveSessions: [FreeSession] { live(sessions).filter { $0.meta.origin != "plan-draft" } }
+    var sessionsNewestFirst: [FreeSession] { liveSessions.sorted { DiveOrder.key($0) > DiveOrder.key($1) } }
     /// Dives both the owner and the other diver were on.
     func divesTogether(_ a: String, _ b: String) -> [Dive] {
         live(dives).filter { d in d.parts.contains { $0.diverID == a } && d.parts.contains { $0.diverID == b } }
@@ -128,7 +131,7 @@ public enum Milestones {
         let name = data.diver(diverID)?.firstName ?? ""
         for (i, d) in data.dives(of: diverID).enumerated() {
             let n = i + 1
-            if isRound(n) && n > 1 { out.append(StarReason(diveID: d.id, diverID: diverID, text: "\(name)'s dive number \(n)")) }
+            if isRound(n) && n > 1 { out.append(StarReason(diveID: d.id, diverID: diverID, text: "\(name)'s dive \(Num.grouped(n))")) }
             if n == 1 { out.append(StarReason(diveID: d.id, diverID: diverID, text: "\(name)'s first dive")) }
             if let w = Water.of(d.water), !seenWater.contains(w.rawValue) {
                 seenWater.insert(w.rawValue)
@@ -185,7 +188,7 @@ public enum PersonalBests {
     }
     private static func training(_ data: AppData, diverID: String, _ counts: (FreeDive) -> Bool) -> [Best] {
         var best: [String: Best] = [:]
-        for s in data.live(data.sessions) where s.diverID == diverID && s.kind != SessionKind.dry.rawValue {
+        for s in data.liveSessions where s.diverID == diverID && s.kind != SessionKind.dry.rawValue {
             for f in s.dives where counts(f) {
                 let v = value(f)
                 if v > (best[f.discipline]?.value ?? 0) { best[f.discipline] = Best(discipline: f.discipline, value: v, day: s.day, sourceID: s.id) }
@@ -233,6 +236,10 @@ public enum Num {
         var out = ""
         for (i, ch) in s.reversed().enumerated() { if i > 0 && i % 3 == 0 { out.append(" ") }; out.append(ch) }
         return (n < 0 ? "-" : "") + String(out.reversed())
+    }
+    /// "1 dive", "2 380 dives": a count with its noun, right for one.
+    public static func count(_ n: Int, _ one: String, _ many: String) -> String {
+        "\(grouped(n)) \(n == 1 ? one : many)"
     }
     /// "48 min", "1 h 12 min".
     public static func minutes(_ m: Double) -> String {
@@ -348,7 +355,7 @@ public enum DueRules {
         for r in data.live(data.reminders) where Day.isValid(r.dueDay) && r.doneDay.isEmpty {
             out.append(Due(id: r.id, title: r.title, detail: data.diver(r.diverID)?.firstName ?? "", day: r.dueDay, kind: "reminder", linkID: r.id))
         }
-        for s in data.live(data.sessions) where Day.isValid(s.followUpDay) && !s.followUpDone {
+        for s in data.liveSessions where Day.isValid(s.followUpDay) && !s.followUpDone {
             out.append(Due(id: s.id + "|followUp", title: "Look back at the session of \(Day.shown(s.day))", detail: data.diver(s.diverID)?.firstName ?? "", day: s.followUpDay, kind: "followUp", linkID: s.id))
         }
         return out.sorted { ($0.day, $0.title) < ($1.day, $1.title) }
@@ -368,7 +375,7 @@ public enum BookRules {
         data.live(data.dives).filter { $0.scan.bookID == book.id }.sorted { ($0.scan.page, DiveOrder.key($0)) < ($1.scan.page, DiveOrder.key($1)) }
     }
     /// "12 of 40 pages done".
-    public static func progress(_ b: ScanBook) -> String { "\(Set(b.pagesDone).count) of \(b.pages) pages done" }
+    public static func progress(_ b: ScanBook) -> String { "\(Set(b.pagesDone).count) of \(Num.count(b.pages, "page", "pages")) done" }
     /// Fields of a dive that hold a best guess and wait to be checked.
-    public static func toCheckCount(_ data: AppData) -> Int { data.live(data.dives).filter { !$0.meta.toCheck.isEmpty }.count + data.live(data.sessions).filter { !$0.meta.toCheck.isEmpty }.count }
+    public static func toCheckCount(_ data: AppData) -> Int { data.live(data.dives).filter { !$0.meta.toCheck.isEmpty }.count + data.liveSessions.filter { !$0.meta.toCheck.isEmpty }.count }
 }

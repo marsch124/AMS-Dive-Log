@@ -8,6 +8,7 @@ struct ScubaLogScreen: View {
     @State private var filter = LogbookFilter()
     @State private var showFilters = false
     @State private var logging = false
+    @State private var printing: ScubaPrintTarget?
 
     private var ownerID: String { store.me?.id ?? "" }
     private var partnerID: String { store.partner?.id ?? "" }
@@ -50,9 +51,28 @@ struct ScubaLogScreen: View {
                 .accessibilityIdentifier("scuba.log")
         }
         .sheet(isPresented: $logging) { DiveEditor() }
+        .sheet(item: $printing) { PrintSheet(what: $0.what) }
+        .toolbar { ToolbarItem(placement: .primaryAction) { printMenu } }
         .task(id: store.data.savedAt) { index = LogbookIndex(store.data) }
         .onAppear { if RunMode.showKey == "scubaFilters" { showFilters = true } }
         .accessibilityIdentifier("scuba.screen")
+    }
+
+    // MARK: Print
+
+    /// The diver shown: the partner's logbook when only the partner is chosen, otherwise the owner's.
+    private var shownDiverID: String { filter.who == .partner && !partnerID.isEmpty ? partnerID : ownerID }
+
+    private var printMenu: some View {
+        let who = shownDiverID
+        let years = Set(store.data.live(store.data.dives).filter { d in d.parts.contains { $0.diverID == who } }.compactMap { Int(Day.year($0.day)) }).sorted(by: >)
+        return Menu {
+            Button("Whole logbook of \(store.name(of: who))") { printing = ScubaPrintTarget(what: .logbook(diverID: who)) }
+            ForEach(years, id: \.self) { y in
+                Button { printing = ScubaPrintTarget(what: .year(y, diverID: who)) } label: { Text(verbatim: "Year book \(y)") }
+            }
+        } label: { Label("Print or share", systemImage: "printer") }
+        .accessibilityIdentifier("print.button")
     }
 
     // MARK: Top of the list
@@ -129,7 +149,7 @@ struct ScubaLogScreen: View {
     private func yearHeading(_ year: String, _ count: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(verbatim: year.isEmpty ? "Year not known" : year).font(.headline)
-            Text(verbatim: count == 1 ? "1 dive" : "\(Num.grouped(count)) dives").font(.subheadline).foregroundStyle(Look.quiet)
+            Text(verbatim: Num.count(count, "dive", "dives")).font(.subheadline).foregroundStyle(Look.quiet)
         }
         .padding(.top, 8)
         .accessibilityElement(children: .combine)
@@ -205,4 +225,10 @@ struct LogbookRow: View {
         if !dive.meta.toCheck.isEmpty { s += ", to check" }
         return s + ", completeness \(level.title)"
     }
+}
+
+/// What the scuba list asked to print (the year book or the whole logbook of the diver shown).
+struct ScubaPrintTarget: Identifiable {
+    let id = UUID()
+    let what: PrintWhat
 }

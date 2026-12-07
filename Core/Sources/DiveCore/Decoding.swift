@@ -153,6 +153,14 @@ public enum Day {
         let l = DateFormatter(); l.dateFormat = "yyyy-MM-dd"; l.locale = Locale(identifier: "en_US_POSIX"); l.timeZone = .current
         return l.string(from: date)
     }
+    /// The start and the end (next midnight) of an exact day on the device's own clock, to find the photos taken that day.
+    public static func localBounds(_ text: String, in zone: TimeZone = .current) -> (start: Date, end: Date)? {
+        guard text.count == 10 else { return nil }
+        let l = DateFormatter(); l.dateFormat = "yyyy-MM-dd"; l.locale = Locale(identifier: "en_US_POSIX"); l.timeZone = zone
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
+        guard let start = l.date(from: text), let end = cal.date(byAdding: .day, value: 1, to: start) else { return nil }
+        return (start, end)
+    }
     /// The first day the text can mean: "2019" → 1 Jan 2019, "2019-06" → 1 Jun 2019.
     public static func date(_ text: String) -> Date? {
         let t = text.trimmingCharacters(in: .whitespaces)

@@ -252,7 +252,7 @@ final class Store: ObservableObject {
         case .ready:
             if !inCloud && !isTestRun { return "Kept on this device only: iCloud Drive is not on for the app." }
             if accountChanged { return "This device changed its iCloud account. What was here from the other account is set aside and was not brought over." }
-            if data.unreadableCount > 0 { return "\(data.unreadableCount) entries in the file could not be read. They stay in the file untouched and are not shown." }
+            if data.unreadableCount > 0 { return "\(Num.count(data.unreadableCount, "entry", "entries")) in the file could not be read. They stay in the file untouched and are not shown." }
             if waitingToShare { return "Changes are waiting to reach iCloud." }
             return nil
         }

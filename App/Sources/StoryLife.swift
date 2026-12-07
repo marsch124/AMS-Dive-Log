@@ -26,7 +26,7 @@ struct LifeListScreen: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("life.sort")
-                Text("\(all.count) kinds on the list").font(.footnote).foregroundStyle(Look.quiet)
+                Text("\(Num.count(all.count, "kind", "kinds")) on the list").font(.footnote).foregroundStyle(Look.quiet)
             }
             if !all.isEmpty && rows.isEmpty { Text("Nothing matches.").font(.subheadline).foregroundStyle(Look.quiet) }
             if !rows.isEmpty { Card {

@@ -13,13 +13,29 @@ enum AllKeysList {
                 KeysRow(id: "logFree", symbol: "lungs", title: "Log a freediving session", key: "⇧⌘N"),
             ]),
             KeysGroup(title: "On a page you change", rows: [
-                KeysRow(id: "save", symbol: "checkmark", title: "Save", key: "⌘↩"),
+                KeysRow(id: "save", symbol: "checkmark", title: "Save", key: "⌘S"),
                 KeysRow(id: "cancel", symbol: "xmark", title: "Cancel", key: "esc"),
-                KeysRow(id: "newLine", symbol: "return", title: "New line in a note", key: "↩"),
+            ]),
+            KeysGroup(title: "Scuba logbook", rows: [
+                KeysRow(id: "scubaAdd", symbol: "plus", title: "Log a dive (on the scuba list)", key: "⌥⌘N"),
+                KeysRow(id: "diveChange", symbol: "pencil", title: "Change this dive (on a dive page)", key: "⌘E"),
+            ]),
+            KeysGroup(title: "Freediving", rows: [
+                KeysRow(id: "freeAdd", symbol: "lungs", title: "Log a session (on the freediving list)", key: "⌥⌘N"),
+            ]),
+            KeysGroup(title: "Add something new (on its own list)", rows: [
+                KeysRow(id: "addSite", symbol: "mappin.and.ellipse", title: "Add a dive site", key: "⌥⌘N"),
+                KeysRow(id: "addPerson", symbol: "person.badge.plus", title: "Add a person", key: "⌥⌘N"),
+                KeysRow(id: "addTrip", symbol: "airplane", title: "Add a trip", key: "⌥⌘N"),
+                KeysRow(id: "addHighlight", symbol: "star", title: "Add a highlight", key: "⌥⌘N"),
+                KeysRow(id: "addLife", symbol: "fish", title: "Add a kind of sea life", key: "⌥⌘N"),
             ]),
             KeysGroup(title: "Old logbooks", rows: [
-                KeysRow(id: "pageNext", symbol: "chevron.right", title: "Next page of the scan", key: "⌘→"),
-                KeysRow(id: "pagePrev", symbol: "chevron.left", title: "Page before", key: "⌘←"),
+                KeysRow(id: "pagePrev", symbol: "chevron.left", title: "Page before", key: "⌥⌘←"),
+                KeysRow(id: "pageNext", symbol: "chevron.right", title: "Next page of the scan", key: "⌥⌘→"),
+                KeysRow(id: "pageDone", symbol: "checkmark.circle", title: "Mark page done", key: "⌥⌘↩"),
+                KeysRow(id: "pageNextOpen", symbol: "arrow.down.to.line", title: "Next page not done", key: "⌥⌘↓"),
+                KeysRow(id: "editorSave", symbol: "checkmark", title: "Save the dive beside the page", key: "⌘S"),
             ]),
             KeysGroup(title: "Help", rows: [
                 KeysRow(id: "keys", symbol: "keyboard", title: "All keys", key: "⇧⌘?"),

@@ -146,7 +146,7 @@ public enum NumbersRules {
     public static func free(_ data: AppData, diverID: String) -> FreeNumbers {
         var f = FreeNumbers()
         var byYear: [String: Int] = [:]
-        for s in data.live(data.sessions) where s.diverID == diverID {
+        for s in data.liveSessions where s.diverID == diverID {
             f.sessions += 1
             let y = Day.year(s.day)
             if !y.isEmpty { byYear[y, default: 0] += 1 }
@@ -156,12 +156,13 @@ public enum NumbersRules {
         return f
     }
 
+    private static func single(_ plural: String) -> String { plural.hasSuffix("s") ? String(plural.dropLast()) : plural }
     /// One calm sentence above a chart. Says what is there, never judges.
     public static func yearSentence(_ years: [YearCount], noun: String) -> String {
         let total = years.map(\.count).reduce(0, +)
         guard let first = years.first, let last = years.last, total > 0 else { return "" }
         let top = years.max { $0.count < $1.count }!
-        if first.year == last.year { return "\(Num.grouped(total)) \(noun) in \(first.year)." }
-        return "\(Num.grouped(total)) \(noun) from \(first.year) to \(last.year). Most in \(top.year): \(Num.grouped(top.count))."
+        if first.year == last.year { return "\(Num.count(total, single(noun), noun)) in \(first.year)." }
+        return "\(Num.count(total, single(noun), noun)) from \(first.year) to \(last.year). Most in \(top.year): \(Num.grouped(top.count))."
     }
 }

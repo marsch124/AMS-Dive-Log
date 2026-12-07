@@ -101,4 +101,40 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(r.removed, 1)
         XCTAssertNotNil(r.data.dives.first { $0.id == "later" }?.meta.deletedAt)
     }
+
+    func testCountWithNoun() {
+        XCTAssertEqual(Num.count(1, "dive", "dives"), "1 dive")
+        XCTAssertEqual(Num.count(0, "dive", "dives"), "0 dives")
+        XCTAssertEqual(Num.count(2380, "dive", "dives"), "2 380 dives")
+    }
+
+    func testLocalDayBoundsUseTheGivenZone() {
+        let tz = TimeZone(identifier: "America/Los_Angeles")!
+        let b = Day.localBounds("2026-08-14", in: tz)!
+        XCTAssertEqual(b.end.timeIntervalSince(b.start), 86400)
+        XCTAssertEqual(Day.local(b.start.addingTimeInterval(60)).count, 10)
+        XCTAssertEqual(b.start, ISO8601DateFormatter().date(from: "2026-08-14T07:00:00Z"))
+    }
+
+    func testPrintedPagesCarryNothingPrivate() {
+        var a = Sample.data
+        let secrets = ["SECRET-NEAR", "SECRET-SYMPTOM", "SECRET-ACTION", "SECRET-EVENT"]
+        a.dives[0].parts[0].nearMiss.what = secrets[0]; a.dives[0].parts[0].nearMiss.learned = secrets[0]
+        a.dives[0].parts[0].symptoms.what = secrets[1]; a.dives[0].parts[0].symptoms.action = secrets[2]
+        if !a.sessions.isEmpty { a.sessions[0].dives.append({ var f = FreeDive(); f.eventNotes = secrets[3]; return f }()) }
+        var docs = [PrintPlan.dive(a, id: a.dives[0].id), PrintPlan.logbook(a, diverID: Sample.erik), PrintPlan.certificates(a, diverID: Sample.erik), PrintPlan.career(a, diverID: Sample.erik)]
+        docs += a.highlights.map { PrintPlan.highlight(a, id: $0.id) } + a.sites.map { PrintPlan.site(a, id: $0.id) }
+        for doc in docs {
+            let text = doc.pages.flatMap(\.blocks).flatMap { b in [b.heading, b.text] + b.rows.flatMap { [$0.label, $0.value] } + b.entries.flatMap { [$0.title, $0.subtitle, $0.text] + $0.rows.flatMap { [$0.label, $0.value] } } }.joined(separator: "\n")
+            for secret in secrets { XCTAssertFalse(text.contains(secret), "\(doc.title) printed a private thing") }
+        }
+    }
+
+    func testHighlightAndSitePrintNameTheirLinks() {
+        let a = Sample.data
+        let h = PrintPlan.highlight(a, id: "hl_cave")
+        let rows = h.pages.flatMap(\.blocks).flatMap(\.rows)
+        XCTAssertTrue(rows.contains { $0.label == "People" && $0.value == "Olle Exempel" })
+        XCTAssertTrue(rows.contains { $0.label == "Sites" })
+    }
 }
