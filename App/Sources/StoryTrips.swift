@@ -11,39 +11,53 @@ struct TripsScreen: View {
         let trips = store.data.live(store.data.trips).sorted { StoryRules.dayKey($0.startDay) > StoryRules.dayKey($1.startDay) }
         let me = store.me?.id ?? ""
         Page {
-            Button { editing = Trip() } label: { Label("Add a trip", systemImage: "plus") }
+            Button { editing = Trip() } label: { Label("Add a trip", systemImage: "plus.circle.fill") }
                 .buttonStyle(MainButtonStyle())
                 .keyboardShortcut("n", modifiers: [.command, .option])
                 .accessibilityIdentifier("trips.add")
             if trips.isEmpty {
                 EmptyInvite(symbol: "airplane", title: "Make a trip: a name, the days, the place. Then add its dives.")
             }
-            if !trips.isEmpty { Card {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(trips.enumerated()), id: \.element.id) { i, t in
-                        if i > 0 { Divider().overlay(Look.line) }
-                        let totals = StoryRules.tripTotals(t.id, diverID: me, in: store.data)
-                        NavigationLink(value: Route.trip(t.id)) {
-                            HStack(spacing: 8) {
-                                if !t.coverFileID.isEmpty { FileThumb(id: t.coverFileID, side: 44) }
-                                VStack(alignment: .leading, spacing: 1) {
-                                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                        Text(verbatim: t.name).font(.body)
-                                        Text(verbatim: StoryRules.diveWord(totals.dives)).font(.subheadline).foregroundStyle(Look.quiet)
-                                    }
-                                    Text(verbatim: [storySpan(t.startDay, t.endDay), t.place, t.country].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(Look.quiet)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 6)], spacing: 6) {
+                ForEach(trips) { t in
+                    let totals = StoryRules.tripTotals(t.id, diverID: me, in: store.data)
+                    let span = storySpan(t.startDay, t.endDay)
+                    let where_ = [t.place, t.country].filter { !$0.isEmpty }.joined(separator: ", ")
+                    NavigationLink(value: Route.trip(t.id)) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            // The band: the cover photo, or sky blue with a large aeroplane; the name and the place sit on it.
+                            ZStack(alignment: .bottomLeading) {
+                                if !t.coverFileID.isEmpty {
+                                    StoryPicture(id: t.coverFileID, height: 96)
+                                } else {
+                                    LinearGradient(colors: [Tint.sky.color, Tint.royal.color], startPoint: .topLeading, endPoint: .bottomTrailing).frame(height: 96)
+                                    Image(systemName: "airplane").font(.system(size: 60, weight: .semibold)).foregroundStyle(Color.white.opacity(0.35))
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(6)
                                 }
-                                Spacer(minLength: 4)
-                                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(verbatim: t.name).font(.headline).foregroundStyle(.white)
+                                    if !where_.isEmpty { Label(where_, systemImage: "mappin.and.ellipse").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.95)) }
+                                }
+                                .shadow(color: .black.opacity(0.45), radius: 3)
+                                .padding(8)
                             }
-                            .frame(minHeight: 44).contentShape(Rectangle())
+                            .frame(height: 96)
+                            FactGrid(minimum: 120) {
+                                if !span.isEmpty { Fact("Days", span) }
+                                Fact("Dives", Num.grouped(totals.dives))
+                            }
+                            .padding(8)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(t.name), \(StoryRules.diveWord(totals.dives))")
-                        .accessibilityIdentifier("trips.row.\(t.id)")
+                        .background(CardPaint(tint: .sky))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .contentShape(RoundedRectangle(cornerRadius: 12))
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(t.name), \(StoryRules.diveWord(totals.dives))")
+                    .accessibilityIdentifier("trips.row.\(t.id)")
                 }
-            } }
+            }
         }
         .sheet(item: $editing) { TripEditor(initial: $0, isNew: true) }
     }
@@ -90,10 +104,11 @@ struct TripPage: View {
         let contacts = t.withIDs.compactMap { store.data.contact($0) }
         let centre = store.data.contact(t.centreID)
         return Page {
-            if !t.coverFileID.isEmpty { StoryPicture(id: t.coverFileID, height: 200).clipShape(RoundedRectangle(cornerRadius: 12)) }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: t.name).font(.title2.weight(.semibold))
-                Flow(spacing: 12) {
+            if !t.coverFileID.isEmpty { StoryPicture(id: t.coverFileID, height: 180).clipShape(RoundedRectangle(cornerRadius: 12)) }
+            // The name is already in the bar above: the facts of the trip sit under a sky-blue heading.
+            Card {
+                Heading("The trip", symbol: "airplane")
+                FactGrid {
                     if !storySpan(t.startDay, t.endDay).isEmpty { Fact("Days", storySpan(t.startDay, t.endDay)) }
                     if !t.place.isEmpty || !t.country.isEmpty { Fact("Place", [t.place, t.country].filter { !$0.isEmpty }.joined(separator: ", ")) }
                     if !t.boat.isEmpty { Fact("Boat", t.boat) }
@@ -102,13 +117,13 @@ struct TripPage: View {
             Card {
                 Heading("The trip in numbers", symbol: "number")
                 if totals.dives > 0 {
-                    Flow(spacing: 14) {
+                    FactGrid {
                         Fact("Dives", Num.grouped(totals.dives))
                         if totals.deepest > 0 { Fact("Deepest", Num.text(totals.deepest) + " m") }
                         if totals.minutes > 0 { Fact("Total time", Num.minutes(totals.minutes)) }
                     }
                 } else {
-                    Text("No dive on this trip yet. Change the trip to add the dives between its days.").font(.subheadline).foregroundStyle(Look.quiet)
+                    Label("No dive on this trip yet. Change the trip to add the dives between its days.", systemImage: "water.waves").font(.subheadline).foregroundStyle(Tint.sky.color)
                 }
             }
             .accessibilityIdentifier("trip.totals")
@@ -116,8 +131,10 @@ struct TripPage: View {
                 Card {
                     Heading("People", symbol: "person.2")
                     if !divers.isEmpty { Fact("Divers", divers.joined(separator: ", ")) }
-                    if let centre { StoryLinkRow(route: .contact(centre.id), title: centre.name, line: "Dive centre") }
-                    ForEach(contacts) { c in StoryLinkRow(route: .contact(c.id), title: c.name, line: c.roles.compactMap { ContactRole(rawValue: $0)?.title }.joined(separator: ", ")) }
+                    if let centre { StoryLinkRow(route: .contact(centre.id), title: centre.name, line: "Dive centre", symbol: PersonLook.look(.centre).symbol, tint: PersonLook.tint(.centre)) }
+                    ForEach(contacts) { c in
+                        StoryLinkRow(route: .contact(c.id), title: c.name, line: c.roles.compactMap { ContactRole(rawValue: $0)?.title }.joined(separator: ", "), symbol: PersonLook.of(c).symbol, tint: PersonLook.of(c).tint)
+                    }
                 }
             }
             if !t.text.isEmpty {
@@ -152,15 +169,20 @@ struct TripEditor: View {
         let between = StoryRules.divesBetween(draft.startDay, draft.endDay, notOn: draft.id, in: store.data).filter { !diveIDs.contains($0.id) }
         FormSheet(title: isNew ? "New trip" : "Change trip", canSave: !draft.name.trimmingCharacters(in: .whitespaces).isEmpty, onSave: save) {
             Card {
+                Heading("The trip", symbol: "airplane")
                 TextRow("Name", text: $draft.name).accessibilityIdentifier("trip.edit.name")
-                DayRow("First day", day: $draft.startDay)
-                DayRow("Last day", day: $draft.endDay)
-                TextRow("Place", text: $draft.place)
-                TextRow("Country", text: $draft.country)
-                TextRow("Boat", text: $draft.boat)
-                ChoiceRow("Dive centre", selection: $draft.centreID,
-                          options: store.data.live(store.data.contacts).filter { $0.roles.contains(ContactRole.centre.rawValue) || $0.id == draft.centreID }
-                              .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }.map { ($0.id, $0.name) }, none: "None")
+                FieldGrid(minimum: 260) {
+                    DayRow("First day", day: $draft.startDay)
+                    DayRow("Last day", day: $draft.endDay)
+                }
+                FieldGrid(minimum: 200) {
+                    TextRow("Place", text: $draft.place)
+                    TextRow("Country", text: $draft.country)
+                    TextRow("Boat", text: $draft.boat)
+                    ChoiceRow("Dive centre", selection: $draft.centreID,
+                              options: store.data.live(store.data.contacts).filter { $0.roles.contains(ContactRole.centre.rawValue) || $0.id == draft.centreID }
+                                  .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }.map { ($0.id, $0.name) }, none: "None")
+                }
             }
             Card {
                 Heading("People", symbol: "person.2")
@@ -182,15 +204,16 @@ struct TripEditor: View {
             }
             Card {
                 Heading("Dives of the trip", symbol: "water.waves")
-                Text("\(StoryRules.diveWord(diveIDs.count)) on this trip").font(.subheadline)
+                Text("\(StoryRules.diveWord(diveIDs.count)) on this trip").font(.subheadline.weight(.bold)).foregroundStyle(Tint.sky.color)
                 if !between.isEmpty {
-                    Button { diveIDs.append(contentsOf: between.map(\.id)) } label: { Label("Add the \(Num.count(between.count, "dive", "dives")) between these days", systemImage: "plus") }
+                    Button { diveIDs.append(contentsOf: between.map(\.id)) } label: { Label("Add the \(Num.count(between.count, "dive", "dives")) between these days", systemImage: "plus.circle.fill") }
                         .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("trip.edit.addRange")
                 }
                 Button { picking = true } label: { Label("Pick dives from the list", systemImage: "list.bullet") }
                     .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("trip.edit.pick")
             }
             Card {
+                Heading("Notes", symbol: "text.alignleft")
                 NoteRow("Notes", text: $draft.text, minHeight: 100)
             }
             Card {

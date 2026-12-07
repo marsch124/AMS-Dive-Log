@@ -126,6 +126,8 @@ struct FieldIcon {
 
         // — places —
         // ▼ lane story adds its lines here ▼
+        l("clubs|club", "flag.2.crossed.fill", .orange),
+        l("dives of the project|project dives", "water.waves", .royal),
         // ▲ lane story ▲
         l("coordinates|latitude|longitude|where on the map", "location.fill", .green),
         l("map", "map.fill", .green),

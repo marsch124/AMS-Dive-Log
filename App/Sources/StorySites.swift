@@ -11,6 +11,21 @@ private enum SitesMode: String, CaseIterable, Identifiable {
     var title: String { self == .list ? "List" : "Map" }
 }
 
+/// A large rounded badge in the colour of a site's WATER (the one thing colour tells about a place); silver when the water is not said.
+struct WaterBadge: View {
+    let water: String
+    var size: CGFloat = 38
+    var body: some View {
+        let w = Water.of(water)
+        Image(systemName: FilledSymbol.of(w?.symbol ?? "mappin.and.ellipse"))
+            .font(.system(size: size * 0.54, weight: .semibold))
+            .foregroundStyle(w == .deep ? Color.white : Look.bg)
+            .frame(width: size, height: size)
+            .background(w.map(Look.water) ?? Tint.silver.color, in: RoundedRectangle(cornerRadius: size * 0.28))
+            .accessibilityLabel(w?.title ?? "Water not said")
+    }
+}
+
 struct SitesScreen: View {
     @EnvironmentObject var store: Store
     @State private var mode: SitesMode = .list
@@ -22,21 +37,28 @@ struct SitesScreen: View {
         let sites = store.data.live(store.data.sites)
         let counts = StoryRules.diveCounts(bySite: store.data)
         VStack(spacing: 0) {
-            VStack(spacing: 8) {
-                Button { editing = Site() } label: { Label("Add a dive site", systemImage: "plus") }
+            VStack(spacing: 6) {
+                Button { editing = Site() } label: { Label("Add a dive site", systemImage: "plus.circle.fill") }
                     .buttonStyle(MainButtonStyle())
                     .keyboardShortcut("n", modifiers: [.command, .option])
                     .accessibilityIdentifier("sites.add")
-                Picker("Show", selection: $mode) {
-                    ForEach(SitesMode.allCases) { Text($0.title).tag($0) }
+                // The switch is two full-colour buttons of equal size, the chosen one filled.
+                HStack(spacing: 6) {
+                    ForEach(SitesMode.allCases) { m in
+                        Button { mode = m } label: {
+                            Label(m.title, systemImage: m == .list ? "list.bullet" : "map.fill").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(ModeButtonStyle(on: mode == m))
+                        .accessibilityAddTraits(mode == m ? .isSelected : [])
+                    }
                 }
-                .pickerStyle(.segmented)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("sites.mode")
             }
-            .padding(12)
+            .padding(.horizontal, 8).padding(.vertical, 4)
             .frame(maxWidth: 900)
             if sites.isEmpty {
-                Page { EmptyInvite(symbol: "map", title: "Add the places you dive. Each keeps its own text, depths and dives.") }
+                Page { EmptyInvite(symbol: "mappin.and.ellipse", title: "Add the places you dive. Each keeps its own text, depths and dives.") }
             } else if mode == .list {
                 list(sites, counts)
             } else {
@@ -52,22 +74,30 @@ struct SitesScreen: View {
         let groups = StoryRules.sitesByCountry(sites, search: search)
         return Page {
             TextRow("Search", text: $search, prompt: "Name, country or region").accessibilityIdentifier("sites.search")
-            if groups.isEmpty { Text("No place matches.").font(.subheadline).foregroundStyle(Look.quiet) }
+            if groups.isEmpty { Label("No place matches.", systemImage: "magnifyingglass").font(.subheadline).foregroundStyle(Tint.green.color) }
             ForEach(groups, id: \.country) { g in
-                Heading(g.country.isEmpty ? "Country not said" : g.country, symbol: "globe")
                 Card {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(g.sites.enumerated()), id: \.element.id) { i, s in
-                            if i > 0 { Divider().overlay(Look.line) }
+                    HStack(spacing: 6) {
+                        Heading(g.country.isEmpty ? "Country not said" : g.country, symbol: "globe.europe.africa")
+                        Spacer(minLength: 4)
+                        Text(Num.count(g.sites.count, "place", "places")).font(.footnote.weight(.semibold)).foregroundStyle(Tint.green.color)
+                    }
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        ForEach(g.sites) { s in
                             NavigationLink(value: Route.site(s.id)) {
                                 HStack(spacing: 8) {
-                                    WaterDot(water: s.water)
-                                    Text(verbatim: s.name).font(.body)
-                                    Text(verbatim: StoryRules.diveWord(counts[s.id] ?? 0)).font(.subheadline).foregroundStyle(Look.quiet)
+                                    WaterBadge(water: s.water, size: 38)
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                            Text(verbatim: s.name).font(.body.weight(.semibold))
+                                            Text(verbatim: StoryRules.diveWord(counts[s.id] ?? 0)).font(.subheadline.weight(.bold)).foregroundStyle(Tint.green.color)
+                                        }
+                                        if !s.region.isEmpty { Text(verbatim: s.region).font(.footnote).foregroundStyle(Look.quiet) }
+                                    }
                                     Spacer(minLength: 4)
-                                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
+                                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Tint.green.color)
                                 }
-                                .frame(minHeight: 44).contentShape(Rectangle())
+                                .frame(minHeight: 40).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(s.name), \(StoryRules.diveWord(counts[s.id] ?? 0))")
@@ -87,7 +117,7 @@ struct SitesScreen: View {
                 ForEach(placed) { s in
                     if let c = storyCoordinate(s.latitude, s.longitude) {
                         // The pin is the colour of the site's water — the one thing colour tells in this app.
-                        Marker(s.name, coordinate: c).tint(Water.of(s.water).map(Look.water) ?? Look.quiet).tag(s.id)
+                        Marker(s.name, coordinate: c).tint(Water.of(s.water).map(Look.water) ?? Tint.silver.color).tag(s.id)
                     }
                 }
             }
@@ -97,28 +127,27 @@ struct SitesScreen: View {
                 if let picked {
                     NavigationLink(value: Route.site(picked.id)) {
                         HStack(spacing: 8) {
-                            WaterDot(water: picked.water)
+                            WaterBadge(water: picked.water, size: 38)
                             Text(verbatim: picked.name).font(.headline)
-                            Text(verbatim: StoryRules.diveWord(counts[picked.id] ?? 0)).font(.subheadline).foregroundStyle(Look.quiet)
+                            Text(verbatim: StoryRules.diveWord(counts[picked.id] ?? 0)).font(.subheadline.weight(.bold)).foregroundStyle(Tint.green.color)
                             Spacer(minLength: 4)
-                            Text("Open").font(.subheadline)
-                            Image(systemName: "chevron.right").font(.footnote)
+                            Text("Open").font(.subheadline.weight(.semibold)).foregroundStyle(Tint.green.color)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Tint.green.color)
                         }
-                        .padding(10).frame(minHeight: 44)
-                        .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Look.line, lineWidth: 1))
+                        .padding(6).frame(minHeight: 40)
+                        .background(CardPaint(tint: .green))
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("sites.map.card")
                 } else {
-                    Text(placed.isEmpty ? "No place has coordinates yet. Add them when you change a site." : "Tap a pin to see the site.")
-                        .font(.footnote).padding(8).background(Look.card.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
+                    Label(placed.isEmpty ? "No place has coordinates yet. Add them when you change a site." : "Tap a pin to see the site.", systemImage: placed.isEmpty ? "mappin.slash" : "hand.tap.fill")
+                        .font(.footnote.weight(.semibold)).padding(6).background(Look.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 8))
                 }
                 if sites.count > placed.count && !placed.isEmpty {
-                    Text("\(Num.count(sites.count - placed.count, "site", "sites")) \(sites.count - placed.count == 1 ? "has" : "have") no coordinates yet.").font(.footnote).padding(6)
-                        .background(Look.card.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
+                    Label("\(Num.count(sites.count - placed.count, "site", "sites")) \(sites.count - placed.count == 1 ? "has" : "have") no coordinates yet.", systemImage: "mappin.slash").font(.footnote).padding(6)
+                        .background(Look.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 8))
                 }
             }
-            .padding(12)
+            .padding(8)
         }
         .foregroundStyle(Look.text)
     }
@@ -161,23 +190,27 @@ struct SitePage: View {
         return Page {
             if let coord {
                 Map(initialPosition: .region(MKCoordinateRegion(center: coord, span: MKCoordinateSpan(latitudeDelta: 0.2, longitudeDelta: 0.2))), interactionModes: []) {
-                    Marker(s.name, coordinate: coord).tint(water.map(Look.water) ?? Look.quiet)
+                    Marker(s.name, coordinate: coord).tint(water.map(Look.water) ?? Tint.silver.color)
                 }
                 .mapStyle(.hybrid)
                 .frame(height: 200)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .accessibilityIdentifier("site.map")
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: s.name).font(.title2.weight(.semibold))
-                Flow(spacing: 12) {
-                    WaterLabel(water: s.water)
-                    if !s.country.isEmpty || !s.region.isEmpty { Text(verbatim: [s.region, s.country].filter { !$0.isEmpty }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Look.quiet) }
+            // The badge is the colour of the water; the name is already in the bar above.
+            Card {
+                HStack(spacing: 8) {
+                    WaterBadge(water: s.water, size: 44)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: [s.region, s.country].filter { !$0.isEmpty }.joined(separator: ", ").isEmpty ? "Place not said" : [s.region, s.country].filter { !$0.isEmpty }.joined(separator: ", ")).font(.headline)
+                        WaterLabel(water: s.water)
+                    }
+                    Spacer(minLength: 0)
                 }
             }
             Card {
                 Heading("Facts", symbol: "info.circle")
-                Flow(spacing: 14) {
+                FactGrid {
                     if s.maxDepth > 0 { Fact("Max depth", Num.text(s.maxDepth) + " m") }
                     if facts.deepest > 0 { Fact("Deepest I logged", Num.text(facts.deepest) + " m") }
                     if !kinds.isEmpty { Fact("Entry", kinds) }
@@ -200,12 +233,12 @@ struct SitePage: View {
             Card {
                 Heading("\(StoryRules.diveWord(facts.count)) here", symbol: "water.waves")
                 if facts.count > 0 {
-                    Flow(spacing: 14) {
+                    FactGrid {
                         Fact("First dive", Day.shown(facts.first))
                         Fact("Last dive", Day.shown(facts.last))
                     }
                 } else {
-                    Text("No dive is logged here yet. Pick this place on a dive and it shows up here.").font(.subheadline).foregroundStyle(Look.quiet)
+                    Label("No dive is logged here yet. Pick this place on a dive and it shows up here.", systemImage: "water.waves").font(.subheadline).foregroundStyle(Tint.green.color)
                 }
             }
             .accessibilityIdentifier("site.summary")
@@ -249,10 +282,14 @@ struct SiteEditor: View {
         let coord = storyCoordinate(draft.latitude, draft.longitude)
         FormSheet(title: isNew ? "New dive site" : "Change dive site", canSave: !draft.name.trimmingCharacters(in: .whitespaces).isEmpty, onSave: save) {
             Card {
+                Heading("The place", symbol: "mappin.and.ellipse")
                 TextRow("Name", text: $draft.name).accessibilityIdentifier("site.edit.name")
-                TextRow("Country", text: $draft.country)
-                TextRow("Region", text: $draft.region)
-                ChoiceRow("Water", selection: $draft.water, options: Water.allCases.map { ($0.rawValue, $0.title) })
+                FieldGrid(minimum: 220) {
+                    TextRow("Country", text: $draft.country)
+                    TextRow("Region", text: $draft.region)
+                    ChoiceRow("Water", selection: $draft.water, options: Water.allCases.map { ($0.rawValue, $0.title) })
+                    NumberRow("Max depth", value: $draft.maxDepth, unit: "m")
+                }
                 FieldBox(name: "Entry and kind of place") {
                     Flow {
                         ForEach(SiteKinds.all, id: \.self) { k in
@@ -262,11 +299,10 @@ struct SiteEditor: View {
                         }
                     }
                 }
-                NumberRow("Max depth", value: $draft.maxDepth, unit: "m")
             }
             Card {
-                Heading("Where on the map", symbol: "mappin.and.ellipse")
-                HStack(spacing: 8) {
+                Heading("Where on the map", symbol: "map")
+                FieldGrid(minimum: 200) {
                     OptNumberRow("Latitude", value: $draft.latitude, unit: "°")
                     OptNumberRow("Longitude", value: $draft.longitude, unit: "°")
                 }
@@ -274,7 +310,7 @@ struct SiteEditor: View {
                 Text("Type the coordinates, or tap the map to put the pin there.").font(.footnote).foregroundStyle(Look.quiet)
                 MapReader { proxy in
                     Map(position: $camera) {
-                        if let coord { Marker(draft.name.isEmpty ? "Here" : draft.name, coordinate: coord).tint(Water.of(draft.water).map(Look.water) ?? Look.quiet) }
+                        if let coord { Marker(draft.name.isEmpty ? "Here" : draft.name, coordinate: coord).tint(Water.of(draft.water).map(Look.water) ?? Tint.silver.color) }
                     }
                     .mapStyle(.standard)
                     .onTapGesture { point in
@@ -285,13 +321,13 @@ struct SiteEditor: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .accessibilityIdentifier("site.edit.map")
                 HStack(spacing: 8) {
-                    Button { locator.ask() } label: { Label("Use my place", systemImage: "location") }
+                    Button { locator.ask() } label: { Label("Use my place", systemImage: "location.fill") }
                         .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("site.edit.useMyPlace")
                     if coord != nil {
                         Button("Take the pin away") { draft.latitude = nil; draft.longitude = nil; pinVersion += 1 }.buttonStyle(SmallButtonStyle())
                     }
                 }
-                if !locator.message.isEmpty { Text(locator.message).font(.footnote).foregroundStyle(Look.quiet) }
+                if !locator.message.isEmpty { Label(locator.message, systemImage: "location.fill").font(.footnote).foregroundStyle(Tint.green.color) }
             }
             .onChange(of: locator.fix) { _, f in
                 guard let f else { return }
@@ -299,6 +335,7 @@ struct SiteEditor: View {
                 camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: f.lat, longitude: f.lon), span: MKCoordinateSpan(latitudeDelta: 0.1, longitudeDelta: 0.1)))
             }
             Card {
+                Heading("Words", symbol: "text.alignleft")
                 NoteRow("About this place (kept as you write it)", text: $draft.text, minHeight: 120)
                 NoteRow("Getting in", text: $draft.access, minHeight: 50)
                 NoteRow("Hazards", text: $draft.hazards, minHeight: 50)
@@ -320,5 +357,21 @@ struct SiteEditor: View {
         var s = draft
         s.name = s.name.trimmingCharacters(in: .whitespaces)
         store.put(s, in: \.sites)
+    }
+}
+
+/// One half of the List / Map switch: full colour when chosen, an outline when not, both the same size.
+private struct ModeButtonStyle: ButtonStyle {
+    let on: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        let c = Tint.green
+        configuration.label
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(on ? c.ink : c.color)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .background(on ? c.color : c.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(c.color, lineWidth: 1.5))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .contentShape(RoundedRectangle(cornerRadius: 10))
     }
 }
