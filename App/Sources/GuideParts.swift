@@ -203,6 +203,8 @@ enum GuideParts {
             "Dive computer files (UDDF and Shearwater CSV) are matched to a dive by day and start time within 30 minutes.",
             "Without a time, depth and minutes are used; when it is not clear, you choose Join, Make new dive or Leave out.",
             "Only empty fields are filled; the depth curve is drawn on the dive page.",
+            "A file can also say a dive is gone: it is removed only if it came from an import and you never changed it.",
+            "A file that changed since it was listed is read again.",
             "AMS Apnea sessions come in as static sessions with their holds; a second import adds nothing.",
             "Earlier imports lists every import that was done.",
         ]),

@@ -16,10 +16,12 @@ public struct ImportCounts: Equatable {
     public var kept = 0
     /// Entries of the file that could not be read: left out, never fatal.
     public var skipped = 0
+    /// The file says the record is gone, and it came here from an import and was never changed here: removed (with a tombstone).
+    public var removed = 0
     public init() {}
     public var alreadyHere: Int { same + updated + kept }
     public static func + (a: ImportCounts, b: ImportCounts) -> ImportCounts {
-        var c = ImportCounts(); c.new = a.new + b.new; c.updated = a.updated + b.updated; c.same = a.same + b.same; c.kept = a.kept + b.kept; c.skipped = a.skipped + b.skipped; return c
+        var c = ImportCounts(); c.new = a.new + b.new; c.updated = a.updated + b.updated; c.same = a.same + b.same; c.kept = a.kept + b.kept; c.skipped = a.skipped + b.skipped; c.removed = a.removed + b.removed; return c
     }
 }
 
@@ -48,7 +50,7 @@ public struct ImportPlan {
     public var inFile: Int { lists.reduce(0) { $0 + $1.inFile } }
     /// "214 dives, 96 dive sites, 3 checklists" — what is inside, in words.
     public var inside: String { ImportWords.list(lists.map { ($0.name, $0.inFile) }) }
-    public var writes: Int { total.new + total.updated }
+    public var writes: Int { total.new + total.updated + total.removed }
 }
 
 /// Names of the lists in plain words.
@@ -173,7 +175,17 @@ public enum ImportPlanner {
             for r in here[keyPath: path] { mine[r.id] = r }
             var write: [T] = []
             var inFile = 0
-            for var f in file[keyPath: path] where !f.isRemoved {
+            for var f in file[keyPath: path] {
+                if f.isRemoved {
+                    // Gone in the file: removed here only when it came from an import and nobody changed it here since.
+                    guard let h = mine[f.id], !h.isRemoved, let wrote = ImportFingerprint.written(in: h.meta.importMark),
+                          wrote == ImportFingerprint.of(h) else { continue }
+                    counts.removed += 1
+                    f.meta.origin = origin
+                    f.meta.importMark = mark + "|" + ImportFingerprint.of(f)
+                    write.append(f)
+                    continue
+                }
                 inFile += 1
                 let fp = ImportFingerprint.of(f)
                 var take = false
@@ -208,6 +220,7 @@ public enum ImportPlanner {
         if c.updated > 0 { parts.append("\(Num.grouped(c.updated)) updated from the file.") }
         if c.same > 0 { parts.append("\(Num.grouped(c.same)) were already here.") }
         if c.kept > 0 { parts.append("\(Num.grouped(c.kept)) kept as they are here.") }
+        if c.removed > 0 { parts.append("\(Num.grouped(c.removed)) removed, as the file says (a safety copy brings them back).") }
         if c.skipped > 0 { parts.append("\(Num.grouped(c.skipped)) could not be read and \(c.skipped == 1 ? "was" : "were") left out.") }
         return parts.joined(separator: " ")
     }
@@ -215,6 +228,7 @@ public enum ImportPlanner {
     public static func preview(_ c: ImportCounts) -> String {
         var parts = ["\(Num.grouped(c.new)) new", "\(Num.grouped(c.alreadyHere - c.kept)) already here"]
         if c.kept > 0 { parts.append("\(Num.grouped(c.kept)) kept as they are here") }
+        if c.removed > 0 { parts.append("\(Num.grouped(c.removed)) to remove") }
         if c.skipped > 0 { parts.append("\(Num.grouped(c.skipped)) cannot be read") }
         return parts.joined(separator: " · ")
     }

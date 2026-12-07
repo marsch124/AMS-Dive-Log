@@ -47,6 +47,25 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(ImportPlanner.plan(file: v1, here: again, fileName: "f.json", mark: "m3").total.same, 1)
     }
 
+    func testFileSaysGoneRemovesOnlyAnUntouchedImportedRecord() throws {
+        let v1 = try fileData { $0.dives = [dive("a", note: "two dives that are one", at: 100), dive("b", note: "stays", at: 100)] }
+        var here = AppData()
+        here.dives = ImportPlanner.plan(file: v1, here: here, fileName: "f.json", mark: "m1").toWrite.dives
+        var gone = dive("a", note: "two dives that are one", at: 900); gone.meta.deletedAt = Date(timeIntervalSince1970: 900)
+        let v2 = try fileData { $0.dives = [gone] }
+        let plan = ImportPlanner.plan(file: v2, here: here, fileName: "g.json", mark: "m2")
+        XCTAssertEqual(plan.total.removed, 1); XCTAssertEqual(plan.writes, 1)
+        XCTAssertTrue(plan.toWrite.dives[0].isRemoved)
+        XCTAssertTrue(ImportPlanner.preview(plan.total).contains("1 to remove"))
+        XCTAssertTrue(ImportPlanner.summary(plan.total).contains("1 removed"))
+        // Changed here since the import: never removed by a file.
+        here.dives[0].notes = "my words"
+        XCTAssertEqual(ImportPlanner.plan(file: v2, here: here, fileName: "g.json", mark: "m3").total.removed, 0)
+        // Typed here (never imported): never removed by a file.
+        var typed = AppData(); typed.dives = [dive("a", note: "two dives that are one", at: 100)]
+        XCTAssertEqual(ImportPlanner.plan(file: v2, here: typed, fileName: "g.json", mark: "m4").writes, 0)
+    }
+
     func testUnreadableEntryIsSkippedAndCountedNotFatal() throws {
         let json = #"{"dives":[{"id":"ok","day":"2025-01-02"},{"id":"bad","day":7}]}"#
         let file = try XCTUnwrap(ImportPlanner.read(Data(json.utf8)))

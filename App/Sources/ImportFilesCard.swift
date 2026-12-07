@@ -17,6 +17,8 @@ struct ImportFilesCard: View {
         let name: String
         let size: Int
         let sha: String
+        /// When the file was last changed: a changed file is read again.
+        var changedAt: Date? = nil
         var file: AppData?
         var plan: ImportPlan?
         /// "<file name> files" beside the file: the bytes of its scans and pictures, when it has them.
@@ -95,7 +97,14 @@ struct ImportFilesCard: View {
 
     private func add(_ urls: [URL]) async {
         let here = store.data
-        for url in urls where !items.contains(where: { $0.id == url.path }) {
+        for url in urls {
+            // Listed already: read again only when the file changed since (size or date), so a new version is never missed.
+            let attrs = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            if let known = items.first(where: { $0.id == url.path }) {
+                if known.size == (attrs?.fileSize ?? known.size) && known.changedAt == attrs?.contentModificationDate { continue }
+                items.removeAll { $0.id == url.path }
+            }
+            let changedAt = attrs?.contentModificationDate
             let item = await Task.detached(priority: .userInitiated) { () -> Item in
                 let bytes = ImportIO.read(url) ?? Data()
                 let file = ImportPlanner.read(bytes)
@@ -103,7 +112,7 @@ struct ImportFilesCard: View {
                 var isDir: ObjCBool = false
                 let hasFolder = FileManager.default.fileExists(atPath: folderURL.path, isDirectory: &isDir) && isDir.boolValue
                 let plan = file.map { ImportPlanner.plan(file: $0, here: here, fileName: url.lastPathComponent, mark: "preview", withFiles: hasFolder) }
-                return Item(id: url.path, name: url.lastPathComponent, size: bytes.count, sha: ImportHistory.fingerprint(bytes), file: file, plan: plan,
+                return Item(id: url.path, name: url.lastPathComponent, size: bytes.count, sha: ImportHistory.fingerprint(bytes), changedAt: changedAt, file: file, plan: plan,
                             bytesFolder: hasFolder ? folderURL : nil)
             }.value
             items.append(item)

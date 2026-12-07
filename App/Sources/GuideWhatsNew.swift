@@ -6,6 +6,17 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.3", date: "7 December 2026", groups: [
+            WhatsNewGroup(title: "Import", lines: [
+                "An import file can now say that a dive is gone, for example when two dives turned out to be the same dive and were joined into one.",
+                "Such a dive is removed only if it came in from an import and was never changed by you; a dive you typed or edited always stays.",
+                "The line under a file says how many will be removed (\"2 to remove\"), and the summary afterwards counts them too.",
+                "A removed dive can be brought back from a safety copy, like any other removal.",
+            ]),
+            WhatsNewGroup(title: "Fixed", lines: [
+                "Import › Look in the folder now reads a file again when it changed since it was listed, instead of showing its first version.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.2", date: "7 December 2026", groups: [
             WhatsNewGroup(title: "Import", lines: [
                 "Import now brings scans and pictures too: old logbooks as PDFs and certificate pictures come in with their entries.",
