@@ -191,6 +191,7 @@ struct FieldIcon {
 
         // — the app itself —
         // ▼ lane rest adds its lines here ▼
+        l("owner", "person.crop.circle.fill", .pink),
         // ▲ lane rest ▲
         l("last synced|sync|storage|icloud", "icloud.fill", .sky),
         l("safety cop|proof that a copy", "externaldrive.fill", .green),

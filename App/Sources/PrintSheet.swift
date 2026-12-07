@@ -10,6 +10,8 @@ enum PrintLook: String, CaseIterable, Identifiable {
     case logbook, plain
     var id: String { rawValue }
     var title: String { self == .logbook ? "Logbook page" : "Plain" }
+    var symbol: String { self == .logbook ? "book.closed.fill" : "doc.plaintext.fill" }
+    var tint: Tint { self == .logbook ? .marigold : .sky }
     var about: String { self == .logbook ? "Ruled boxes like a paper logbook, with room for a signature and a stamp." : "Clean lines of text, no boxes." }
 }
 
@@ -43,15 +45,15 @@ struct PrintSheet: View {
         NavigationStack {
             Group {
                 if let url {
-                    VStack(spacing: 8) {
+                    VStack(spacing: 6) {
                         PDFPageView(url: url, page: $page, singlePage: false).accessibilityIdentifier("print.preview")
                         HStack(spacing: 8) {
                             ShareLink(item: url) { Label("Share PDF", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
                                 .buttonStyle(MainButtonStyle()).accessibilityIdentifier("print.share")
                             Button { Self.printPDF(url) } label: { Label("Print", systemImage: "printer").frame(maxWidth: .infinity) }
-                                .buttonStyle(MainButtonStyle()).accessibilityIdentifier("print.print")
+                                .buttonStyle(MainButtonStyle()).part(.marigold).accessibilityIdentifier("print.print")
                         }
-                        .padding(.horizontal, 12).padding(.bottom, 8)
+                        .padding(.horizontal, 8).padding(.bottom, 4)
                     }
                     .background(Look.bg)
                 } else {
@@ -61,16 +63,25 @@ struct PrintSheet: View {
                             Text("\(Num.grouped(document.pages.count)) page\(document.pages.count == 1 ? "" : "s") on A4, white paper with dark ink.").font(.subheadline).foregroundStyle(Look.quiet)
                         }
                         Card {
-                            Heading("Which look?", symbol: "doc.richtext")
+                            Heading("Which look?", symbol: "doc.richtext.fill")
                             ForEach(PrintLook.allCases) { l in
+                                let on = look == l
                                 Button { look = l } label: {
-                                    HStack(alignment: .top, spacing: 8) {
-                                        Image(systemName: look == l ? "largecircle.fill.circle" : "circle")
-                                        VStack(alignment: .leading, spacing: 0) { Text(l.title).font(.subheadline.weight(.semibold)); Text(l.about).font(.footnote).foregroundStyle(Look.quiet) }
+                                    HStack(spacing: 8) {
+                                        IconBadge(symbol: l.symbol, tint: l.tint, size: 40)
+                                        VStack(alignment: .leading, spacing: 0) {
+                                            Text(l.title).font(.subheadline.weight(.semibold)).foregroundStyle(l.tint.color)
+                                            Text(l.about).font(.footnote).foregroundStyle(Look.quiet)
+                                        }
                                         Spacer(minLength: 0)
-                                    }.frame(minHeight: 44).contentShape(Rectangle())
+                                        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(l.tint.color)
+                                    }
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .frame(minHeight: 40).contentShape(Rectangle())
+                                    .background(l.tint.color.opacity(on ? 0.22 : 0), in: RoundedRectangle(cornerRadius: 10))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(l.tint.color, lineWidth: on ? 2 : 1))
                                 }.buttonStyle(.plain).accessibilityIdentifier("print.look.\(l.rawValue)")
-                                    .accessibilityAddTraits(look == l ? .isSelected : [])
+                                    .accessibilityAddTraits(on ? .isSelected : [])
                             }
                         }
                         if working {
@@ -103,7 +114,7 @@ struct PrintSheet: View {
                     Button("Cancel") { job?.cancel(); dismiss() }.buttonStyle(SmallButtonStyle()).keyboardShortcut(.cancelAction).accessibilityIdentifier("print.cancel")
                     if url != nil { Button("Done") { dismiss() }.buttonStyle(SmallButtonStyle()) }
                 }
-                .padding(.horizontal, 12).padding(.vertical, 8).background(Look.bg)
+                .padding(.horizontal, 8).padding(.vertical, 4).background(Look.bg)
             }
             #endif
         }

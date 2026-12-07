@@ -5,13 +5,15 @@ import SwiftUI
 struct GuideNumber: View {
     let n: Int
     var size: CGFloat = 20
+    /// The colour of the part the circle belongs to.
+    var tint: Tint = .royal
     var body: some View {
         Text("\(n)")
             .font(.system(size: size * 0.6, weight: .bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(tint.ink)
             .frame(width: size, height: size)
-            .background(Circle().fill(Look.action))
-            .overlay(Circle().stroke(.white, lineWidth: 1.5))
+            .background(Circle().fill(tint.color))
+            .overlay(Circle().stroke(Look.bg, lineWidth: 1.5))
             .accessibilityHidden(true)
     }
 }
@@ -39,12 +41,12 @@ struct GuidePicture: View {
             image.resizable().scaledToFit()
                 .overlay { GeometryReader { geo in
                     ForEach(circles) { c in
-                        GuideNumber(n: c.n, size: zoomed ? 28 : 20)
+                        GuideNumber(n: c.n, size: zoomed ? 28 : 20, tint: GuideLook.of(part.key).tint)
                             .position(x: geo.size.width * c.x, y: geo.size.height * c.y)
                     }
                 } }
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Look.line, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(GuideLook.of(part.key).tint.color, lineWidth: 1.5))
                 .frame(maxHeight: zoomed ? .infinity : 360)
                 .contentShape(Rectangle())
                 .onTapGesture { if !zoomed { showBig = true } }
@@ -61,16 +63,16 @@ struct GuideViewer: View {
     let circles: [GuideCircle]
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
             HStack {
-                Text(part.title).font(.headline)
+                Text(part.title).font(.headline).foregroundStyle(GuideLook.of(part.key).tint.color)
                 Spacer()
                 Button("Done") { dismiss() }.buttonStyle(SmallButtonStyle()).keyboardShortcut(.cancelAction)
             }
             GuidePicture(part: part, circles: circles, zoomed: true)
             Spacer(minLength: 0)
         }
-        .padding(12)
+        .padding(.horizontal, 8).padding(.vertical, 4)
         .background(Look.bg)
         .foregroundStyle(Look.text)
         #if os(macOS)
@@ -83,11 +85,12 @@ struct GuideViewer: View {
 struct GuideLines: View {
     let lines: [String]
     let numberedCount: Int
+    var tint: Tint = .royal
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if i < numberedCount { GuideNumber(n: i + 1, size: 18) } else { Text("•").foregroundStyle(Look.quiet) }
+                    if i < numberedCount { GuideNumber(n: i + 1, size: 18, tint: tint) } else { Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(tint.color) }
                     Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                 }
             }

@@ -7,14 +7,16 @@ All example names in the app and in tests are invented (Erik and Maria Testsson)
 
 ## 1. Look
 
-- The app is always deep blue (no day look). Colours: page `071E3D`, card `11325C`, field `194174`, line `2A5288`, quiet text `A9C3E4`, button `2F8CFF`.
-- The only colour with a meaning is the water of a dive: tropical `F6C21A`, home waters `3DBB63`, deep and caves `2F8CFF`, ice white, pool `9CCBFF`. Other things are told by name and symbol.
-- Note: the button blue and the deep-water blue are the same RGB value. They are told apart by shape (a filled button versus a dot), but this is a known weakness of the sign check.
-- Icons are SF Symbols. Text uses Apple text styles; padding is small; rows are as tall as their words.
+- The page is always deep blue (no day look). Colours: page `071E3D`, card `11325C`, field `194174`, line `2A5288`, quiet text `A9C3E4`. Everything on the page is in strong, full colour from the paint box `Tint` (never teal, never grey fills).
+- Every part has its own colour (`Part.tint`): its board tile, headings, buttons, chips and cards. Every field and fact has a large icon in its own colour (`FieldIcon`). These colours are decoration and carry no meaning; "How it works" shows all 16 part badges and says so.
+- Colours that DO mean something: the round dot is the water of a dive (tropical `F6C21A`, home waters `3DBB63`, deep and caves `2F8CFF`, ice white, pool `9CCBFF`), shown by `WaterDot` / `WaterLabel` (an unknown water is a hollow ring). The "By water" bars and the site pins use the same colours. Other charts use their own `Tint` colours.
+- Marks (one meaning each): the golden star `StarMark` (round number, a first, or set by hand; joins Highlights); amber `ToCheckMark` ("To check": a best guess); red `OverdueMark` ("Overdue": the day has passed); `PrivateMark` (lock, "Private"); `CalculatedMark` (function, "calculated": worked out by the app, can be typed over); `CompletenessMark` (circle.dotted, circle.lefthalf.filled, circle.fill).
+- Icons are SF Symbols. Text uses Apple text styles; padding is small (page and card 8, rows as tall as their icon, 34 to 40 pt); the owner's rule is more colour, less padding, large icons.
+- "Signs in this app" (`GuideSigns.swift`) shows the real marks beside one plain sentence each: the part badges, field colours, the water dot, the star, "To check", "Overdue", "Private", "calculated", the completeness circle, chips, checklists, buttons.
 - Building blocks: `Page` (scrolling page), `Card`, `Heading(title, symbol)`, `Fact(name, value)` (the figure stands beside its name), `Flow` (wrapping row), `Chip` (on or off; a tick when on), `EmptyInvite`, `FormSheet` (Cancel and Save), `MarkRow` (five dots, 1 to 5; pressing the set dot again clears it), `MainButtonStyle` (full colour), `SmallButtonStyle` (outline).
 - A page where something is changed has Cancel and Save (or Done). Escape is Cancel on the Mac; Command-Return saves.
 - Marks (one meaning each): `WaterDot` / `WaterLabel` (an unknown or empty water shows a hollow ring and "Water not said"); `StarMark` (white star); `ToCheckMark` (questionmark.circle, "To check"); `CompletenessMark` (circle.dotted, circle.lefthalf.filled, circle.fill); `CalculatedMark` (function, "calculated"); `OverdueMark` (exclamationmark.circle, "Overdue"); `PrivateMark` (lock, "Private").
-- Other symbols: checkmark on a picked chip; checkmark.square.fill / square on a checklist item; checkmark.circle.fill / circle for a done page or a finished book; line.3.horizontal for a drag grip; a progress bar for a training plan; plain quiet bars in Numbers (only "By water" bars and the sites map pins use water colours).
+- Other symbols: checkmark on a picked chip; checkmark.square.fill / square on a checklist item; checkmark.circle.fill / circle for a done page or a finished book; line.3.horizontal for a drag grip; a progress bar for a training plan; coloured bars in Numbers (only "By water" bars and the sites map pins use water colours); top lists in Numbers have numbered coloured badges.
 
 ## 2. Structure
 

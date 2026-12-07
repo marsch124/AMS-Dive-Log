@@ -19,33 +19,36 @@ struct SettingsView: View {
             boardCard
             Card {
                 Heading("Bring in and help", symbol: "questionmark.circle")
-                NavigationLink { ImportScreen().navigationTitle("Import") } label: { row("Import", "Dive-computer files, AMS Apnea, old notes", "square.and.arrow.down") }
+                NavigationLink { ImportScreen().navigationTitle("Import") } label: { row("Import", "Dive-computer files, AMS Apnea, old notes", "square.and.arrow.down.fill", .lime) }
                     .buttonStyle(.plain).accessibilityIdentifier("settings.import")
-                NavigationLink { GuideView().navigationTitle("How it works") } label: { row("How it works", "A picture guide to the whole app", "book") }
+                NavigationLink { GuideView().navigationTitle("How it works") } label: { row("How it works", "A picture guide to the whole app", "questionmark.circle.fill", .sky) }
                     .buttonStyle(.plain).accessibilityIdentifier("settings.guide")
-                NavigationLink { WhatsNewView().navigationTitle("What's new") } label: { row("What's new", "Every version, newest first", "sparkles") }
+                NavigationLink { WhatsNewView().navigationTitle("What's new") } label: { row("What's new", "Every version, newest first", "sparkles", .marigold) }
                     .buttonStyle(.plain).accessibilityIdentifier("settings.whatsnew")
-                Fact("App", AppVersion.text).accessibilityIdentifier("settings.version")
+                Fact("Version", AppVersion.number).accessibilityIdentifier("settings.version")
             }
         }
         .sheet(isPresented: $editingNames) { SettingsNamesSheet() }
         .navigationDestination(isPresented: $showImport) { ImportScreen().navigationTitle("Import") }
     }
 
-    private func row(_ title: String, _ sub: String, _ symbol: String) -> some View {
+    private func row(_ title: String, _ sub: String, _ symbol: String, _ tint: Tint) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(Look.quiet).frame(width: 24)
-            VStack(alignment: .leading, spacing: 0) { Text(title).font(.subheadline); Text(sub).font(.footnote).foregroundStyle(Look.quiet) }
+            IconBadge(symbol: symbol, tint: tint, size: 34)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(tint.color)
+                Text(sub).font(.footnote).foregroundStyle(Look.quiet)
+            }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(tint.color)
         }
-        .frame(minHeight: 44).contentShape(Rectangle())
+        .frame(minHeight: 40).contentShape(Rectangle())
     }
 
     private var diversCard: some View {
         Card {
-            Heading("The two divers", symbol: "person.2")
-            ForEach(store.data.liveDivers) { d in Fact(d.id == store.me?.id ? "Owner" : "Other diver", d.name) }
+            Heading("The two divers", symbol: "person.2.fill")
+            FactGrid(minimum: 150) { ForEach(store.data.liveDivers) { d in Fact(d.id == store.me?.id ? "Owner" : "Other diver", d.name) } }
             ChoiceRow("Who uses this device", selection: Binding(get: { store.device.operatorID.isEmpty ? (store.me?.id ?? "") : store.device.operatorID },
                                                                  set: { store.device.operatorID = $0 }),
                       options: store.data.liveDivers.map { (value: $0.id, title: $0.name) }, none: nil)
@@ -57,7 +60,7 @@ struct SettingsView: View {
 
     private var boardCard: some View {
         Card {
-            Heading("The board", symbol: "square.grid.2x2")
+            Heading("The board", symbol: "square.grid.2x2.fill")
             Text("Choose which tiles show on the board of this device. Nothing is removed; a hidden tile is one tap away here.").font(.footnote).foregroundStyle(Look.quiet)
             Flow(spacing: 6) {
                 ForEach(Part.allCases.filter { $0 != .settings }) { p in
@@ -65,7 +68,7 @@ struct SettingsView: View {
                     let on = !store.device.hiddenTiles.contains(key)
                     Chip(title: p.title, symbol: p.symbol, on: on) {
                         if on { store.device.hiddenTiles.append(key) } else { store.device.hiddenTiles.removeAll { $0 == key } }
-                    }
+                    }.part(p.tint)
                 }
             }
             Text("Settings always stays on the board.").font(.footnote).foregroundStyle(Look.quiet)
@@ -112,11 +115,13 @@ struct SettingsSyncCard: View {
     }
     var body: some View {
         Card {
-            Heading("Sync and storage", symbol: "icloud")
-            Fact("Kept in", store.syncPlace)
-            Fact("State", state)
-            if let t = store.lastSynced { Fact("Last synced", Day.shown(Day.text(t)) + " " + t.formatted(date: .omitted, time: .shortened)) }
-            if store.conflictsMerged > 0 { Fact("Joined from two devices", Num.grouped(store.conflictsMerged)) }
+            Heading("Sync and storage", symbol: "icloud.fill")
+            FactGrid(minimum: 160) {
+                Fact("Kept in", store.syncPlace)
+                Fact("State", state)
+                if let t = store.lastSynced { Fact("Last synced", Day.shown(Day.text(t)) + " " + t.formatted(date: .omitted, time: .shortened)) }
+                if store.conflictsMerged > 0 { Fact("Joined from two devices", Num.grouped(store.conflictsMerged)) }
+            }
             if let n = store.storageNotice, store.fileState != .ready { Text(n).font(.footnote).foregroundStyle(Look.quiet) }
             Button { store.syncNow() } label: { Label(store.syncing ? "Syncing …" : "Sync now", systemImage: "arrow.triangle.2.circlepath") }
                 .buttonStyle(SmallButtonStyle()).disabled(store.syncing).accessibilityIdentifier("settings.sync")
@@ -134,26 +139,30 @@ struct SettingsCopiesCard: View {
 
     var body: some View {
         Card {
-            Heading("Safety copies", symbol: "externaldrive")
+            Heading("Safety copies", symbol: "externaldrive.fill")
             Text("The app keeps a copy of the whole logbook every day, and before anything is put back.").font(.footnote).foregroundStyle(Look.quiet)
             if let t = store.data.settings.lastRestoreProofAt { Fact("Last proof that a copy can be read", Day.shown(Day.text(t))) }
-            VStack(alignment: .leading, spacing: 8) {
-                Button { message = store.writeCopy(named: "Copy") ? "A copy is made." : "The copy could not be made." } label: { Label("Make a copy now", systemImage: "plus.square.on.square") }
+            HStack(spacing: 8) {
+                Button { message = store.writeCopy(named: "Copy") ? "A copy is made." : "The copy could not be made." } label: { Label("Make a copy", systemImage: "plus.square.on.square").frame(maxWidth: .infinity) }
                     .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("settings.copy")
-                Button { message = store.proveRestore() ? "Proved: a copy was written, read back and matches the logbook." : "The proof failed. Nothing was changed." } label: { Label("Prove a copy can be read", systemImage: "checkmark.shield") }
+                Button { message = store.proveRestore() ? "Proved: a copy was written, read back and matches the logbook." : "The proof failed. Nothing was changed." } label: { Label("Prove a copy", systemImage: "checkmark.shield").frame(maxWidth: .infinity) }
                     .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("settings.prove")
             }
             if let message { Text(message).font(.footnote) }
             let shown = showAll ? store.safetyCopies : Array(store.safetyCopies.prefix(8))
             if shown.isEmpty { Text("No copy yet. Make one with the button above.").font(.subheadline).foregroundStyle(Look.quiet) }
             ForEach(shown, id: \.path) { url in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Self.title(url)).font(.subheadline.weight(.medium))
-                    Text(when(url)).font(.footnote).foregroundStyle(Look.quiet)
-                    Text(contents[url.path] ?? "Reading …").font(.footnote).foregroundStyle(Look.quiet)
-                    Button("Put back from this copy") { putBack = url }.buttonStyle(SmallButtonStyle())
+                let look = Self.look(url)
+                HStack(alignment: .top, spacing: 8) {
+                    IconBadge(symbol: look.symbol, tint: look.tint, size: 34)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Self.title(url)).font(.subheadline.weight(.semibold)).foregroundStyle(look.tint.color)
+                        Text(when(url)).font(.footnote).foregroundStyle(Look.quiet)
+                        Text(contents[url.path] ?? "Reading …").font(.footnote).foregroundStyle(Look.quiet)
+                        Button("Put back from this copy") { putBack = url }.buttonStyle(SmallButtonStyle())
+                    }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 2)
                 .accessibilityElement(children: .contain)
             }
             if store.safetyCopies.count > 8 {
@@ -189,6 +198,15 @@ struct SettingsCopiesCard: View {
         if n.hasPrefix("Proof") { return "Proof copy" }
         return "Copy made by hand"
     }
+    /// The icon and colour of a kind of copy.
+    static func look(_ u: URL) -> (symbol: String, tint: Tint) {
+        switch title(u) {
+        case "Daily copy": ("calendar.badge.clock", .sky)
+        case "Kept before putting back": ("arrow.uturn.backward.circle.fill", .orange)
+        case "Proof copy": ("checkmark.shield.fill", .green)
+        default: ("hand.tap.fill", .pink)
+        }
+    }
     private func when(_ u: URL) -> String {
         guard let d = store.mod(u) else { return u.lastPathComponent }
         return Day.shown(Day.text(d)) + " " + d.formatted(date: .omitted, time: .shortened)
@@ -207,10 +225,14 @@ struct SettingsLogCard: View {
             if !loaded { Text("Reading the log …").font(.footnote).foregroundStyle(Look.quiet) }
             else if lines.isEmpty { Text("Nothing logged yet.").font(.subheadline).foregroundStyle(Look.quiet) }
             ForEach(lines.prefix(more)) { l in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(l.by) \(Self.verb(l.action)) a \(l.kind.lowercased())").font(.subheadline)
-                    Text(Day.shown(Day.text(l.at)) + " " + l.at.formatted(date: .omitted, time: .shortened) + (l.device.isEmpty ? "" : " · " + l.device)).font(.footnote).foregroundStyle(Look.quiet)
-                    ForEach(l.changes.prefix(3), id: \.self) { Text($0).font(.footnote).foregroundStyle(Look.quiet).lineLimit(2) }
+                let look = Self.look(l.action)
+                HStack(alignment: .top, spacing: 8) {
+                    IconBadge(symbol: look.symbol, tint: look.tint, size: 34)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(l.by) \(Self.verb(l.action)) a \(l.kind.lowercased())").font(.subheadline.weight(.semibold))
+                        Text(Day.shown(Day.text(l.at)) + " " + l.at.formatted(date: .omitted, time: .shortened) + (l.device.isEmpty ? "" : " · " + l.device)).font(.footnote).foregroundStyle(look.tint.color)
+                        ForEach(l.changes.prefix(3), id: \.self) { Text($0).font(.footnote).foregroundStyle(Look.quiet).lineLimit(2) }
+                    }
                 }
                 .padding(.vertical, 2).accessibilityElement(children: .combine)
             }
@@ -218,6 +240,18 @@ struct SettingsLogCard: View {
         }
         .accessibilityIdentifier("settings.log")
         .task { lines = await Task.detached { [store] in store.readLog() }.value; loaded = true }
+    }
+    /// The icon and colour of a kind of change.
+    static func look(_ a: String) -> (symbol: String, tint: Tint) {
+        switch a {
+        case "new": ("plus.circle.fill", .green)
+        case "changed": ("pencil.circle.fill", .orange)
+        case "removed": ("minus.circle.fill", .red)
+        case "put back": ("arrow.uturn.backward.circle.fill", .violet)
+        case "imported": ("square.and.arrow.down.fill", .lime)
+        case "checked": ("checkmark.seal.fill", .sky)
+        default: ("circle.fill", .silver)
+        }
     }
     static func verb(_ a: String) -> String {
         switch a { case "new": "made"; case "changed": "changed"; case "removed": "removed"; case "put back": "put back"; case "imported": "brought in"; case "checked": "checked"; default: a }

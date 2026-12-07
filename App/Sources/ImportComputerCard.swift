@@ -34,7 +34,7 @@ struct ImportComputerCard: View {
 
     var body: some View {
         Card {
-            Heading("Dive computer files", symbol: "applewatch.watchface")
+            Heading("Dive computer files", symbol: "applewatch")
             Text("Add UDDF files or a Shearwater Cloud CSV. Each computer dive is matched to your logbook dive by day and time; you confirm below. The file is kept with the dive, and only empty fields are filled.")
                 .font(.footnote).foregroundStyle(Look.quiet)
             if let summary { Text(summary).font(.subheadline).accessibilityIdentifier("import.computer.summary") }
@@ -70,8 +70,10 @@ struct ImportComputerCard: View {
 
     @ViewBuilder private func row(_ p: Proposal) -> some View {
         let current = choices[p.id] ?? .leaveOut
+        HStack(alignment: .top, spacing: 8) {
+        IconBadge(symbol: "applewatch", tint: .periwinkle, size: 36)
         VStack(alignment: .leading, spacing: 4) {
-            Text(ComputerFill.line(p.dive)).font(.subheadline.weight(.semibold))
+            Text(ComputerFill.line(p.dive)).font(.subheadline.weight(.semibold)).foregroundStyle(Tint.periwinkle.color)
             if p.joinedAlready {
                 Text("Already joined to a dive.").font(.footnote).foregroundStyle(Look.quiet)
             } else {
@@ -83,13 +85,14 @@ struct ImportComputerCard: View {
                     Button("Make a new dive from it") { choices[p.id] = .newDive }
                     Button("Leave it out") { choices[p.id] = .leaveOut }
                 } label: {
-                    Label(words(current), systemImage: symbol(current)).font(.subheadline).frame(minHeight: 36, alignment: .leading)
+                    Label(words(current), systemImage: symbol(current)).font(.subheadline.weight(.semibold)).frame(minHeight: 36, alignment: .leading)
                 }
                 .accessibilityIdentifier("import.computer.choice")
                 if current == .newDive { ToCheckMark() }
             }
         }
-        .padding(8).frame(maxWidth: .infinity, alignment: .leading).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .padding(.horizontal, 8).padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .contain)
     }
 
