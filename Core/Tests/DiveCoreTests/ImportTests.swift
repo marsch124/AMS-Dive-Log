@@ -248,4 +248,13 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(f.minutes, 55); XCTAssertEqual(f.startBar, 210); XCTAssertEqual(f.endBar, 50); XCTAssertEqual(f.temperature, 14)
         XCTAssertEqual(WetNotesRules.find(in: ["nothing useful here"]), WetNotesFields())
     }
+
+    func testImportListShowsEachFileOnce() {
+        struct Row: Identifiable, Equatable { let id: String; let v: Int }
+        var list: [Row] = []
+        list = ImportList.put(Row(id: "a", v: 1), into: list)
+        list = ImportList.put(Row(id: "b", v: 1), into: list)
+        list = ImportList.put(Row(id: "a", v: 2), into: list)   // the same file read again
+        XCTAssertEqual(list, [Row(id: "a", v: 2), Row(id: "b", v: 1)])
+    }
 }

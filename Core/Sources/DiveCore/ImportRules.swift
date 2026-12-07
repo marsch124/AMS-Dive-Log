@@ -256,6 +256,16 @@ public struct ImportHistoryEntry: Codable, Equatable, Identifiable {
     }
 }
 
+/// The list of files on the Import page: one row per file, however often the folder is read.
+public enum ImportList {
+    /// Puts a freshly read file into the list: an earlier row for the same file is replaced in its place, never shown twice.
+    public static func put<T: Identifiable>(_ item: T, into list: [T]) -> [T] {
+        var out = list.filter { $0.id != item.id }
+        if let i = list.firstIndex(where: { $0.id == item.id }) { out.insert(item, at: min(i, out.count)) } else { out.append(item) }
+        return out
+    }
+}
+
 public enum ImportHistory {
     /// Has this very file (same name and size, or the same contents) been imported already?
     public static func lastImport(of name: String, size: Int, sha: String, kind: String, in list: [ImportHistoryEntry]) -> ImportHistoryEntry? {

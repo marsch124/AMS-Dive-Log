@@ -10,6 +10,8 @@ struct ImportFilesCard: View {
     @State private var picking = false
     @State private var summary: String?
     @State private var looking = false
+    /// "Look in the folder" pressed while a look is still running: look once more afterwards instead of reading twice at once.
+    @State private var lookAgain = false
     @State private var moving = false
 
     struct Item: Identifiable {
@@ -87,12 +89,17 @@ struct ImportFilesCard: View {
     }
 
     private func refresh() async {
+        // One look at a time: two looks running together each added the same files, so every file showed twice.
+        if looking { lookAgain = true; return }
         looking = true; defer { looking = false }
-        let folder = ImportIO.folder(store)
-        let urls = await Task.detached { ImportIO.waiting(in: folder) }.value
-        let keep = Set(urls.map(\.path))
-        items.removeAll { $0.id.hasPrefix(folder.path) && !keep.contains($0.id) }
-        await add(urls)
+        repeat {
+            lookAgain = false
+            let folder = ImportIO.folder(store)
+            let urls = await Task.detached { ImportIO.waiting(in: folder) }.value
+            let keep = Set(urls.map(\.path))
+            items.removeAll { $0.id.hasPrefix(folder.path) && !keep.contains($0.id) }
+            await add(urls)
+        } while lookAgain
     }
 
     private func add(_ urls: [URL]) async {
@@ -115,7 +122,7 @@ struct ImportFilesCard: View {
                 return Item(id: url.path, name: url.lastPathComponent, size: bytes.count, sha: ImportHistory.fingerprint(bytes), changedAt: changedAt, file: file, plan: plan,
                             bytesFolder: hasFolder ? folderURL : nil)
             }.value
-            items.append(item)
+            items = ImportList.put(item, into: items)
         }
     }
 
