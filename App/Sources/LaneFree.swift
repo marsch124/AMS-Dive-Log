@@ -47,7 +47,7 @@ struct FreeLogScreen: View {
             case .sessions:
                 Button { logging = true } label: { Label("Log a session", systemImage: "plus") }
                     .buttonStyle(MainButtonStyle()).accessibilityIdentifier("free.log")
-                    .keyboardShortcut("n", modifiers: .command)
+                    .keyboardShortcut("n", modifiers: [.command, .option])
                 FreeSessionsSection(kind: $kind, who: $who)
             case .bests:
                 FreeBestsSection(who: $who)
@@ -79,7 +79,7 @@ struct FreeWhoChips: View {
         if let p = store.partner {
             FieldBox(name: "Diver") {
                 Flow {
-                    Chip(title: "Me", symbol: "person", on: who == .me) { who = .me }
+                    Chip(title: store.me?.firstName ?? "Me", symbol: "person", on: who == .me) { who = .me }
                     Chip(title: p.firstName, symbol: "person", on: who == .partner) { who = .partner }
                     if includeBoth { Chip(title: "Both", symbol: "person.2", on: who == .both) { who = .both } }
                 }
@@ -104,7 +104,7 @@ struct FreeSessionsSection: View {
             }
             FreeWhoChips(who: $who)
             if all.isEmpty {
-                EmptyInvite(symbol: "lungs", title: store.data.live(store.data.sessions).isEmpty ? "Log your first freediving session" : "No session fits these filters")
+                EmptyInvite(symbol: "lungs", title: store.data.liveSessions.isEmpty ? "Log your first freediving session" : "No session fits these filters")
             } else {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     ForEach(FreeRules.byYear(all), id: \.year) { g in
@@ -114,6 +114,7 @@ struct FreeSessionsSection: View {
                 }
             }
         }
+        .task { for id in FreeRules.staleDrafts(store.data) { store.remove(id, in: \.sessions) } }
     }
 }
 

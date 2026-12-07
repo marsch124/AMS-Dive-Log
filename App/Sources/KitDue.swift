@@ -165,5 +165,12 @@ struct KitReminderEditor: View {
         }
     }
     private func save() { store.put(r, in: \.reminders); KitNotifier.schedule(r) }
-    private func remove() { KitNotifier.cancel(r); store.remove(r.id, in: \.reminders, undoWord: "Reminder"); dismiss() }
+    private func remove() {
+        let removed = store.data.reminders.first(where: { $0.id == r.id }) ?? r
+        KitNotifier.cancel(removed)
+        store.remove(removed.id, in: \.reminders)
+        // Undo puts the reminder back AND sets its notification again.
+        store.showToast("Reminder removed") { [weak store] in store?.put(removed, in: \.reminders, action: "put back"); KitNotifier.schedule(removed) }
+        dismiss()
+    }
 }

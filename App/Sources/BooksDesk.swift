@@ -129,8 +129,8 @@ struct BookPage: View {
             }
             DiveEditor(diveID: id, embedded: true, onSaved: { saved(book, $0) }).id("edit-\(id)")
         } else {
-            // Stepping to another page starts a fresh editor, so a dive is always saved on the page it is shown beside.
-            DiveEditor(scan: scanRef(book), forDiverID: book.diverID, embedded: true, onSaved: { saved(book, $0) }).id("new-\(page)")
+            // The editor stays when he steps to another page (typing survives); it saves the dive on the page shown at Save.
+            DiveEditor(scan: scanRef(book), forDiverID: book.diverID, embedded: true, onSaved: { saved(book, $0) }).id("new-\(book.id)")
         }
     }
 

@@ -45,10 +45,10 @@ struct ImportApneaCard: View {
                 Picker("Whose sessions are they", selection: $diverID) { Text(me.firstName).tag(me.id); Text(partner.firstName).tag(partner.id) }.pickerStyle(.segmented)
             }
             let holds = result.sessions.reduce(0) { $0 + $1.dives.count }
-            Text("\(Num.grouped(result.sessions.count)) static sessions with \(Num.grouped(holds)) holds").font(.subheadline)
+            Text("\(Num.count(result.sessions.count, "static session", "static sessions")) with \(Num.count(holds, "hold", "holds"))").font(.subheadline)
             Text(ImportPlanner.preview(plan.total) + (result.skipped > 0 ? " · \(result.skipped) without a hold left out" : "")).font(.subheadline).foregroundStyle(Look.quiet)
             if plan.writes > 0 {
-                Button("Import \(Num.grouped(plan.writes)) sessions") { run(b, result.skipped) }
+                Button("Import \(Num.count(plan.writes, "session", "sessions"))") { run(b, result.skipped) }
                     .buttonStyle(MainButtonStyle()).accessibilityIdentifier("import.apnea.run")
             }
         }

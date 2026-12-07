@@ -154,7 +154,7 @@ struct FormSheet<Content: View>: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("form.cancel") }
-                    ToolbarItem(placement: .confirmationAction) { Button(saveWord) { onSave(); dismiss() }.disabled(!canSave || store.needsUpdate).keyboardShortcut(.return, modifiers: .command).accessibilityIdentifier("form.save") }
+                    ToolbarItem(placement: .confirmationAction) { Button(saveWord) { onSave(); dismiss() }.disabled(!canSave || store.needsUpdate).keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("form.save") }
                 }
         }
         .preferredColorScheme(.dark)

@@ -6,6 +6,8 @@ struct SettingsView: View {
     @EnvironmentObject var store: Store
     @State private var editingNames = false
     @State private var proof: String?
+    /// "-open:settings -show:import" (tests and pictures) goes straight on to the import screen.
+    @State private var showImport = RunMode.showKey == "import"
 
     var body: some View {
         Page {
@@ -27,6 +29,7 @@ struct SettingsView: View {
             }
         }
         .sheet(isPresented: $editingNames) { SettingsNamesSheet() }
+        .navigationDestination(isPresented: $showImport) { ImportScreen().navigationTitle("Import") }
     }
 
     private func row(_ title: String, _ sub: String, _ symbol: String) -> some View {
@@ -174,7 +177,7 @@ struct SettingsCopiesCard: View {
             let text: String = await Task.detached {
                 guard let d = (try? Data(contentsOf: u)).flatMap({ try? JSONDecoder.app.decode(AppData.self, from: $0) }) else { return "Could not be read" }
                 let c = d.counts
-                return "\(Num.grouped(c["dives"] ?? 0)) dives, \(Num.grouped(c["sites"] ?? 0)) dive sites"
+                return "\(Num.count(c["dives"] ?? 0, "dive", "dives")), \(Num.count(c["sites"] ?? 0, "dive site", "dive sites"))"
             }.value
             contents[u.path] = text
         }

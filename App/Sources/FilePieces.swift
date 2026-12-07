@@ -59,17 +59,19 @@ struct FileThumb: View {
     @EnvironmentObject var store: Store
     let id: String
     var side: CGFloat = 72
+    /// true = the whole picture shown inside a card shape (86 × 54), nothing cut off.
+    var wholeCard = false
     @State private var image: CGImage?
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 8).fill(Look.field)
             if let image {
-                Image(decorative: image, scale: 1).resizable().scaledToFill()
+                if wholeCard { Image(decorative: image, scale: 1).resizable().scaledToFit() } else { Image(decorative: image, scale: 1).resizable().scaledToFill() }
             } else {
                 Image(systemName: symbol).font(.title3).foregroundStyle(Look.quiet)
             }
         }
-        .frame(width: side, height: side)
+        .frame(width: side, height: wholeCard ? side * 54 / 86 : side)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .task(id: id) { await load() }
         .accessibilityLabel(store.data.file(id)?.caption.isEmpty == false ? store.data.file(id)!.caption : (store.data.file(id)?.kind ?? "file"))
@@ -98,6 +100,7 @@ struct FileStrip: View {
     var day = ""
     @State private var picked: [PhotosPickerItem] = []
     @State private var importing = false
+    @State private var taking = false
     @State private var viewing: ViewedFile?
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -112,6 +115,9 @@ struct FileStrip: View {
                     if editable {
                         PhotosPicker(selection: $picked, matching: .images) { addLabel("Photos", "photo.on.rectangle") }.buttonStyle(.plain)
                         Button { importing = true } label: { addLabel("Files", "folder") }.buttonStyle(.plain)
+                        #if os(iOS)
+                        if CameraPicker.isAvailable { Button { taking = true } label: { addLabel("Take a photo", "camera") }.buttonStyle(.plain) }
+                        #endif
                     }
                 }
             }
@@ -140,6 +146,13 @@ struct FileStrip: View {
             }
         }
         .sheet(item: $viewing) { v in FileViewer(id: v.id) }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $taking) {
+            CameraPicker { raw in
+                if let jpg = Pictures.jpeg(from: raw), let id = store.addFile(jpg, ext: "jpg", kind: kind, day: day.isEmpty ? Day.today : day) { ids.append(id) }
+            }.ignoresSafeArea()
+        }
+        #endif
     }
     private func addLabel(_ word: String, _ symbol: String) -> some View {
         VStack(spacing: 4) { Image(systemName: symbol); Text(word).font(.footnote) }
@@ -150,6 +163,30 @@ struct FileStrip: View {
     }
 }
 struct ViewedFile: Identifiable { let id: String }
+
+#if os(iOS)
+import UIKit
+/// The camera, for "Take a photo". Only offered where a camera exists (`isAvailable`); the Mac keeps choosing or dropping a file.
+struct CameraPicker: UIViewControllerRepresentable {
+    static var isAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+    let onPicked: (Data) -> Void
+    @Environment(\.dismiss) private var dismiss
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let c = UIImagePickerController(); c.sourceType = .camera; c.delegate = context.coordinator; return c
+    }
+    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let parent: CameraPicker
+        init(_ parent: CameraPicker) { self.parent = parent }
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            if let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.9) { parent.onPicked(data) }
+            parent.dismiss()
+        }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { parent.dismiss() }
+    }
+}
+#endif
 
 /// One file, big: a picture to zoom into, or a PDF to page through. Done closes it.
 struct FileViewer: View {

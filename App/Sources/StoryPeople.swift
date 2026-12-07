@@ -62,7 +62,7 @@ struct PeopleScreen: View {
             .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(c.name), \(n) dives together")
+        .accessibilityLabel("\(c.name), \(Num.count(n, "dive", "dives")) together")
         .accessibilityIdentifier("people.row.\(c.id)")
     }
 }

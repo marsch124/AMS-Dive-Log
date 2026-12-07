@@ -29,6 +29,7 @@ struct DiveEditor: View {
     @State private var wetPick: [PhotosPickerItem] = []
     @State private var wetMessage = ""
     @State private var wetBusy = false
+    @State private var wetCamera = false
 
     private enum DrawingTarget: Identifiable {
         case signature(diverID: String), otherSignature, sketch
@@ -65,6 +66,9 @@ struct DiveEditor: View {
         .sheet(item: $drawing) { target in
             DrawingSheet(title: drawingTitle(target), onDone: { png, raw in drawingDone(target, png: png, raw: raw) })
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $wetCamera) { CameraPicker { raw in Task { await readWetNotes(raw: raw) } }.ignoresSafeArea() }
+        #endif
         .sheet(isPresented: $dayPhotos) {
             LogbookDayPhotos(day: dive.day) { datas in
                 for d in datas { if let id = store.addFile(d, ext: "jpg", kind: "photo", day: dive.day) { dive.photoFileIDs.append(id) } }
@@ -252,11 +256,19 @@ struct DiveEditor: View {
         Card {
             Heading("Photos and sketches", symbol: "photo.on.rectangle")
             FileStrip(title: "Photos", ids: $dive.photoFileIDs, kind: "photo", day: dive.day)
-            HStack(spacing: 8) {
+            Flow {
                 PhotosPicker(selection: $wetPick, maxSelectionCount: 1, matching: .images) { Label("Photo of wet notes", systemImage: "doc.text.viewfinder") }
                     .buttonStyle(SmallButtonStyle())
                     .disabled(wetBusy)
                     .accessibilityIdentifier("editor.wetNotes")
+                #if os(iOS)
+                if CameraPicker.isAvailable {
+                    Button { wetCamera = true } label: { Label("Take a photo of wet notes", systemImage: "camera") }
+                        .buttonStyle(SmallButtonStyle())
+                        .disabled(wetBusy)
+                        .accessibilityIdentifier("editor.wetNotesCamera")
+                }
+                #endif
                 Button { dayPhotos = true } label: { Label("Photos from this day", systemImage: "calendar") }
                     .buttonStyle(SmallButtonStyle())
                     .accessibilityIdentifier("editor.dayPhotos")
@@ -284,7 +296,7 @@ struct DiveEditor: View {
     private var scanCard: some View {
         Card {
             Heading("Logbook page", symbol: "book")
-            Text(dive.scan.isSet ? "Typed from page \(dive.scan.page) of a scanned logbook. The page stays with the dive." : "A logbook page is attached from Old logbooks, where the scanned book is opened beside the fields.")
+            Text(dive.scan.isSet ? "Typed from page \((diveID == nil ? scan : nil)?.page ?? dive.scan.page) of a scanned logbook. The page stays with the dive." : "A logbook page is attached from Old logbooks, where the scanned book is opened beside the fields.")
                 .font(.subheadline)
         }
     }
@@ -386,6 +398,8 @@ struct DiveEditor: View {
 
     private func finalDive() -> Dive {
         var d = dive
+        // The page shown beside the fields at Save time is the page the dive is saved on (the editor is kept while he steps pages).
+        if diveID == nil, let scan { d.scan = scan }
         if !partnerOn { d.parts.removeAll { $0.diverID == secondID } }
         if d.scan.isSet && d.meta.origin.isEmpty { d.meta.origin = "logbook" }
         // Nothing the person pressed or typed is dropped; only an untouched empty partner part never reaches here.
@@ -396,12 +410,21 @@ struct DiveEditor: View {
     private func save() {
         let d = finalDive()
         store.put(d, in: \.dives)
+        linkToPlan(d)
         onSaved?(d.id)
+    }
+
+    /// A NEW dive logged from a plan is remembered on that plan (shown as "dives logged from this plan").
+    private func linkToPlan(_ d: Dive) {
+        guard diveID == nil, let pid = fromPlanID, var ev = store.data.events.first(where: { $0.id == pid && !$0.isRemoved }), !ev.diveIDs.contains(d.id) else { return }
+        ev.diveIDs.append(d.id)
+        store.put(ev, in: \.events, action: "dive logged")
     }
 
     private func saveEmbedded() {
         let d = finalDive()
         store.put(d, in: \.dives)
+        linkToPlan(d)
         onSaved?(d.id)
         reset(afterSave: d)
     }
@@ -451,9 +474,14 @@ struct DiveEditor: View {
     // MARK: Wet notes
 
     private func readWetNotes(_ item: PhotosPickerItem) async {
+        guard let raw = try? await item.loadTransferable(type: Data.self) else { wetMessage = "That picture could not be opened."; return }
+        await readWetNotes(raw: raw)
+    }
+
+    private func readWetNotes(raw: Data) async {
         wetBusy = true
         defer { wetBusy = false }
-        guard let raw = try? await item.loadTransferable(type: Data.self), let jpg = Pictures.jpeg(from: raw) else { wetMessage = "That picture could not be opened."; return }
+        guard let jpg = Pictures.jpeg(from: raw) else { wetMessage = "That picture could not be opened."; return }
         // The picture is kept first, whatever the reading finds.
         if let id = store.addFile(jpg, ext: "jpg", kind: "photo", caption: "Wet notes", day: dive.day) { dive.photoFileIDs.append(id) }
         let r = await WetNotes.read(jpg)

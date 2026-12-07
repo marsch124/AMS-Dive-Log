@@ -71,7 +71,7 @@ struct CertificatesScreen: View {
                 NavigationLink(value: Route.certificate(c.id)) {
                     VStack(alignment: .leading, spacing: 4) {
                         if let pic = frontPicture(c) {
-                            FileThumb(id: pic, side: 150).frame(maxWidth: .infinity)
+                            FileThumb(id: pic, side: 150, wholeCard: true).frame(maxWidth: .infinity)
                         } else {
                             PapersDrawnCard(cert: c, who: store.name(of: c.diverID))
                         }
@@ -164,7 +164,7 @@ struct CertificatePage: View {
                         ForEach(Array(c.fileIDs.enumerated()), id: \.element) { i, id in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(i == 0 ? "Front" : (i == 1 ? "Back" : "Picture \(i + 1)")).font(.footnote).foregroundStyle(Look.quiet)
-                                Button { viewing = ViewedFile(id: id) } label: { FileThumb(id: id, side: 300).frame(maxWidth: .infinity) }.buttonStyle(.plain)
+                                Button { viewing = ViewedFile(id: id) } label: { FileThumb(id: id, side: 300, wholeCard: true).frame(maxWidth: .infinity) }.buttonStyle(.plain)
                                 Text("Tap to see it big.").font(.footnote).foregroundStyle(Look.quiet)
                             }
                         }
@@ -219,8 +219,8 @@ struct CareerScreen: View {
                 Button { editing = .some(nil) } label: { Label("Add", systemImage: "plus") }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("career.add")
             }
             Card {
-                bigNumber(t.students, "students taught", id: "career.students")
-                bigNumber(t.certifications, "certifications issued", id: "career.certs")
+                bigNumber(t.students, t.students == 1 ? "student taught" : "students taught", id: "career.students")
+                bigNumber(t.certifications, t.certifications == 1 ? "certification issued" : "certifications issued", id: "career.certs")
                 bigNumber(t.years, t.years == 1 ? "year teaching" : "years teaching", id: "career.years")
                 if teachingDives > 0 { Fact("Teaching dives in the logbook", Num.grouped(teachingDives)) }
                 let places = Papers.placesWorked(data, diverID: who)
@@ -285,7 +285,7 @@ struct CareerScreen: View {
                 Card {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(verbatim: y.year.isEmpty ? "Year not said" : y.year).font(.headline)
-                        if let t = totals[y.year] { Text("\(Num.grouped(t.students)) students, \(Num.grouped(t.certifications)) certified").font(.subheadline).foregroundStyle(Look.quiet) }
+                        if let t = totals[y.year] { Text("\(Num.count(t.students, "student", "students")), \(Num.grouped(t.certifications)) certified").font(.subheadline).foregroundStyle(Look.quiet) }
                     }
                     ForEach(y.entries) { e in
                         Button { editing = .some(e.id) } label: { entryRow(e) }.buttonStyle(.plain)
@@ -302,7 +302,7 @@ struct CareerScreen: View {
             VStack(alignment: .leading, spacing: 2) {
                 switch e.kind {
                 case "numbers":
-                    Text((e.level.isEmpty ? "Courses" : e.level) + " · \(Num.grouped(e.students)) students, \(Num.grouped(e.certifications)) certified").font(.body).multilineTextAlignment(.leading)
+                    Text((e.level.isEmpty ? "Courses" : e.level) + " · \(Num.count(e.students, "student", "students")), \(Num.grouped(e.certifications)) certified").font(.body).multilineTextAlignment(.leading)
                 case "post": Text("Worked at " + (e.title.isEmpty ? e.place : e.title)).font(.body).multilineTextAlignment(.leading)
                 default: Text(e.title).font(.body).multilineTextAlignment(.leading)
                 }

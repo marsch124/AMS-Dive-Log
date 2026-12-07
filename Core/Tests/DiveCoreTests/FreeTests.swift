@@ -58,4 +58,13 @@ final class FreeTests: XCTestCase {
         XCTAssertFalse(FreeRules.pointsAreCalculated(s))
         XCTAssertEqual(FreeRules.reminderID(for: "free_1"), "rem_free_1")
     }
+
+    func testDraftsAreNeverCountedAndOldEmptyOnesAreFound() {
+        var a = AppData()
+        var draft = FreeSession(); draft.meta.origin = "plan-draft"; draft.meta.createdAt = Date().addingTimeInterval(-3 * 86400)
+        var kept = FreeSession(); kept.meta.createdAt = Date()
+        a.sessions = [draft, kept]
+        XCTAssertEqual(a.liveSessions.map(\.id), [kept.id])
+        XCTAssertEqual(FreeRules.staleDrafts(a), [draft.id])
+    }
 }

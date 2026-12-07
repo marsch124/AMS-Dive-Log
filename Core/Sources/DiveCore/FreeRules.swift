@@ -25,7 +25,7 @@ public enum FreeRules {
 
     /// "7 dives", "1 dive", "No dives yet".
     public static func countText(_ s: FreeSession) -> String {
-        s.dives.isEmpty ? "No dives yet" : (s.dives.count == 1 ? "1 dive" : "\(s.dives.count) dives")
+        s.dives.isEmpty ? "No dives yet" : Num.count(s.dives.count, "dive", "dives")
     }
 
     /// Dry training has no discipline: its figure is the time it took ("45 min").
@@ -50,7 +50,7 @@ public enum FreeRules {
     /// Live sessions, newest first, filtered by kind ("" = every kind) and diver.
     public static func sessions(_ data: AppData, kind: String = "", who: Who = .both, meID: String, partnerID: String) -> [FreeSession] {
         // "plan-draft": made from a plan, its editor is still open — not a session yet.
-        data.live(data.sessions).filter { $0.meta.origin != "plan-draft" }
+        data.liveSessions.filter { $0.meta.origin != "plan-draft" }
             .filter { kind.isEmpty || $0.kind == kind }
             .filter { who == .both || (who == .me ? $0.diverID == meID : $0.diverID == partnerID) }
             .sorted { ($0.day, $0.timeStart, $0.meta.createdAt) > ($1.day, $1.timeStart, $1.meta.createdAt) }
@@ -66,7 +66,7 @@ public enum FreeRules {
         }
         return groups.sorted { $0.year == "No year" ? false : ($1.year == "No year" ? true : $0.year > $1.year) }
     }
-    public static func yearHeading(_ g: YearGroup) -> String { "\(g.year) · " + (g.sessions.count == 1 ? "1 session" : "\(g.sessions.count) sessions") }
+    public static func yearHeading(_ g: YearGroup) -> String { "\(g.year) · " + Num.count(g.sessions.count, "session", "sessions") }
 
     // MARK: The next dive starts from the last
 
@@ -95,7 +95,7 @@ public enum FreeRules {
 
     /// The last live session of a diver (by day), the one a new session starts from.
     public static func lastSession(_ data: AppData, diverID: String) -> FreeSession? {
-        data.live(data.sessions).filter { $0.diverID == diverID }.max { ($0.day, $0.meta.createdAt) < ($1.day, $1.meta.createdAt) }
+        data.liveSessions.filter { $0.diverID == diverID }.max { ($0.day, $0.meta.createdAt) < ($1.day, $1.meta.createdAt) }
     }
 
     /// Dives that are a hold (seconds) take the time typed as minutes and seconds.
@@ -197,8 +197,15 @@ public enum FreeRules {
         s.meta.origin = "plan-draft"
         return s
     }
+    /// Drafts left behind by "Log this session" (never saved by the person): older than a day and with no dives inside.
+    /// They are removed quietly when the freediving list appears.
+    public static func staleDrafts(_ data: AppData, now: Date = Date()) -> [String] {
+        data.live(data.sessions)
+            .filter { $0.meta.origin == "plan-draft" && $0.dives.isEmpty && now.timeIntervalSince($0.meta.createdAt) > 24 * 3600 }
+            .map(\.id)
+    }
     public static func linkedSessions(_ data: AppData, plannedID: String) -> [FreeSession] {
-        data.live(data.sessions).filter { $0.planID == plannedID && $0.meta.origin != "plan-draft" }.sorted { $0.day < $1.day }
+        data.liveSessions.filter { $0.planID == plannedID && $0.meta.origin != "plan-draft" }.sorted { $0.day < $1.day }
     }
     /// Marks the planned session with this id done, in the plan that holds it. Nil when no plan holds it.
     public static func markDone(plannedID: String, in plans: [TrainingPlan]) -> TrainingPlan? {

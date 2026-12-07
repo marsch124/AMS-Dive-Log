@@ -31,7 +31,7 @@ struct OldBooksScreen: View {
                 let list = BookRules.ordered(books, diverID: diver.id)
                 if !list.isEmpty {
                     Heading("\(diver.firstName)'s logbooks", symbol: "book.closed")
-                    LazyVStack(spacing: 8) { ForEach(list) { row($0) } }
+                    LazyVStack(spacing: 8) { ForEach(list) { row($0) }; lastSpot(list, diverID: diver.id) }
                 }
             }
             // Books whose diver is gone or not set: never hidden.
@@ -56,6 +56,20 @@ struct OldBooksScreen: View {
         .sheet(item: $editing) { BookEditSheet(book: $0) }
     }
 
+    /// A drop place after the last book, so a book can be dragged to the end of the list.
+    @ViewBuilder private func lastSpot(_ list: [ScanBook], diverID: String) -> some View {
+        if list.count > 1 {
+            Text("Drop here to put a book last").font(.footnote).foregroundStyle(Look.quiet)
+                .frame(maxWidth: .infinity, minHeight: 32)
+                .dropDestination(for: String.self) { ids, _ in
+                    guard let id = ids.first, list.contains(where: { $0.id == id }) else { return false }
+                    for changed in BookRules.moved(id, before: nil, in: list) { store.put(changed, in: \.books, action: "moved") }
+                    return true
+                }
+                .accessibilityIdentifier("books.dropLast")
+        }
+    }
+
     private func row(_ b: ScanBook) -> some View {
         let typed = BookRules.dives(of: b, in: store.data).count
         let check = BookRules.toCheck(of: b, in: store.data).count
@@ -69,7 +83,7 @@ struct OldBooksScreen: View {
                             if BookRules.isFinished(b) { Image(systemName: "checkmark.circle.fill") }
                             Text(BookRules.progress(b))
                         }.font(.subheadline)
-                        Text("\(Num.grouped(typed)) dives typed").font(.subheadline)
+                        Text("\(Num.count(typed, "dive", "dives")) typed").font(.subheadline)
                         if check > 0 { HStack(spacing: 4) { ToCheckMark(word: false); Text("\(check) to check") }.font(.footnote) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -88,7 +102,7 @@ struct OldBooksScreen: View {
         }
         .contextMenu { Button("Remove", role: .destructive) { store.remove(b.id, in: \.books, undoWord: "Logbook") } }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(b.title), \(BookRules.progress(b)), \(typed) dives typed")
+        .accessibilityLabel("\(b.title), \(BookRules.progress(b)), \(Num.count(typed, "dive", "dives")) typed")
         .accessibilityIdentifier("books.row")
     }
 
