@@ -180,10 +180,11 @@ struct YearChart: View {
         .chartXAxis {
             AxisMarks(values: .stride(by: span > 14 ? 5 : span > 7 ? 2 : 1)) { v in
                 AxisGridLine().foregroundStyle(Look.line)
-                AxisValueLabel { if let y = v.as(Int.self) { Text(verbatim: String(y)).foregroundStyle(Look.quiet) } }
+                AxisValueLabel { if let y = v.as(Int.self) { Text(verbatim: String(y)).foregroundStyle(Look.quiet).lineLimit(1).fixedSize() } }
             }
         }
         .chartYAxis { AxisMarks { _ in AxisGridLine().foregroundStyle(Look.line); AxisValueLabel().foregroundStyle(Look.quiet) } }
+        .chartPlotStyle { $0.padding(.trailing, 14) }
         .frame(height: 170)
         .accessibilityLabel(NumbersRules.yearSentence(years, noun: "dives"))
     }

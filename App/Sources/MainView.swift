@@ -57,6 +57,7 @@ struct MainView: View {
         .sheet(isPresented: $showKeys) { AllKeysSheet(isShown: $showKeys) }
         .modifier(AllKeysKeyCatcher())
         .macLookHooks()   // picture runs only (-show:mac…)
+        .modifier(WalkShowHook())
         .onReceive(NotificationCenter.default.publisher(for: .showKeys)) { _ in if logging == nil { showKeys = true } }
         .onOpenURL { url in
             // amsdivelog://log/scuba and …/free: the "Log a dive" button on the iPhone's home screen.

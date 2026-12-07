@@ -99,9 +99,9 @@ struct KitGearPage: View {
             if g.serviceEveryMonths > 0 || g.visualEveryMonths > 0 || g.hydroEveryMonths > 0 { planCard(g) }
             notesCard(g)
             HStack(spacing: 8) {
-                Button("Change") { changing = true }.buttonStyle(MainButtonStyle()).accessibilityIdentifier("gear.change")
-                Button(g.retired ? "Put back in use" : "Retire") { retire(g) }.buttonStyle(SmallButtonStyle()).frame(minHeight: 44)
-                Button("Remove") { remove(g) }.buttonStyle(SmallButtonStyle()).frame(minHeight: 44).accessibilityIdentifier("gear.remove")
+                Button("Change") { changing = true }.buttonStyle(MainButtonStyle()).frame(minHeight: 44).accessibilityIdentifier("gear.change")
+                Button { retire(g) } label: { Text(g.retired ? "Put back in use" : "Retire").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(SmallButtonStyle())
+                Button { remove(g) } label: { Text("Remove").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("gear.remove")
             }
         }
         .navigationTitle(g.name)
@@ -191,7 +191,7 @@ struct KitGearEditor: View {
             }
             Card {
                 Heading("Service and tests", symbol: "calendar")
-                IntRow("Service every", value: $g.serviceEveryMonths, unit: "months (empty = no plan)")
+                IntRow("Service every (empty = no plan)", value: $g.serviceEveryMonths, unit: "months")
                 if g.kind == GearKind.cylinder.rawValue {
                     IntRow("Visual test every", value: $g.visualEveryMonths, unit: "months")
                     IntRow("Pressure (hydro) test every", value: $g.hydroEveryMonths, unit: "months")

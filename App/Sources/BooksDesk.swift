@@ -19,6 +19,9 @@ struct BookPage: View {
         }
         .background(Look.bg)
         .navigationTitle(book?.title ?? "Logbook")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .onAppear {
             guard !started, let book else { return }
             started = true

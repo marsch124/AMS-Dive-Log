@@ -137,7 +137,7 @@ struct SettingsCopiesCard: View {
             Heading("Safety copies", symbol: "externaldrive")
             Text("The app keeps a copy of the whole logbook every day, and before anything is put back.").font(.footnote).foregroundStyle(Look.quiet)
             if let t = store.data.settings.lastRestoreProofAt { Fact("Last proof that a copy can be read", Day.shown(Day.text(t))) }
-            HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
                 Button { message = store.writeCopy(named: "Copy") ? "A copy is made." : "The copy could not be made." } label: { Label("Make a copy now", systemImage: "plus.square.on.square") }
                     .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("settings.copy")
                 Button { message = store.proveRestore() ? "Proved: a copy was written, read back and matches the logbook." : "The proof failed. Nothing was changed." } label: { Label("Prove a copy can be read", systemImage: "checkmark.shield") }

@@ -141,7 +141,7 @@ struct KitReminderEditor: View {
                 ChoiceRow("Kind", selection: $r.kind, options: Self.kinds, none: nil)
                 ChoiceRow("Whose", selection: $r.diverID, options: store.data.liveDivers.map { ($0.id, $0.name) }, none: "Not said")
                 DayRow("Day", day: $r.dueDay)
-                IntRow("Repeats every", value: $r.repeatMonths, unit: "months (empty = once)")
+                IntRow("Repeats every (empty = once)", value: $r.repeatMonths, unit: "months")
                 NoteRow("Note", text: $r.note, minHeight: 60)
             }
             Card {

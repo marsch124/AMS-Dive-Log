@@ -31,7 +31,7 @@ struct ImportFilesCard: View {
             }
             ForEach(items) { item in row(item) }
             if items.isEmpty && !looking { Text("No files are waiting in the Import folder.").font(.subheadline).foregroundStyle(Look.quiet).accessibilityIdentifier("import.file.none") }
-            HStack {
+            VStack(alignment: .leading, spacing: 8) {
                 Button { picking = true } label: { Label("Choose a file…", systemImage: "doc.badge.plus") }
                     .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("import.file.choose")
                 Button { Task { await refresh() } } label: { Label("Look in the Import folder", systemImage: "arrow.clockwise") }
