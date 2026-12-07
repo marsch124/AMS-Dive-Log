@@ -1,0 +1,139 @@
+import SwiftUI
+import DiveCore
+import UniformTypeIdentifiers
+
+/// Import files in the app's own record format: waiting in the Import folder, or chosen.
+struct ImportFilesCard: View {
+    @EnvironmentObject var store: Store
+    @Binding var history: [ImportHistoryEntry]
+    @State private var items: [Item] = []
+    @State private var picking = false
+    @State private var summary: String?
+    @State private var looking = false
+
+    struct Item: Identifiable {
+        let id: String
+        let name: String
+        let size: Int
+        let sha: String
+        var file: AppData?
+        var plan: ImportPlan?
+    }
+
+    var body: some View {
+        Card {
+            Heading("Files to import", symbol: "square.and.arrow.down")
+            Text("Files in the Import folder next to the app's data show up here. Nothing changes until you press Import, and the file itself is kept.")
+                .font(.footnote).foregroundStyle(Look.quiet)
+            if let summary {
+                Text(summary).font(.subheadline).padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Look.field, in: RoundedRectangle(cornerRadius: 8)).accessibilityIdentifier("import.file.summary")
+            }
+            ForEach(items) { item in row(item) }
+            if items.isEmpty && !looking { Text("No files are waiting in the Import folder.").font(.subheadline).foregroundStyle(Look.quiet).accessibilityIdentifier("import.file.none") }
+            HStack {
+                Button { picking = true } label: { Label("Choose a file…", systemImage: "doc.badge.plus") }
+                    .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("import.file.choose")
+                Button { Task { await refresh() } } label: { Label("Look in the Import folder", systemImage: "arrow.clockwise") }
+                    .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("import.file.refresh")
+            }
+        }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.json], allowsMultipleSelection: true) { r in
+            if case .success(let urls) = r { Task { await add(urls) } }
+        }
+        .task { await refresh() }
+    }
+
+    @ViewBuilder private func row(_ item: Item) -> some View {
+        let last = ImportHistory.lastImport(of: item.name, size: item.size, sha: item.sha, kind: "file", in: history)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(item.name).font(.headline)
+            if let plan = item.plan {
+                Text("Inside: \(plan.inside)").font(.subheadline)
+                Text(ImportPlanner.preview(plan.total)).font(.subheadline).foregroundStyle(Look.quiet)
+                if let last { Text("Imported \(Day.shown(Day.text(last.at))). \(last.summary)").font(.footnote).foregroundStyle(Look.quiet) }
+                if plan.writes > 0 {
+                    Button(last == nil ? "Import" : "Import again") { run(item) }
+                        .buttonStyle(last == nil ? AnyButtonStyle(MainButtonStyle()) : AnyButtonStyle(SmallButtonStyle()))
+                        .accessibilityIdentifier("import.file.run")
+                } else {
+                    Text("Nothing new to bring in from this file.").font(.footnote).foregroundStyle(Look.quiet)
+                }
+            } else {
+                Text("This file is not in the app's own format, so nothing was read from it.").font(.subheadline).foregroundStyle(Look.quiet)
+            }
+        }
+        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func refresh() async {
+        looking = true; defer { looking = false }
+        let folder = ImportIO.folder(store)
+        let urls = await Task.detached { ImportIO.waiting(in: folder) }.value
+        let keep = Set(urls.map(\.path))
+        items.removeAll { $0.id.hasPrefix(folder.path) && !keep.contains($0.id) }
+        await add(urls)
+    }
+
+    private func add(_ urls: [URL]) async {
+        let here = store.data
+        for url in urls where !items.contains(where: { $0.id == url.path }) {
+            let item = await Task.detached(priority: .userInitiated) { () -> Item in
+                let bytes = ImportIO.read(url) ?? Data()
+                let file = ImportPlanner.read(bytes)
+                let plan = file.map { ImportPlanner.plan(file: $0, here: here, fileName: url.lastPathComponent, mark: "preview") }
+                return Item(id: url.path, name: url.lastPathComponent, size: bytes.count, sha: ImportHistory.fingerprint(bytes), file: file, plan: plan)
+            }.value
+            items.append(item)
+        }
+    }
+
+    private func run(_ item: Item) {
+        guard let file = item.file else { return }
+        let mark = ImportPlanner.runMark()
+        // Decided again now, against what is here at this moment.
+        let plan = ImportPlanner.plan(file: file, here: store.data, fileName: item.name, mark: mark)
+        store.putPlan(plan)
+        let words = ImportPlanner.summary(plan.total)
+        summary = "\(item.name): \(words)"
+        let entry = ImportHistoryEntry(name: item.name, size: item.size, sha: item.sha, at: Date(), kind: "file", mark: mark,
+                                       added: plan.total.new, kept: plan.total.kept, skipped: plan.total.skipped, summary: words)
+        ImportIO.remember(entry, store)
+        history = ImportIO.history(store)
+        if let i = items.firstIndex(where: { $0.id == item.id }) {
+            items[i].plan = ImportPlanner.plan(file: file, here: store.data, fileName: item.name, mark: "preview")
+        }
+    }
+}
+
+/// So a button style can be chosen at run time.
+struct AnyButtonStyle: ButtonStyle {
+    private let make: (Configuration) -> AnyView
+    init<S: ButtonStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
+    func makeBody(configuration: Configuration) -> some View { make(configuration) }
+}
+
+/// "Earlier imports" with their counts.
+struct ImportHistoryCard: View {
+    let history: [ImportHistoryEntry]
+    var body: some View {
+        Card {
+            Heading("Earlier imports", symbol: "clock.arrow.circlepath")
+            if history.isEmpty {
+                Text("Nothing has been imported yet.").font(.subheadline).foregroundStyle(Look.quiet)
+            }
+            ForEach(ImportHistory.newestFirst(history)) { e in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(e.name).font(.subheadline.weight(.semibold))
+                    Text("\(Day.shown(Day.text(e.at))) · \(kind(e.kind))").font(.footnote).foregroundStyle(Look.quiet)
+                    Text(e.summary).font(.footnote)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .accessibilityIdentifier("import.history")
+    }
+    private func kind(_ k: String) -> String { k == "computer" ? "dive computer files" : (k == "apnea" ? "AMS Apnea sessions" : "import file") }
+}
