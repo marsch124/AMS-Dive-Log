@@ -24,7 +24,7 @@ struct GuideCircle: Identifiable {
 enum GuideCircles {
     /// part key -> circles, numbered 1, 2, 3 ... to match the lines of that part. Empty until the pictures exist.
     static let table: [String: [GuideCircle]] = [
-        "board": [GuideCircle(n: 1, x: 0.5, y: 0.43), GuideCircle(n: 2, x: 0.96, y: 0.354), GuideCircle(n: 4, x: 0.5, y: 0.146), GuideCircle(n: 5, x: 0.25, y: 0.28), GuideCircle(n: 6, x: 0.5, y: 0.927)], "logdive": [], "scubalist": [], "divepage": [], "logmore": [], "books": [], "free": [], "bests": [],
+        "board": [GuideCircle(n: 1, x: 0.5, y: 0.43), GuideCircle(n: 2, x: 0.96, y: 0.354), GuideCircle(n: 3, x: 0.04, y: 0.80), GuideCircle(n: 4, x: 0.5, y: 0.146), GuideCircle(n: 5, x: 0.25, y: 0.28), GuideCircle(n: 6, x: 0.5, y: 0.927)], "logdive": [], "scubalist": [], "divepage": [], "logmore": [], "books": [], "free": [], "bests": [],
         "highlights": [], "sites": [], "life": [], "people": [], "trips": [], "certificates": [], "career": [],
         "equipment": [], "planning": [], "due": [], "numbers": [], "print": [], "medical": [], "import": [], "settings": [],
     ]

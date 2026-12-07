@@ -10,12 +10,12 @@ All example names in the app and in tests are invented (Erik and Maria Testsson)
 - The page is always deep blue (no day look). Colours: page `071E3D`, card `11325C`, field `194174`, line `2A5288`, quiet text `A9C3E4`. Everything on the page is in strong, full colour from the paint box `Tint` (never teal, never grey fills).
 - Every part has its own colour (`Part.tint`): its board tile, headings, buttons, chips and cards. Every field and fact has a large icon in its own colour (`FieldIcon`). These colours are decoration and carry no meaning; "How it works" shows all 16 part badges and says so.
 - Colours that DO mean something: the round dot is the water of a dive (tropical `F6C21A`, home waters `3DBB63`, deep and caves `2F8CFF`, ice white, pool `9CCBFF`), shown by `WaterDot` / `WaterLabel` (an unknown water is a hollow ring). The "By water" bars and the site pins use the same colours. Other charts use their own `Tint` colours.
-- Marks (one meaning each): the golden star `StarMark` (round number, a first, or set by hand; joins Highlights); amber `ToCheckMark` ("To check": a best guess); red `OverdueMark` ("Overdue": the day has passed); `PrivateMark` (lock, "Private"); `CalculatedMark` (function, "calculated": worked out by the app, can be typed over); `CompletenessMark` (circle.dotted, circle.lefthalf.filled, circle.fill).
+- Marks (one meaning each): the golden star `StarMark` (round number, a first, or set by hand; joins Highlights); amber `ToCheckMark` ("To check": a best guess); red `OverdueMark` ("Overdue": the day has passed); `PrivateMark` (lock, "Private"); `CalculatedMark` (function, "calculated": worked out by the app, can be typed over); `CompletenessMark` (a battery: battery.25percent, battery.50percent, battery.100percent; never a round dot).
 - Icons are SF Symbols. Text uses Apple text styles; padding is small (page and card 8, rows as tall as their icon, 34 to 40 pt); the owner's rule is more colour, less padding, large icons.
-- "Signs in this app" (`GuideSigns.swift`) shows the real marks beside one plain sentence each: the part badges, field colours, the water dot, the star, "To check", "Overdue", "Private", "calculated", the completeness circle, chips, checklists, buttons.
-- Building blocks: `Page` (scrolling page), `Card`, `Heading(title, symbol)`, `Fact(name, value)` (the figure stands beside its name), `Flow` (wrapping row), `Chip` (on or off; a tick when on), `EmptyInvite`, `FormSheet` (Cancel and Save), `MarkRow` (five dots, 1 to 5; pressing the set dot again clears it), `MainButtonStyle` (full colour), `SmallButtonStyle` (outline).
+- "Signs in this app" (`GuideSigns.swift`) shows the real marks beside one plain sentence each: the part badges, field colours, the water dot, the star, "To check", "Overdue", "Private", "calculated", the completeness battery, chips, checklists, buttons.
+- Building blocks: `Page` (scrolling page), `Card`, `Heading(title, symbol)`, `Fact(name, value)` (the figure stands beside its name), `Flow` (wrapping row), `Chip` (on or off; a tick when on), `EmptyInvite`, `FormSheet` (Cancel and Save), `MarkRow` (five diamonds, 1 to 5; pressing the set dot again clears it), `MainButtonStyle` (full colour), `SmallButtonStyle` (outline).
 - A page where something is changed has Cancel and Save (or Done). Escape is Cancel on the Mac; Command-Return saves.
-- Marks (one meaning each): `WaterDot` / `WaterLabel` (an unknown or empty water shows a hollow ring and "Water not said"); `StarMark` (white star); `ToCheckMark` (questionmark.circle, "To check"); `CompletenessMark` (circle.dotted, circle.lefthalf.filled, circle.fill); `CalculatedMark` (function, "calculated"); `OverdueMark` (exclamationmark.circle, "Overdue"); `PrivateMark` (lock, "Private").
+- Marks (one meaning each): `WaterDot` / `WaterLabel` (an unknown or empty water shows a hollow ring and "Water not said"); `StarMark` (white star); `ToCheckMark` (questionmark.circle, "To check"); `CompletenessMark` (a battery: battery.25percent, battery.50percent, battery.100percent; never a round dot); `CalculatedMark` (function, "calculated"); `OverdueMark` (exclamationmark.circle, "Overdue"); `PrivateMark` (lock, "Private").
 - Other symbols: checkmark on a picked chip; checkmark.square.fill / square on a checklist item; checkmark.circle.fill / circle for a done page or a finished book; line.3.horizontal for a drag grip; a progress bar for a training plan; coloured bars in Numbers (only "By water" bars and the sites map pins use water colours); top lists in Numbers have numbered coloured badges.
 
 ## 2. Structure
@@ -68,7 +68,7 @@ A dive gets a star (shown white) when: its number is round (1, 100, 250, 500, 75
 ### 3.7 Completeness (`Completeness.of`)
 - skeleton: day not valid, or no place, or no part with depth and minutes above zero ("Only a number or a date").
 - basic: valid day, place, depth and time ("Date, place, depth and time").
-- full: basic plus any gas, water temperature, visibility, notes or notes performed ("Basic, plus gas, conditions or notes").
+- full: basic plus a gas with a start or end pressure, water temperature, visibility, notes or notes performed ("Basic, plus gas pressures, conditions or notes").
 
 ### 3.8 To check
 - A dive carries a list of field names that are a best guess: day, time, place, depth, average depth, minutes, gas, pressure, weights, suit, water temperature, visibility, notes, number.
@@ -78,7 +78,7 @@ A dive gets a star (shown white) when: its number is round (1, 100, 250, 500, 75
 Hero photo (or a band in the water colour), head card, a "To check" card with the "Checked" main button, a side for each diver, the plan beside what happened, "first seen on this dive" sea life, near-miss and unwell cards (private), "Open the emergency card" (inside the unwell card only), the scan page, "Why this dive has a star", and a completeness card with "Still missing: ...". Top bar: Change (Command-E), Print or share, Remove (with Undo toast).
 
 ### 3.10 Near miss, unwell, signatures, sketch, photos
-- Near-miss kinds: Gas, Equipment, Buddy, Navigation, Ascent, Entanglement, Other. Near-miss and unwell notes are private (lock mark; not printed unless asked).
+- Near-miss kinds: Gas, Equipment, Buddy, Navigation, Ascent, Entanglement, Other. Near-miss and unwell notes are private (lock mark; not printed unless asked). The lock means "Private" only; a refused photo permission shows a raised hand.
 - Sketch: PencilKit (finger or Pencil on iOS, mouse on the Mac), stored as a file.
 - Day photos: pick photos of the day, then "Keep N".
 - Wet notes: a photo is read with Vision on the device; `WetNotesRules` finds day, time, pressures, temperature, depth and minutes. Values go only into EMPTY fields and are marked to check.

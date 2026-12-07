@@ -55,10 +55,10 @@ public enum Completeness: String, CaseIterable {
         switch self {
         case .skeleton: "Only a number or a date"
         case .basic: "Date, place, depth and time"
-        case .full: "Basic, plus gas, conditions or notes"
+        case .full: "Basic, plus gas pressures, conditions or notes"
         }
     }
-    public var symbol: String { switch self { case .skeleton: "circle.dotted"; case .basic: "circle.lefthalf.filled"; case .full: "circle.fill" } }
+    public var symbol: String { switch self { case .skeleton: "battery.25percent"; case .basic: "battery.50percent"; case .full: "battery.100percent" } }
 
     public static func of(_ d: Dive, place: String) -> Completeness {
         let hasDepthTime = d.parts.contains { $0.maxDepth > 0 && $0.minutes > 0 }

@@ -105,7 +105,7 @@ struct DiveEditor: View {
                 .accessibilityIdentifier("editor.cancel")
             Button("Save") { saveEmbedded() }
                 .buttonStyle(MainButtonStyle())
-                .disabled(!hasAnything)
+                .disabled(!hasAnything || store.needsUpdate)
                 .keyboardShortcut("s", modifiers: .command)
                 .accessibilityIdentifier("editor.save")
         }
@@ -429,6 +429,8 @@ struct DiveEditor: View {
             var d = LogbookRules.newDive(in: store.data, diverID: primaryID, water: w, day: dive.day)
             d.water = w
             d.scan = dive.scan; d.meta = dive.meta; d.plan = dive.plan; d.tripID = dive.tripID
+            // Typed from an old logbook: keep that book's own next number, never the newest dive's.
+            if dive.scan != nil, let n = dive.parts.first?.number, !d.parts.isEmpty { d.parts[0].number = n }
             if d.siteID.isEmpty && d.siteName.isEmpty { d.siteID = dive.siteID; d.siteName = dive.siteName }
             dive = d
             baseline = d

@@ -67,7 +67,7 @@ struct GuideSigns: View {
         Card {
             TintedHeading(title: "Dates and lists", symbol: "calendar", tint: .coral)
             GuideSign(meaning: "Red: the day has passed and it is not done.") { OverdueMark() }
-            GuideSign(meaning: "A chip with a tick is picked; with a plus it is not picked yet.") {
+            GuideSign(meaning: "A chip with a tick is picked; a chip without a tick is not picked yet.") {
                 Chip(title: "Night", symbol: "plus", on: true, action: {})
             }
             GuideSign(meaning: "A ticked square on a checklist: done. An empty square: not yet.") {

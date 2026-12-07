@@ -25,7 +25,7 @@ struct LogbookDayPhotos: View {
                 #if canImport(Photos)
                 switch phase {
                 case .asking: ProgressView("Looking at the photos of this day …")
-                case .refused: message("The app may not look at your photos. You can allow it in Settings, under Privacy and Photos. You can also add photos with the Photos button on the dive.", symbol: "lock.fill", tint: .orange)
+                case .refused: message("The app may not look at your photos. You can allow it in Settings, under Privacy and Photos. You can also add photos with the Photos button on the dive.", symbol: "hand.raised.fill", tint: .orange)
                 case .noDay: message("Pick the exact day of the dive first, then ask again.", symbol: "calendar", tint: .coral)
                 case .ready:
                     if assets.isEmpty { message("No photos were taken on \(Day.shown(day)).", symbol: "photo.on.rectangle", tint: .magenta) } else { grid }

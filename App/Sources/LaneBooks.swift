@@ -166,7 +166,7 @@ struct BookEditSheet: View {
             Card {
                 TextRow("Title", text: $book.title)
                 ChoiceRow("Whose logbook", selection: $book.diverID, options: store.data.liveDivers.map { ($0.id, $0.firstName) }, none: nil)
-                FieldGrid {
+                FieldGrid(minimum: 260) {
                     DayRow("First dive in it (year is enough)", day: $book.firstDay, allowPartial: true)
                     DayRow("Last dive in it (year is enough)", day: $book.lastDay, allowPartial: true)
                     TextRow("First dive number", text: $book.firstNumber)

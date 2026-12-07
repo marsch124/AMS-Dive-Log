@@ -16,6 +16,8 @@ enum WhatsNewList {
                 "Full colour: every part of the app has its own colour, on its tile, its headings, its buttons and its cards.",
                 "A large icon for every field and every fact: food, temperature, feeling, waves, breath and so on, each in its own colour.",
                 "These colours are decoration. The round dot still means the water of a dive, and the golden star, \"To check\", \"Overdue\" and \"Private\" keep one meaning each; see \"Signs in this app\".",
+                "How complete a dive is shows as a small battery (a quarter, half or full), so no other round dot competes with the water dot.",
+                "Air use is worked out only when a cylinder has both a start and an end pressure; a missing end pressure reads \"from 200 bar\".",
                 "Tighter pages: less padding, so more fits on the screen.",
                 "Numbers and records have big coloured figures, coloured charts and numbered top lists.",
                 "Settings, Print or share and Import start every row with a large coloured icon.",

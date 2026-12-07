@@ -250,7 +250,7 @@ struct SettingsLogCard: View {
         case "put back": ("arrow.uturn.backward.circle.fill", .violet)
         case "imported": ("square.and.arrow.down.fill", .lime)
         case "checked": ("checkmark.seal.fill", .sky)
-        default: ("circle.fill", .silver)
+        default: ("ellipsis.circle.fill", .silver)
         }
     }
     static func verb(_ a: String) -> String {

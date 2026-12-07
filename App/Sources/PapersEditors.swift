@@ -25,8 +25,10 @@ struct CertificateEditor: View {
                 TextRow("Number", text: $c.number)
             }
             Card {
-                DayRow("Day it was given", day: $c.issueDay, allowPartial: true)
-                DayRow("Valid until", day: $c.expiryDay, allowPartial: true)
+                FieldGrid(minimum: 260) {
+                    DayRow("Day it was given", day: $c.issueDay, allowPartial: true)
+                    DayRow("Valid until", day: $c.expiryDay, allowPartial: true)
+                }
                 Label(c.expiryDay.isEmpty ? "Leave “Valid until” empty if it never runs out." : "A paper that runs out turns up in Due soon.", systemImage: "calendar.badge.clock").font(.footnote).foregroundStyle(Tint.coral.color)
             }
             Card {
@@ -93,7 +95,7 @@ struct CourseEditor: View {
                 }
             }
             Card {
-                FieldGrid {
+                FieldGrid(minimum: 260) {
                     DayRow("First day", day: $c.startDay, allowPartial: true)
                     DayRow("Last day", day: $c.endDay, allowPartial: true)
                 }

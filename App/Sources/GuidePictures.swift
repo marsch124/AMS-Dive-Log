@@ -90,7 +90,7 @@ struct GuideLines: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if i < numberedCount { GuideNumber(n: i + 1, size: 18, tint: tint) } else { Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(tint.color) }
+                    if i < numberedCount { GuideNumber(n: i + 1, size: 18, tint: tint) } else { Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(tint.color) }
                     Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                 }
             }

@@ -89,7 +89,7 @@ struct GuidePartCard: View {
         Card {
             TintedHeading(title: part.title, symbol: look.symbol, tint: look.tint)
             GuidePicture(part: part, circles: circles)
-            GuideLines(lines: part.lines, numberedCount: GuideImages.image(part) == nil ? 0 : min(circles.count, part.lines.count), tint: look.tint)
+            GuideLines(lines: part.lines, numberedCount: GuideImages.image(part) == nil ? 0 : min(circles.map(\.n).max() ?? 0, part.lines.count), tint: look.tint)
         }
         .accessibilityIdentifier("guide.part.\(part.key)")
     }
