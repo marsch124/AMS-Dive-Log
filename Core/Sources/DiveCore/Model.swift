@@ -348,6 +348,8 @@ public struct Competition: Record {
     @D public var starts: [CompStart] = []
     @D public var notes: String = ""
     @D public var fileIDs: [String] = []
+    /// People of the event (organiser team, judges, safety divers) — Contact ids.
+    @D public var contactIDs: [String] = []
     public init() {}
 }
 
