@@ -6,7 +6,7 @@ You are one of several helpers building one app at the same time, each in your O
 1. `Docs/PICKS.md` — what the owner chose. Build exactly that.
 2. `Core/Sources/DiveCore/Model.swift` (the records), `Kinds.swift` (the choices), `Rules.swift` (the rules that exist), `AppData.swift`, `Sample.swift` (invented data).
 3. `App/Sources/Store.swift` (only its public parts), `Theme.swift`, `PagePieces.swift`, `FilePieces.swift`, `Parts.swift`, `MainView.swift`.
-4. For your part, the experts' notes (read-only, NOT in git): `/Users/martinschabbauer/Developer/AMS-Dive-Log/Docs/research/panel_scuba.md`, `panel_technical.md`, `panel_freediving.md`, `panel_design.md` — search them for your part's words; do not read all four whole.
+4. For your part, the experts' notes (read-only, NOT in git): `~/Developer/AMS-Dive-Log/Docs/research/panel_scuba.md`, `panel_technical.md`, `panel_freediving.md`, `panel_design.md` — search them for your part's words; do not read all four whole.
 
 ## Where you work
 - ONLY in your own worktree folder (given in your brief). Never touch `~/Developer/AMS-Dive-Log` itself (reading `Docs/research` there is fine), another lane's worktree, another app, the owner's iCloud or Documents folders, Notion, or any real data.

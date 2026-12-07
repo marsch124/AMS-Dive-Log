@@ -19,6 +19,10 @@ settings:
 packages:
   DiveCore:
     path: Core
+  # The shared All keys window (⇧⌘?), the same in every AMS app; pinned to one commit.
+  AMSKeys:
+    url: https://github.com/marsch124/AMS-Keys
+    revision: 9bbb982df069d26b6475975205c8dc9305683685
 targets:
   AMSDiveLog:
     type: application
@@ -28,6 +32,11 @@ targets:
       - path: App/Resources
     dependencies:
       - package: DiveCore
+      - package: AMSKeys
+      # The "Log a dive" button for the iPhone's home screen.
+      - target: AMSDiveLogWidgets
+        embed: true
+        platformFilter: iOS
     entitlements:
       path: App/Config/App.entitlements
       properties:
@@ -81,6 +90,27 @@ targets:
           UIColorName: ""
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  AMSDiveLogWidgets:
+    type: app-extension
+    supportedDestinations: [iOS]
+    sources:
+      - path: Widget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSDiveLog.Widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Widget/Info.plist
+        SKIP_INSTALL: YES
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Log a dive
+        CFBundleName: AMS Dive Log Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   AMSDiveLogUITests:
     type: bundle.ui-testing
     supportedDestinations: [iOS, macOS]

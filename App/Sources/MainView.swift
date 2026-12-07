@@ -10,6 +10,7 @@ struct MainView: View {
     @State private var selection: String? = "board"
     @State private var detailPath: [Route] = []
     @State private var logging: Logging?
+    @State private var showKeys = (RunMode.showKey == "keys")
 
     var body: some View {
         Group {
@@ -50,6 +51,9 @@ struct MainView: View {
         .sheet(item: $logging) { l in
             switch l { case .scuba: DiveEditor(); case .free: SessionEditor() }
         }
+        .sheet(isPresented: $showKeys) { AllKeysSheet(isShown: $showKeys) }
+        .modifier(AllKeysKeyCatcher())
+        .onReceive(NotificationCenter.default.publisher(for: .showKeys)) { _ in if logging == nil { showKeys = true } }
         .onOpenURL { url in
             // amsdivelog://log/scuba and …/free: the "Log a dive" button on the iPhone's home screen.
             guard url.scheme == "amsdivelog", url.host == "log" else { return }
@@ -123,6 +127,8 @@ struct BoardView: View {
             let ia = order.firstIndex(of: a.element.key) ?? (order.count + a.offset), ib = order.firstIndex(of: b.element.key) ?? (order.count + b.offset)
             return ia < ib
         }.map(\.element)
+        // Tiles he has hidden in Settings stay off the board; Settings itself can never be hidden.
+        .filter { $0.key == "settings" || !store.device.hiddenTiles.contains($0.key) }
     }
 
     var body: some View {

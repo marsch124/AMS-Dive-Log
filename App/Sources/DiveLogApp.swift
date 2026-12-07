@@ -27,6 +27,9 @@ struct DiveLogApp: App {
                 Button("Log a Scuba Dive") { openLog("scuba") }.keyboardShortcut("n")
                 Button("Log a Freediving Session") { openLog("free") }.keyboardShortcut("n", modifiers: [.command, .shift])
             }
+            CommandGroup(replacing: .help) {
+                Button("All Keys") { NotificationCenter.default.post(name: .showKeys, object: nil) }.keyboardShortcut("?", modifiers: [.command, .shift])
+            }
         }
         #endif
     }
