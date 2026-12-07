@@ -556,6 +556,10 @@ public struct ServiceNote: Codable, Equatable, Identifiable {
     @D public var what: String = ""
     @D public var by: String = ""
     @D public var note: String = ""
+    /// What it cost, as a number in the diver's own currency; 0 = not said. (kit lane, format 2)
+    @D public var cost: Double = 0
+    /// The paper of it (invoice, test certificate): files kept beside the records. (kit lane, format 2)
+    @D public var fileIDs: [String] = []
     public init() {}
 }
 
@@ -597,6 +601,9 @@ public struct Reminder: Record {
     @D public var repeatMonths: Int = 0
     @D public var note: String = ""
     @D public var doneDay: String = ""
+    /// "Remind me" on this device's notifications, this many days before the day. (kit lane, format 2)
+    @D public var remind: Bool = false
+    @D public var remindDays: Int = 0
     public init() {}
 }
 
@@ -614,6 +621,8 @@ public struct Checklist: Codable, Equatable, Identifiable {
     /// "One week before", "Two days before", "One day before", "Charging", "On site before", "On site after", "After the dive".
     @D public var title: String = ""
     @D public var items: [ChecklistItem] = []
+    /// How many days before the dive day it is done; 0 = at the site (or the title says it). (kit lane, format 2)
+    @D public var daysBefore: Int = 0
     public init() {}
 }
 public struct ScheduleRow: Codable, Equatable, Identifiable {
@@ -640,6 +649,10 @@ public struct PlanEvent: Record {
     @D public var notes: String = ""
     /// The dives logged from this plan.
     @D public var diveIDs: [String] = []
+    /// "dive" (a planned dive), "day" (a dive day) or "trip"; "" reads as a dive. (kit lane, format 2)
+    @D public var kind: String = ""
+    /// Air use at the surface in litres per minute for the gas worked out; 0 = not said. (kit lane, format 2)
+    @D public var airUse: Double = 0
     public init() {}
 }
 
