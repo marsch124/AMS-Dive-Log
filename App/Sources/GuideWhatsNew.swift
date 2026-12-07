@@ -1,0 +1,83 @@
+import Foundation
+
+struct WhatsNewGroup: Identifiable { let title: String; let lines: [String]; var id: String { title } }
+struct WhatsNewVersion: Identifiable { let number: String; let date: String; let groups: [WhatsNewGroup]; var id: String { number } }
+
+/// Every version, newest first.
+enum WhatsNewList {
+    static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.1", date: "7 December 2026", groups: [
+            WhatsNewGroup(title: "The whole app, first version", lines: [
+                "AMS Dive Log is new: a logbook for scuba diving and freediving on iPhone, iPad and Mac.",
+                "The look is always deep blue; the only colour that means something is the water of a dive.",
+                "Your data lives in iCloud and syncs between your devices; every device also keeps its own full copy.",
+            ]),
+            WhatsNewGroup(title: "The board", lines: [
+                "One tile for each part; press and hold a tile and drag to put them in your order.",
+                "Settings can hide tiles you do not use.",
+                "\"On this day\" shows dives from earlier years on this day.",
+                "Log a dive: a full-colour button for a scuba dive or a freediving session.",
+                "iPad and Mac show the parts in a list at the side.",
+            ]),
+            WhatsNewGroup(title: "Scuba dives", lines: [
+                "Log a dive with panels that open for what the dive was (decompression, trimix, nitrox, wreck, cave or mine, night, drift, boat, liveaboard, teaching, photo, altitude, drysuit).",
+                "A new dive starts from your last dive in the same water.",
+                "Two divers in one form: the second diver's depth, time, stops and gas are copied from the first.",
+                "Calculated lines: MOD, pO2, END, air use and OTU, each marked \"calculated\"; air use can be typed over.",
+                "Stars for round numbers, firsts and the ones you set by hand.",
+                "How complete a dive is: only a number or date, basic, or full.",
+                "\"To check\" marks a best guess; press Checked when you have looked.",
+                "Wet notes: photograph the page and the phone reads it into empty fields.",
+                "Photos from the day, a sketch by finger or pencil, and signatures of others.",
+                "Near miss and \"Unwell after the dive\" notes, kept private.",
+                "Search, filter by water and tick, and a list grouped by year.",
+            ]),
+            WhatsNewGroup(title: "Old logbooks", lines: [
+                "Add a scanned logbook as a PDF and type its dives beside the page.",
+                "Mark pages done, jump to the next page not done, and keep a list of dives to check.",
+            ]),
+            WhatsNewGroup(title: "Freediving", lines: [
+                "Sessions of four kinds with nine disciplines and a readiness note.",
+                "Personal bests in three lists: every dive, clean training and competition.",
+                "Competitions with your role, rules and points.",
+                "Training plans by week and day, with \"Log this session\".",
+                "A calm reminder to look back after a blackout or loss of motor control.",
+            ]),
+            WhatsNewGroup(title: "Stories and people", lines: [
+                "Highlights with a map, a book, a journal, photos and links; stars join them by themselves.",
+                "Dive sites on a list and a map, coloured by water.",
+                "Sea life, people and trips.",
+            ]),
+            WhatsNewGroup(title: "Papers and career", lines: [
+                "Certificates on four ladders, as a ladder, a wall or a list.",
+                "Courses taken, with teacher and the certificate they led to.",
+                "Instructor career with students, certifications, years and a timeline.",
+            ]),
+            WhatsNewGroup(title: "Equipment, planning and due dates", lines: [
+                "Equipment with next service, visual and hydro days, retire, and service notes.",
+                "Dive plans, gas plans, checklists, a schedule, a charging list, after-dive to-dos and two templates.",
+                "Due soon: overdue, the next 60 days and later, with reminders on this device.",
+            ]),
+            WhatsNewGroup(title: "Numbers, print and medical", lines: [
+                "Numbers and records with calm sentences and charts.",
+                "Print or share a dive, a highlight, a site, certificates and the instructor record as a PDF.",
+                "Emergency card always open; medical notes locked with the device's unlock.",
+            ]),
+            WhatsNewGroup(title: "Import", lines: [
+                "Record files, dive computer files (UDDF and Shearwater CSV) and AMS Apnea sessions.",
+                "A list of earlier imports.",
+            ]),
+            WhatsNewGroup(title: "Safety", lines: [
+                "A safety copy every day (the last 60 are kept), a copy before putting back, and a proof that a copy can be read.",
+                "A change log of who changed what and when.",
+                "A removed record keeps its content for 30 days, then only an empty trace stays.",
+                "A device with an older app stays read-only until it is updated.",
+            ]),
+            WhatsNewGroup(title: "On the Mac and iPhone", lines: [
+                "Keys on the Mac, with Shift-Command-? showing all of them.",
+                "A Log a dive button for the iPhone's home screen and lock screen.",
+                "How it works and What's new, both here in Settings.",
+            ]),
+        ]),
+    ]
+}
