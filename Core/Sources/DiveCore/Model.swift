@@ -472,6 +472,16 @@ public struct Highlight: Record {
     /// True for a highlight the app made by itself from a star (a round number, a first).
     @D public var automatic: Bool = false
     @D public var order: Int = 0
+    /// The project journal: dated entries, text exactly as written.
+    @D public var journal: [JournalEntry] = []
+    public init() {}
+}
+
+/// One dated entry of a project highlight's journal.
+public struct JournalEntry: Codable, Equatable, Identifiable {
+    @D public var id: String = newID("jr")
+    @D public var day: String = ""
+    @D public var text: String = ""
     public init() {}
 }
 
