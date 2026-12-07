@@ -84,7 +84,7 @@ struct SessionEditor: View {
                 Card {
                     HStack { Heading("Look back", symbol: "bell"); PrivateMark() }
                     DayRow("Look back on", day: $s.followUpDay)
-                    Text("A reminder is made for that day. It does not say what happened.").font(.footnote).foregroundStyle(Look.quiet)
+                    Text("It shows once in Due soon on that day. It does not say what happened.").font(.footnote).foregroundStyle(Look.quiet)
                 }
             }
             if !isDry {
