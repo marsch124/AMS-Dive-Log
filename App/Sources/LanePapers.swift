@@ -187,7 +187,7 @@ struct CertificatePage: View {
                 }
                 HStack(spacing: 8) {
                     Button("Change") { changing = true }.buttonStyle(MainButtonStyle()).accessibilityIdentifier("certificate.change")
-                    Button("Remove") { store.remove(c.id, in: \.certificates, undoWord: "Certificate"); dismiss() }.buttonStyle(SmallButtonStyle()).frame(maxWidth: .infinity).accessibilityIdentifier("certificate.remove")
+                    Button { store.remove(c.id, in: \.certificates, undoWord: "Certificate"); dismiss() } label: { Text("Remove").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("certificate.remove")
                 }
             }
             .sheet(isPresented: $changing) { CertificateEditor(certificateID: c.id, diverID: c.diverID) }

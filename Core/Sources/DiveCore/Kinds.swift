@@ -197,7 +197,7 @@ public enum GearKind: String, CaseIterable, Identifiable {
     }
     public var symbol: String {
         switch self {
-        case .regulator: "lungs"; case .cylinder: "cylinder"; case .computer: "applewatch"; case .suit: "figure.arms.open"; case .bcd: "backpack"
+        case .regulator: "gauge.with.dots.needle.67percent"; case .cylinder: "cylinder"; case .computer: "applewatch"; case .suit: "figure.arms.open"; case .bcd: "backpack"
         case .light: "flashlight.on.fill"; case .fins: "water.waves"; case .mask: "eyeglasses"; case .reel: "circle.dotted"; case .camera: "camera"; case .other: "shippingbox"
         }
     }

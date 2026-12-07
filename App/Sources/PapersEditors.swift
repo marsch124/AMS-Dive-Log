@@ -127,7 +127,7 @@ struct CareerEditor: View {
     @State private var loaded = false
 
     var body: some View {
-        FormSheet(title: entryID == nil ? "Add to the instructor years" : "Change entry", canSave: !e.day.isEmpty && (e.kind != "milestone" || !e.title.isEmpty), onSave: save) {
+        FormSheet(title: entryID == nil ? "Add to the career" : "Change entry", canSave: !e.day.isEmpty && (e.kind != "milestone" || !e.title.isEmpty), onSave: save) {
             Card {
                 ChoiceRow("What it is", selection: $e.kind, options: Papers.careerKinds.map { ($0.value, $0.title) }, none: nil)
                 DayRow("Day, month or year", day: $e.day, allowPartial: true)

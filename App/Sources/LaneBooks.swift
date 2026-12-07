@@ -69,7 +69,7 @@ struct OldBooksScreen: View {
                             if BookRules.isFinished(b) { Image(systemName: "checkmark.circle.fill") }
                             Text(BookRules.progress(b))
                         }.font(.subheadline)
-                        Text("\(Num.grouped(typed)) dives typed").font(.subheadline)
+                        Text("\(Num.grouped(typed)) \(typed == 1 ? "dive" : "dives") typed").font(.subheadline)
                         if check > 0 { HStack(spacing: 4) { ToCheckMark(word: false); Text("\(check) to check") }.font(.footnote) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

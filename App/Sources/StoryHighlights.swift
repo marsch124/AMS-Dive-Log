@@ -177,7 +177,7 @@ struct HighlightPage: View {
                 Flow(spacing: 12) {
                     if let kind { Label(kind.title, systemImage: kind.symbol).font(.subheadline).foregroundStyle(Look.quiet) }
                     if !h.day.isEmpty { Fact("When", Day.shown(h.day)) }
-                    if !span.isEmpty { Fact("Dives", span) }
+                    if !span.isEmpty { Fact("Dive days", span) }
                     if !sites.isEmpty { Fact("Place", sites.map(\.name).joined(separator: ", ")) }
                 }
             }

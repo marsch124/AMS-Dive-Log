@@ -7,6 +7,14 @@ struct DiveLogApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
+        #if os(iOS)
+        // Segmented pickers in the deep-blue look (the system's grey would show through otherwise).
+        let seg = UISegmentedControl.appearance()
+        seg.backgroundColor = UIColor(Look.field)
+        seg.selectedSegmentTintColor = UIColor(Look.action)
+        seg.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .normal)
+        seg.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .selected)
+        #endif
         #if DEBUG
         StoreDrill.runIfAsked()     // "-storeDrill:<result file>": runs the saving code against real files, then quits
         #endif
