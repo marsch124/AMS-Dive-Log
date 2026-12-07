@@ -1,0 +1,208 @@
+import SwiftUI
+import DiveCore
+
+/// The scuba logbook: newest dive first, grouped by year, fast with thousands of dives (rows are built only when they scroll into view).
+struct ScubaLogScreen: View {
+    @EnvironmentObject var store: Store
+    @State private var index: LogbookIndex?
+    @State private var filter = LogbookFilter()
+    @State private var showFilters = false
+    @State private var logging = false
+
+    private var ownerID: String { store.me?.id ?? "" }
+    private var partnerID: String { store.partner?.id ?? "" }
+
+    var body: some View {
+        let rows = index?.rows(filter, ownerID: ownerID, partnerID: partnerID) ?? []
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 6, pinnedViews: []) {
+                header(count: rows.count)
+                if let index {
+                    if index.newest.isEmpty {
+                        EmptyInvite(symbol: "water.waves", title: "Log your first dive", button: "Log a dive") { logging = true }
+                    } else if rows.isEmpty {
+                        EmptyInvite(symbol: "magnifyingglass", title: "No dive fits this. Change the words or the filters.")
+                    } else {
+                        ForEach(LogbookRules.yearGroups(rows), id: \.year) { group in
+                            yearHeading(group.year, group.dives.count)
+                            ForEach(group.dives, id: \.id) { d in
+                                LogbookRow(dive: d, index: index, filter: filter, ownerID: ownerID, partnerID: partnerID)
+                            }
+                        }
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 30)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Look.bg)
+        .foregroundStyle(Look.text)
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            Button { logging = true } label: { Label("Log a dive", systemImage: "plus") }
+                .buttonStyle(MainButtonStyle())
+                .frame(maxWidth: 420)
+                .padding(.horizontal, 12).padding(.bottom, 6)
+                .keyboardShortcut("n", modifiers: [.command, .option])
+                .accessibilityIdentifier("scuba.log")
+        }
+        .sheet(isPresented: $logging) { DiveEditor() }
+        .task(id: store.data.savedAt) { index = LogbookIndex(store.data) }
+        .onAppear { if RunMode.showKey == "scubaFilters" { showFilters = true } }
+        .accessibilityIdentifier("scuba.screen")
+    }
+
+    // MARK: Top of the list
+
+    @ViewBuilder private func header(count: Int) -> some View {
+        let d = store.data
+        let mine = d.dives(of: ownerID).count
+        VStack(alignment: .leading, spacing: 8) {
+            if let partner = store.partner {
+                Picker("Whose dives", selection: $filter.who) {
+                    Text(store.me?.firstName ?? "Me").tag(LogbookWho.owner)
+                    Text(partner.firstName).tag(LogbookWho.partner)
+                    Text("Both").tag(LogbookWho.both)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("scuba.who")
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Look.quiet)
+                TextField("Search place, buddy or notes", text: $filter.query)
+                    .textFieldStyle(.plain)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("scuba.search")
+                if !filter.query.isEmpty {
+                    Button { filter.query = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 36) }
+                        .buttonStyle(.plain).foregroundStyle(Look.quiet).accessibilityLabel("Clear the search")
+                }
+            }
+            .padding(.horizontal, 8).frame(minHeight: 40).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+            HStack(spacing: 8) {
+                Button { withAnimation { showFilters.toggle() } } label: {
+                    Label(filterWord, systemImage: "line.3.horizontal.decrease.circle")
+                }
+                .buttonStyle(SmallButtonStyle())
+                .accessibilityIdentifier("scuba.filters")
+                if !filter.waters.isEmpty || !filter.ticks.isEmpty {
+                    Button("Clear filters") { filter.waters = []; filter.ticks = [] }.buttonStyle(SmallButtonStyle())
+                }
+                Spacer(minLength: 0)
+                Fact(filter.isNarrowed ? "Shown" : "Dives", Num.grouped(count))
+                    .accessibilityIdentifier("scuba.count")
+                if !filter.isNarrowed && filter.who == .both && mine > 0 { Fact("Mine", Num.grouped(mine)) }
+            }
+            if showFilters { filters }
+        }
+        .padding(.bottom, 4)
+    }
+
+    private var filterWord: String {
+        let n = filter.waters.count + filter.ticks.count
+        return n == 0 ? "Filter by water and tick" : "Filtered: \(n)"
+    }
+
+    private var filters: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Water").font(.footnote).foregroundStyle(Look.quiet)
+            Flow {
+                ForEach(Water.allCases) { w in
+                    Chip(title: w.title, symbol: w.symbol, on: filter.waters.contains(w.rawValue)) { toggle(&filter.waters, w.rawValue) }
+                }
+            }
+            Text("Ticks (a dive must have every one you pick)").font(.footnote).foregroundStyle(Look.quiet)
+            Flow {
+                ForEach(DiveTick.allCases) { t in
+                    Chip(title: t.title, symbol: t.symbol, on: filter.ticks.contains(t.rawValue)) { toggle(&filter.ticks, t.rawValue) }
+                }
+            }
+        }
+        .padding(10).background(Look.card, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func toggle(_ set: inout Set<String>, _ v: String) { if set.contains(v) { set.remove(v) } else { set.insert(v) } }
+
+    private func yearHeading(_ year: String, _ count: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(verbatim: year.isEmpty ? "Year not known" : year).font(.headline)
+            Text(verbatim: count == 1 ? "1 dive" : "\(Num.grouped(count)) dives").font(.subheadline).foregroundStyle(Look.quiet)
+        }
+        .padding(.top, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One dive in the list: water dot, number, day, place, depth and time each beside its name, and the marks.
+struct LogbookRow: View {
+    let dive: Dive
+    let index: LogbookIndex
+    let filter: LogbookFilter
+    let ownerID: String
+    let partnerID: String
+    @EnvironmentObject var store: Store
+
+    /// Whose figures the row shows: the diver picked in the switch; with "Both", the owner's, else the partner's.
+    private var shownDiver: String {
+        switch filter.who {
+        case .owner: ownerID
+        case .partner: partnerID
+        case .both: dive.parts.contains { $0.diverID == ownerID } ? ownerID : (dive.parts.first?.diverID ?? ownerID)
+        }
+    }
+
+    var body: some View {
+        let who = shownDiver
+        let part = dive.parts.first { $0.diverID == who } ?? dive.parts.first
+        let byDate = index.countByDate[part?.diverID ?? who]?[dive.id]
+        let number = LogbookRules.numberWords(written: part?.number ?? "", byDate: byDate)
+        let place = index.place[dive.id] ?? ""
+        let level = Completeness.of(dive, place: place)
+        let alsoName = filter.who == .both && dive.parts.count > 1 ? "with \(store.name(of: dive.parts.first { $0.diverID != part?.diverID }?.diverID ?? ""))" : ""
+        NavigationLink(value: Route.dive(dive.id)) {
+            HStack(alignment: .top, spacing: 10) {
+                WaterDot(water: dive.water).padding(.top, 5)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(verbatim: "Dive \(number)").font(.headline)
+                        if index.stars.contains(dive.id) { StarMark() }
+                        Spacer(minLength: 0)
+                    }
+                    Text(verbatim: [dive.day.isEmpty ? "Day not known" : Day.shown(dive.day), place.isEmpty ? "Place not said" : place, alsoName].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(Look.quiet).lineLimit(2)
+                    HStack(spacing: 12) {
+                        if let p = part, p.maxDepth > 0 { Fact("Max depth", Num.text(p.maxDepth) + " m") }
+                        if let p = part, p.minutes > 0 { Fact("Time", Num.minutes(p.minutes)) }
+                    }
+                    HStack(spacing: 10) {
+                        if !dive.meta.toCheck.isEmpty { ToCheckMark() }
+                        CompletenessMark(level: level)
+                    }
+                }
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet).padding(.top, 6)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minHeight: 44)
+            .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(spoken(number: number, part: part, place: place, level: level))
+        .accessibilityIdentifier("scuba.row.\(dive.id)")
+    }
+
+    private func spoken(number: String, part: DiverPart?, place: String, level: Completeness) -> String {
+        var s = "Dive \(number), \(dive.day.isEmpty ? "day not known" : Day.shown(dive.day)), \(place.isEmpty ? "place not said" : place)"
+        if let p = part, p.maxDepth > 0 { s += ", max depth \(Num.text(p.maxDepth)) metres" }
+        if let p = part, p.minutes > 0 { s += ", \(Num.minutes(p.minutes))" }
+        if index.stars.contains(dive.id) { s += ", starred" }
+        if !dive.meta.toCheck.isEmpty { s += ", to check" }
+        return s + ", completeness \(level.title)"
+    }
+}
