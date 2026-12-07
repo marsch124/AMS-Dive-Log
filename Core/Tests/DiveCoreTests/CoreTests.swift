@@ -227,4 +227,13 @@ final class SpeedTests: XCTestCase {
         let p = ImportPlanner.plan(file: file, here: AppData(), fileName: "a.json", mark: "m", withFiles: true)
         XCTAssertEqual(p.toWrite.files.count, 1); XCTAssertEqual(p.toWrite.books.count, 1)
     }
+
+    func testImportMapsOwnerAndPartnerOnPapersAndBooks() {
+        var here = AppData(); var me = Diver(); me.id = "d_me"; me.isOwner = true; var her = Diver(); her.id = "d_her"; here.divers = [me, her]
+        var file = AppData(); var c = Certificate(); c.diverID = ImportPlanner.partnerMark; file.certificates = [c]
+        var b = ScanBook(); b.diverID = ImportPlanner.ownerMark; file.books = [b]
+        let p = ImportPlanner.plan(file: file, here: here, fileName: "a.json", mark: "m")
+        XCTAssertEqual(p.toWrite.certificates.first?.diverID, "d_her")
+        XCTAssertEqual(p.toWrite.books.first?.diverID, "d_me")
+    }
 }

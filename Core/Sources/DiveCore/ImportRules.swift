@@ -120,10 +120,20 @@ public enum ImportPlanner {
                 else if out.dives[i].parts[j].diverID == partnerMark, let partner { out.dives[i].parts[j].diverID = partner }
             }
         }
-        for i in out.sessions.indices {
-            if out.sessions[i].diverID == ownerMark { out.sessions[i].diverID = me }
-            else if out.sessions[i].diverID == partnerMark, let partner { out.sessions[i].diverID = partner }
+        // Every other record that names a diver: owner and partner become this logbook's two divers.
+        func map(_ id: inout String) {
+            if id == ownerMark { id = me } else if id == partnerMark, let partner { id = partner }
         }
+        for i in out.sessions.indices { map(&out.sessions[i].diverID) }
+        for i in out.competitions.indices { for j in out.competitions[i].starts.indices { map(&out.competitions[i].starts[j].diverID) } }
+        for i in out.plans.indices { map(&out.plans[i].diverID) }
+        for i in out.certificates.indices { map(&out.certificates[i].diverID) }
+        for i in out.courses.indices { map(&out.courses[i].diverID) }
+        for i in out.career.indices { map(&out.career[i].diverID) }
+        for i in out.reminders.indices { map(&out.reminders[i].diverID) }
+        for i in out.medical.indices { map(&out.medical[i].diverID) }
+        for i in out.books.indices { map(&out.books[i].diverID) }
+        for i in out.events.indices { for j in out.events[i].diverIDs.indices { map(&out.events[i].diverIDs[j]) } }
         return out
     }
 

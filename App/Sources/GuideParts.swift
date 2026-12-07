@@ -199,6 +199,7 @@ enum GuideParts {
         GuidePart(key: "import", title: "Import", symbol: "square.and.arrow.down", lines: [
             "Files to import: record files in the app's own format, from the Import folder or chosen by you.",
             "Each record is new, updated, the same, kept (you changed it here) or skipped.",
+            "A folder \"<file name> files\" beside the file brings its scans and pictures along.",
             "Dive computer files (UDDF and Shearwater CSV) are matched to a dive by day and start time within 30 minutes.",
             "Without a time, depth and minutes are used; when it is not clear, you choose Join, Make new dive or Leave out.",
             "Only empty fields are filled; the depth curve is drawn on the dive page.",

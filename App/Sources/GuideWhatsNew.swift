@@ -6,6 +6,17 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.2", date: "7 December 2026", groups: [
+            WhatsNewGroup(title: "Import", lines: [
+                "Import now brings scans and pictures too: old logbooks as PDFs and certificate pictures come in with their entries.",
+                "Scans are moved into the app's iCloud folder, not copied, so a big logbook is stored only once.",
+                "Certificates, courses, plans, competitions and old logbooks from a file now go to you or your partner, like dives already did.",
+                "Import waits until your logbook is started, so nothing can arrive without a diver.",
+            ]),
+            WhatsNewGroup(title: "Fixed", lines: [
+                "A dive typed from an old logbook keeps that book's own number when you pick the water first.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.1", date: "7 December 2026", groups: [
             WhatsNewGroup(title: "The whole app, first version", lines: [
                 "AMS Dive Log is new: a logbook for scuba diving and freediving on iPhone, iPad and Mac.",

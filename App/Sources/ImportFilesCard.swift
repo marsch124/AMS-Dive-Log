@@ -116,6 +116,8 @@ struct ImportFilesCard: View {
                 if FileManager.default.fileExists(atPath: target.path) { return true }
                 let from = src.appendingPathComponent(ref.fileName)
                 guard FileManager.default.fileExists(atPath: from.path) else { return false }
+                // Moved, not copied: the Import folder sits in the same iCloud folder, so big scans are stored once.
+                if (try? FileManager.default.moveItem(at: from, to: target)) != nil { return true }
                 return (try? FileManager.default.copyItem(at: from, to: target)) != nil
             }
         }

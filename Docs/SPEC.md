@@ -132,6 +132,8 @@ Hero photo (or a band in the water colour), head card, a "To check" card with th
 
 ## 11. Import
 - Record files: JSON in the app's own format, from the `Import/` folder (beside `Data`) or chosen. Per record: new, updated (only if untouched since a previous import), same, kept (changed here) or skipped. Each import carries an `importMark` run and fingerprint and is listed under "Earlier imports".
+- Scans and pictures with a record file: a folder named `<file name> files` beside the file holds the bytes as `<file id>.<ext>`. Only then do the file's `files` entries come in; each one's bytes are MOVED into `Data/Files` (same iCloud folder, stored once) before the entry is written; an entry whose bytes are missing is left out, never written empty.
+- A file from outside names the divers `diver_owner` and `diver_partner`; on import they become this logbook's owner and partner on every record that names a diver (dive parts, sessions, competition starts, plans, certificates, courses, career, reminders, plan events, medical notes, scanned logbooks). Without a started logbook the Import button is replaced by "Start your logbook first".
 - Dive computer files (UDDF, Shearwater CSV): matched by exact day and a start within 30 minutes; with no time, by depth and minutes within a tolerance (10 percent, at least 1.5 m / 5 min). When it is not clear the person chooses: Join / Make new dive (marked to check: day, depth, minutes) / Leave out. Only empty fields are filled; the file is stored once and the depth curve is drawn on the dive page.
 - AMS Apnea backup: each session becomes a static session with its holds. IDs are deterministic, so a second import adds nothing.
 
