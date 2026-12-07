@@ -40,6 +40,9 @@ struct MainView: View {
                             else { BoardView(log: { logging = $0 }, open: { selection = $0.rawValue }) }
                         }
                         .navigationDestination(for: Route.self) { $0.screen }
+                        #if os(macOS)
+                        .toolbarBackground(Look.bg, for: .windowToolbar)   // a page that does not scroll at the top gave a grey title bar
+                        #endif
                     }
                 }
                 .onChange(of: selection) { _, _ in detailPath = [] }
@@ -53,6 +56,7 @@ struct MainView: View {
         }
         .sheet(isPresented: $showKeys) { AllKeysSheet(isShown: $showKeys) }
         .modifier(AllKeysKeyCatcher())
+        .macLookHooks()   // picture runs only (-show:mac…)
         .onReceive(NotificationCenter.default.publisher(for: .showKeys)) { _ in if logging == nil { showKeys = true } }
         .onOpenURL { url in
             // amsdivelog://log/scuba and …/free: the "Log a dive" button on the iPhone's home screen.
@@ -109,7 +113,7 @@ struct BoardView: View {
         }
         out.append(Tile(key: "free", title: "Freediving", figure: Num.grouped(d.live(d.sessions).count), line: "sessions", symbol: Part.free.symbol, route: .part(.free)))
         let toCheck = BookRules.toCheckCount(d)
-        out.append(Tile(key: "oldBooks", title: "Old logbooks", figure: Num.grouped(d.live(d.books).count), line: toCheck > 0 ? "\(toCheck) dives to check" : "", symbol: Part.oldBooks.symbol, route: .part(.oldBooks)))
+        out.append(Tile(key: "oldBooks", title: "Old logbooks", figure: Num.grouped(d.live(d.books).count), line: toCheck > 0 ? "\(toCheck) \(toCheck == 1 ? "dive" : "dives") to check" : "", symbol: Part.oldBooks.symbol, route: .part(.oldBooks)))
         out.append(Tile(key: "highlights", title: "Highlights", figure: Num.grouped(d.live(d.highlights).count), symbol: Part.highlights.symbol, route: .part(.highlights)))
         out.append(Tile(key: "sites", title: "Dive sites", figure: Num.grouped(d.live(d.sites).count), symbol: Part.sites.symbol, route: .part(.sites)))
         out.append(Tile(key: "life", title: "Sea life", figure: Num.grouped(d.live(d.species).count), line: "kinds seen", symbol: Part.life.symbol, route: .part(.life)))

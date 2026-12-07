@@ -69,7 +69,7 @@ struct OldBooksScreen: View {
                             if BookRules.isFinished(b) { Image(systemName: "checkmark.circle.fill") }
                             Text(BookRules.progress(b))
                         }.font(.subheadline)
-                        Text("\(Num.grouped(typed)) dives typed").font(.subheadline)
+                        Text(verbatim: "\(Num.grouped(typed)) \(typed == 1 ? "dive" : "dives") typed").font(.subheadline)
                         if check > 0 { HStack(spacing: 4) { ToCheckMark(word: false); Text("\(check) to check") }.font(.footnote) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -88,7 +88,7 @@ struct OldBooksScreen: View {
         }
         .contextMenu { Button("Remove", role: .destructive) { store.remove(b.id, in: \.books, undoWord: "Logbook") } }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(b.title), \(BookRules.progress(b)), \(typed) dives typed")
+        .accessibilityLabel("\(b.title), \(BookRules.progress(b)), \(typed) \(typed == 1 ? "dive" : "dives") typed")
         .accessibilityIdentifier("books.row")
     }
 

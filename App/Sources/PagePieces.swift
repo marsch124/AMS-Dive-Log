@@ -129,6 +129,19 @@ struct EmptyInvite: View {
     }
 }
 
+#if os(macOS)
+/// Cancel beside Save on a Mac sheet: an outline, the same size as the full-colour Save.
+private struct SheetCancelStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline).foregroundStyle(Look.text)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Look.field.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Look.line, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+    }
+}
+#endif
+
 /// A page where something is changed: Cancel and Save (or Done) in the bar; on the Mac, Escape is Cancel.
 struct FormSheet<Content: View>: View {
     let title: String
@@ -138,20 +151,33 @@ struct FormSheet<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
     var body: some View {
+        #if os(macOS)
+        // On the Mac the system draws grey bars round a sheet; here the title and the buttons sit on the deep blue.
+        VStack(spacing: 0) {
+            Text(title).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 12)
+            Page { content }
+            Divider().overlay(Look.line)
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel") { dismiss() }.buttonStyle(SheetCancelStyle()).frame(width: 120).keyboardShortcut(.cancelAction).accessibilityIdentifier("form.cancel")
+                Button(saveWord) { onSave(); dismiss() }.buttonStyle(MainButtonStyle()).frame(width: 120).disabled(!canSave).keyboardShortcut(.return, modifiers: .command).accessibilityIdentifier("form.save")
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10)
+        }
+        .background(Look.bg)
+        .preferredColorScheme(.dark)
+        .frame(minWidth: 560, idealWidth: 640, minHeight: 520, idealHeight: 680)
+        #else
         NavigationStack {
             Page { content }
                 .navigationTitle(title)
-                #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
-                #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("form.cancel") }
                     ToolbarItem(placement: .confirmationAction) { Button(saveWord) { onSave(); dismiss() }.disabled(!canSave).keyboardShortcut(.return, modifiers: .command).accessibilityIdentifier("form.save") }
                 }
         }
         .preferredColorScheme(.dark)
-        #if os(macOS)
-        .frame(minWidth: 560, idealWidth: 640, minHeight: 520, idealHeight: 680)
         #endif
     }
 }
@@ -214,6 +240,7 @@ struct NumberRow: View {
         FieldBox(name: name) {
             HStack(spacing: 6) {
                 TextField("", text: $text)
+                    .textFieldStyle(.plain)
                     .multilineTextAlignment(.leading)
                     #if os(iOS)
                     .keyboardType(.decimalPad)
@@ -239,6 +266,7 @@ struct OptNumberRow: View {
         FieldBox(name: name) {
             HStack(spacing: 6) {
                 TextField("", text: $text)
+                    .textFieldStyle(.plain)
                     .multilineTextAlignment(.leading)
                     #if os(iOS)
                     .keyboardType(.numbersAndPunctuation)
@@ -331,6 +359,9 @@ struct DayRow: View {
                 switch precision {
                 case 3:
                     DatePicker("", selection: Binding(get: { date }, set: { day = Day.text($0) }), displayedComponents: .date).labelsHidden()
+                        #if os(macOS)
+                        .datePickerStyle(.compact).padding(.horizontal, 6).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+                        #endif
                         .environment(\.timeZone, TimeZone(identifier: "Europe/Stockholm")!)
                 case 2:
                     Picker("", selection: Binding(get: { Int(day.suffix(2)) ?? 1 }, set: { day = String(day.prefix(4)) + "-" + String(format: "%02d", $0) })) {
@@ -370,6 +401,9 @@ struct TimeRow: View {
                         let c = Calendar.current.dateComponents([.hour, .minute], from: d)
                         time = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
                     }), displayedComponents: .hourAndMinute).labelsHidden()
+                    #if os(macOS)
+                    .datePickerStyle(.compact).padding(.horizontal, 6).frame(minHeight: 36).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+                    #endif
                     Button("Not known") { time = "" }.buttonStyle(SmallButtonStyle())
                 }
                 Spacer(minLength: 0)
