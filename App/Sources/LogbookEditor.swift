@@ -405,7 +405,11 @@ struct DiveEditor: View {
             dive = d
         } else {
             var d = LogbookRules.newDive(in: store.data, diverID: primaryID, water: "", day: scan == nil ? Day.today : "")
-            if let scan { d.scan = scan; d.meta.origin = "logbook" }
+            if let scan {
+                d.scan = scan; d.meta.origin = "logbook"
+                // Typed from an old logbook: the number goes on from the last dive typed in THAT book, not from the newest dive anywhere.
+                if let book = store.data.books.first(where: { $0.id == scan.bookID }), !d.parts.isEmpty { d.parts[0].number = BookPage.startNumber(for: book, in: store.data) }
+            }
             if let pid = fromPlanID, let ev = store.data.events.first(where: { $0.id == pid && !$0.isRemoved }) {
                 d.plan = ev.divePlan
                 if !ev.siteID.isEmpty { d.siteID = ev.siteID }
@@ -509,7 +513,11 @@ struct DiveEditor: View {
             dive = d
         } else {
             var d = LogbookRules.newDive(in: store.data, diverID: primaryID, water: "", day: scan == nil ? Day.today : "")
-            if let scan { d.scan = scan; d.meta.origin = "logbook" }
+            if let scan {
+                d.scan = scan; d.meta.origin = "logbook"
+                // Typed from an old logbook: the number goes on from the last dive typed in THAT book, not from the newest dive anywhere.
+                if let book = store.data.books.first(where: { $0.id == scan.bookID }), !d.parts.isEmpty { d.parts[0].number = BookPage.startNumber(for: book, in: store.data) }
+            }
             dive = d
             partnerOn = false
         }
