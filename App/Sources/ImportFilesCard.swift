@@ -54,7 +54,12 @@ struct ImportFilesCard: View {
                 Text("Inside: \(plan.inside)").font(.subheadline)
                 Text(ImportPlanner.preview(plan.total)).font(.subheadline).foregroundStyle(Look.quiet)
                 if let last { Text("Imported \(Day.shown(Day.text(last.at))). \(last.summary)").font(.footnote).foregroundStyle(Look.quiet) }
-                if plan.writes > 0 {
+                if plan.writes > 0 && store.data.owner == nil {
+                    // A file from outside names "the owner" and "the partner"; without divers here, its dives would belong to nobody.
+                    Label("Start your logbook first (Board › start here): the dives in this file need you and your partner.", systemImage: "person.badge.plus")
+                        .font(.footnote).foregroundStyle(Tint.amber.color)
+                        .accessibilityIdentifier("import.file.needsDivers")
+                } else if plan.writes > 0 {
                     Button(last == nil ? "Import" : "Import again") { run(item) }
                         .buttonStyle(last == nil ? AnyButtonStyle(MainButtonStyle()) : AnyButtonStyle(SmallButtonStyle()))
                         .accessibilityIdentifier("import.file.run")
