@@ -18,6 +18,8 @@ struct ImportFilesCard: View {
         let sha: String
         var file: AppData?
         var plan: ImportPlan?
+        /// "<file name> files" beside the file: the bytes of its scans and pictures, when it has them.
+        var bytesFolder: URL? = nil
     }
 
     var body: some View {
@@ -91,8 +93,12 @@ struct ImportFilesCard: View {
             let item = await Task.detached(priority: .userInitiated) { () -> Item in
                 let bytes = ImportIO.read(url) ?? Data()
                 let file = ImportPlanner.read(bytes)
-                let plan = file.map { ImportPlanner.plan(file: $0, here: here, fileName: url.lastPathComponent, mark: "preview") }
-                return Item(id: url.path, name: url.lastPathComponent, size: bytes.count, sha: ImportHistory.fingerprint(bytes), file: file, plan: plan)
+                let folderURL = URL(fileURLWithPath: url.deletingPathExtension().path + " files", isDirectory: true)
+                var isDir: ObjCBool = false
+                let hasFolder = FileManager.default.fileExists(atPath: folderURL.path, isDirectory: &isDir) && isDir.boolValue
+                let plan = file.map { ImportPlanner.plan(file: $0, here: here, fileName: url.lastPathComponent, mark: "preview", withFiles: hasFolder) }
+                return Item(id: url.path, name: url.lastPathComponent, size: bytes.count, sha: ImportHistory.fingerprint(bytes), file: file, plan: plan,
+                            bytesFolder: hasFolder ? folderURL : nil)
             }.value
             items.append(item)
         }
@@ -102,7 +108,17 @@ struct ImportFilesCard: View {
         guard let file = item.file else { return }
         let mark = ImportPlanner.runMark()
         // Decided again now, against what is here at this moment.
-        let plan = ImportPlanner.plan(file: file, here: store.data, fileName: item.name, mark: mark)
+        var plan = ImportPlanner.plan(file: file, here: store.data, fileName: item.name, mark: mark, withFiles: item.bytesFolder != nil)
+        if let src = item.bytesFolder {
+            // Bring the bytes first; a file entry whose bytes are missing is left out, never written empty.
+            plan.toWrite.files = plan.toWrite.files.filter { ref in
+                let target = store.files.url(ref.fileName)
+                if FileManager.default.fileExists(atPath: target.path) { return true }
+                let from = src.appendingPathComponent(ref.fileName)
+                guard FileManager.default.fileExists(atPath: from.path) else { return false }
+                return (try? FileManager.default.copyItem(at: from, to: target)) != nil
+            }
+        }
         store.putPlan(plan)
         let words = ImportPlanner.summary(plan.total)
         summary = "\(item.name): \(words)"
@@ -111,7 +127,7 @@ struct ImportFilesCard: View {
         ImportIO.remember(entry, store)
         history = ImportIO.history(store)
         if let i = items.firstIndex(where: { $0.id == item.id }) {
-            items[i].plan = ImportPlanner.plan(file: file, here: store.data, fileName: item.name, mark: "preview")
+            items[i].plan = ImportPlanner.plan(file: file, here: store.data, fileName: item.name, mark: "preview", withFiles: item.bytesFolder != nil)
         }
     }
 }

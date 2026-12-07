@@ -219,4 +219,12 @@ final class SpeedTests: XCTestCase {
         g.endBar = 50
         XCTAssertEqual(Calc.pressureText(g), "200 to 50 bar")
     }
+
+    func testImportBringsFileEntriesOnlyWithTheirFolder() {
+        var file = AppData(); var f = FileRef(); f.id = "file_x"; f.ext = "pdf"; f.kind = "scan"; file.files = [f]
+        var b = ScanBook(); b.id = "book_x"; b.fileID = "file_x"; file.books = [b]
+        XCTAssertEqual(ImportPlanner.plan(file: file, here: AppData(), fileName: "a.json", mark: "m").toWrite.files.count, 0)
+        let p = ImportPlanner.plan(file: file, here: AppData(), fileName: "a.json", mark: "m", withFiles: true)
+        XCTAssertEqual(p.toWrite.files.count, 1); XCTAssertEqual(p.toWrite.books.count, 1)
+    }
 }

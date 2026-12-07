@@ -97,9 +97,11 @@ public enum ImportPlanner {
     }
 
     /// Decides every record of the file against what is here. Never overwrites a record changed here after the file's version.
-    public static func plan(file: AppData, here: AppData, fileName: String, mark: String) -> ImportPlan {
+    /// `withFiles`: a folder "<file name> files" lies beside the file and holds the bytes of its file entries
+    /// (scans, certificate pictures), so its file entries come in too.
+    public static func plan(file: AppData, here: AppData, fileName: String, mark: String, withFiles: Bool = false) -> ImportPlan {
         let file = withOwnDivers(file, here: here)
-        var v = Planner(file: file, here: here, origin: fileName, mark: mark)
+        var v = Planner(file: file, here: here, origin: fileName, mark: mark, withFiles: withFiles)
         AppData.visit(&v)
         return ImportPlan(toWrite: v.out, lists: v.lists)
     }
@@ -126,12 +128,13 @@ public enum ImportPlanner {
     }
 
     private struct Planner: CollectionVisitor {
-        let file: AppData, here: AppData, origin: String, mark: String
+        let file: AppData, here: AppData, origin: String, mark: String, withFiles: Bool
         var out = AppData()
         var lists: [ImportListResult] = []
         mutating func visit<T: Record>(_ name: String, _ path: WritableKeyPath<AppData, [T]>) {
-            // Files are bytes beside the records; a record file brings no bytes, so it brings no file entries.
-            guard name != "files" else { return }
+            // Files are bytes beside the records; a record file alone brings no bytes, so it brings no file entries —
+            // unless its "<name> files" folder came with it.
+            guard name != "files" || withFiles else { return }
             var counts = ImportCounts()
             counts.skipped = file.unreadable[name]?.count ?? 0
             var mine: [String: T] = [:]
