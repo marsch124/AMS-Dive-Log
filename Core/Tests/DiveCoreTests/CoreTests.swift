@@ -161,6 +161,19 @@ final class ReviewFixTests: XCTestCase {
     }
 }
 
+final class SparseFileTests: XCTestCase {
+    /// An empty field is not written; reading the file back gives exactly the same logbook.
+    func testEmptyFieldsAreNotWrittenAndComeBackTheSame() throws {
+        var d = Dive(); d.id = "dive_sparse"; d.day = "2026-08-14"
+        let text = String(decoding: try JSONEncoder.line.encode(d), as: UTF8.self)
+        XCTAssertTrue(text.contains("\"day\":\"2026-08-14\""))
+        XCTAssertFalse(text.contains("\"notes\""), "an empty note must not be in the file")
+        XCTAssertEqual(try JSONDecoder.app.decode(Dive.self, from: Data(text.utf8)), d)
+        let whole = Sample.data
+        XCTAssertEqual(try JSONDecoder.app.decode(AppData.self, from: try JSONEncoder.app.encode(whole)), whole)
+    }
+}
+
 final class SpeedTests: XCTestCase {
     /// 3 000 dives: how long one save's work takes (read the file, merge, write it out twice).
     func testThreeThousandDivesSaveWork() throws {

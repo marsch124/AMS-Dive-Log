@@ -27,14 +27,14 @@ public extension AppData {
     func part(_ d: Dive, _ diverID: String) -> DiverPart? { d.parts.first { $0.diverID == diverID } }
     /// The live dives a diver was on, oldest first.
     func dives(of diverID: String) -> [Dive] {
-        live(dives).filter { d in d.parts.contains { $0.diverID == diverID } }.sorted { DiveOrder.key($0) < DiveOrder.key($1) }
+        live(dives).filter { d in d.parts.contains { $0.diverID == diverID } }.sorted(byKey: { DiveOrder.key($0) })
     }
     /// All live dives, newest first.
-    var divesNewestFirst: [Dive] { live(dives).sorted { DiveOrder.key($0) > DiveOrder.key($1) } }
+    var divesNewestFirst: [Dive] { live(dives).sorted(byKey: { DiveOrder.key($0) }, descending: true) }
     /// Live freediving sessions the person has saved. A draft made by "Log this session" from a plan (origin "plan-draft")
     /// is never one of them: it is not counted, listed or printed until he saves it.
     var liveSessions: [FreeSession] { live(sessions).filter { $0.meta.origin != "plan-draft" } }
-    var sessionsNewestFirst: [FreeSession] { liveSessions.sorted { DiveOrder.key($0) > DiveOrder.key($1) } }
+    var sessionsNewestFirst: [FreeSession] { liveSessions.sorted(byKey: { DiveOrder.key($0) }, descending: true) }
     /// Dives both the owner and the other diver were on.
     func divesTogether(_ a: String, _ b: String) -> [Dive] {
         live(dives).filter { d in d.parts.contains { $0.diverID == a } && d.parts.contains { $0.diverID == b } }
@@ -316,7 +316,7 @@ public enum Numbers {
     /// The first dive each kind of sea life was seen on.
     public static func firstSightings(_ data: AppData) -> [String: Dive] {
         var out: [String: Dive] = [:]
-        for d in data.live(data.dives).sorted(by: { DiveOrder.key($0) < DiveOrder.key($1) }) { for s in d.speciesIDs where out[s] == nil { out[s] = d } }
+        for d in data.live(data.dives).sorted(byKey: { DiveOrder.key($0) }) { for s in d.speciesIDs where out[s] == nil { out[s] = d } }
         return out
     }
 }

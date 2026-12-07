@@ -24,8 +24,11 @@ public extension KeyedDecodingContainer {
         }
         var items: [T] = [], bad: [JSONValue] = []
         while !list.isAtEnd {
+            // The quick way first: read the record straight from the file (a failed read does not move on in the list).
+            // Only what cannot be read is taken a second time, as raw JSON, to be kept exactly as it is.
+            if let item = try? list.decode(T.self) { items.append(item); continue }
             let raw = try list.decode(JSONValue.self)
-            if raw != .null, let item = raw.decoded(T.self) { items.append(item) } else if raw != .null { bad.append(raw) }
+            if raw != .null { bad.append(raw) }
         }
         return (items, bad)
     }
@@ -97,6 +100,14 @@ public func mergeRecords<T: Record>(_ a: [T], _ b: [T]) -> [T] {
 }
 private func tieKey<T: Record>(_ r: T) -> String {
     ((try? JSONEncoder.line.encode(r)).flatMap { String(data: $0, encoding: .utf8) }) ?? r.id
+}
+
+public extension Array {
+    /// Sorted by a key that is worked out ONCE per element (a dive's sort text is costly; 3 000 dives are compared 35 000 times).
+    func sorted<K: Comparable>(byKey key: (Element) -> K, descending: Bool = false) -> [Element] {
+        let keyed = map { (key($0), $0) }
+        return keyed.sorted { descending ? $0.0 > $1.0 : $0.0 < $1.0 }.map(\.1)
+    }
 }
 
 public func newID(_ prefix: String) -> String { prefix + "_" + UUID().uuidString.prefix(12).lowercased() }
@@ -228,6 +239,14 @@ public struct D<T: Codable & Equatable & Fallback>: Codable, Equatable {
     public init(wrappedValue: T) { self.wrappedValue = wrappedValue }
     public init(from decoder: Decoder) throws { wrappedValue = try decoder.singleValueContainer().decode(T.self) }
     public func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(wrappedValue) }
+}
+public extension KeyedEncodingContainer {
+    /// A field that holds nothing more than its fallback ("", 0, false, an empty list) is not written at all: reading
+    /// it back gives the same fallback. A dive then takes a fifth of the room in the file, and saving is that much quicker.
+    mutating func encode<T>(_ value: D<T>, forKey key: Key) throws {
+        if value.wrappedValue == T.fallback { return }
+        try encode(value.wrappedValue, forKey: key)
+    }
 }
 public extension KeyedDecodingContainer {
     func decode<T>(_ type: D<T>.Type, forKey key: Key) throws -> D<T> {

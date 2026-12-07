@@ -58,7 +58,7 @@ public enum StoryRules {
     }
     /// The dives at one site, newest first.
     public static func dives(atSite siteID: String, in data: AppData) -> [Dive] {
-        data.live(data.dives).filter { $0.siteID == siteID }.sorted { DiveOrder.key($0) > DiveOrder.key($1) }
+        data.live(data.dives).filter { $0.siteID == siteID }.sorted(byKey: { DiveOrder.key($0) }, descending: true)
     }
     /// Dives, first and last day, deepest point at a site.
     public static func siteFacts(_ siteID: String, in data: AppData) -> (count: Int, first: String, last: String, deepest: Double) {
@@ -84,7 +84,7 @@ public enum StoryRules {
     public static func divesTogether(contactID: String, in data: AppData) -> [Dive] {
         guard !contactID.isEmpty else { return [] }
         return data.live(data.dives).filter { $0.buddyIDs.contains(contactID) || $0.guideID == contactID || $0.centreID == contactID }
-            .sorted { DiveOrder.key($0) > DiveOrder.key($1) }
+            .sorted(byKey: { DiveOrder.key($0) }, descending: true)
     }
     /// For every person: on how many live dives they were (buddy, guide or dive centre). One pass over the dives.
     public static func togetherCounts(_ data: AppData) -> [String: Int] {
@@ -135,7 +135,7 @@ public enum StoryRules {
     /// The dives of a trip, newest first.
     public static func dives(ofTrip tripID: String, in data: AppData) -> [Dive] {
         guard !tripID.isEmpty else { return [] }
-        return data.live(data.dives).filter { $0.tripID == tripID }.sorted { DiveOrder.key($0) > DiveOrder.key($1) }
+        return data.live(data.dives).filter { $0.tripID == tripID }.sorted(byKey: { DiveOrder.key($0) }, descending: true)
     }
     /// What a trip holds for one diver: dives, the deepest point, the time in the water.
     public static func tripTotals(_ tripID: String, diverID: String, in data: AppData) -> (dives: Int, deepest: Double, minutes: Double) {
@@ -155,7 +155,7 @@ public enum StoryRules {
         return data.live(data.dives).filter { d in
             guard d.tripID != tripID, Day.isExact(d.day) else { return false }
             return d.day >= lo && d.day <= hi
-        }.sorted { DiveOrder.key($0) < DiveOrder.key($1) }
+        }.sorted(byKey: { DiveOrder.key($0) })
     }
 
     // MARK: Sea life

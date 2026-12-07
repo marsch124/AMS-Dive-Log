@@ -273,7 +273,7 @@ public enum PrintPlan {
     public static func site(_ data: AppData, id: String) -> PrintDocument {
         guard let s = data.site(id) else { return PrintDocument(title: "Dive site", pages: []) }
         let ownerID = data.owner?.id ?? ""
-        let dives = data.live(data.dives).filter { $0.siteID == id }.sorted { DiveOrder.key($0) < DiveOrder.key($1) }
+        let dives = data.live(data.dives).filter { $0.siteID == id }.sorted(byKey: { DiveOrder.key($0) })
         // The people met on the dives here (team, guide, centre), each once, by name.
         var people: [String] = []
         for d in dives { for id in d.buddyIDs + [d.guideID, d.centreID] { if let n = data.contact(id)?.name, !people.contains(n) { people.append(n) } } }
