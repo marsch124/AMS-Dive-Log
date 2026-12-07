@@ -1,10 +1,10 @@
 import SwiftUI
 import DiveCore
 
-// STUB — replaced by the "numbers" lane. Keep the type names and their inputs: other parts call them.
+// The "numbers" lane: Numbers and records, Settings, Print / PDF. The screens live in Numbers…, Settings…, Print… files.
 
-struct NumbersScreen: View { var body: some View { ComingScreen(name: "NumbersScreen") } }
-struct SettingsScreen: View { var body: some View { ComingScreen(name: "SettingsScreen") } }
+struct NumbersScreen: View { var body: some View { NumbersView() } }
+struct SettingsScreen: View { var body: some View { SettingsView() } }
 
 /// What can be printed or shared as a PDF.
 enum PrintWhat: Hashable {
@@ -21,5 +21,10 @@ enum PrintWhat: Hashable {
 struct PrintButton: View {
     let what: PrintWhat
     init(_ what: PrintWhat) { self.what = what }
-    var body: some View { EmptyView() }
+    @State private var open = false
+    var body: some View {
+        Button { open = true } label: { Label("Print or share", systemImage: "printer") }
+            .accessibilityIdentifier("print.button")
+            .sheet(isPresented: $open) { PrintSheet(what: what) }
+    }
 }
