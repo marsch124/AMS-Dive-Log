@@ -33,6 +33,14 @@ public struct ImportListResult: Equatable, Identifiable {
 }
 
 public struct ImportPlan {
+    /// Some file entries were left out after planning (their bytes were missing): counted out again, so the summary stays true.
+    public mutating func dropFiles(_ n: Int) {
+        guard n > 0, let i = lists.firstIndex(where: { $0.name == "files" }) else { return }
+        var left = n
+        let fromNew = min(left, lists[i].counts.new); lists[i].counts.new -= fromNew; left -= fromNew
+        let fromUpd = min(left, lists[i].counts.updated); lists[i].counts.updated -= fromUpd; left -= fromUpd
+        lists[i].counts.skipped += n - left
+    }
     /// Only the records to write (new ones and updated ones), stamped; hand each list to `Store.putAll`.
     public var toWrite: AppData
     public var lists: [ImportListResult]
@@ -123,6 +131,20 @@ public enum ImportPlanner {
         // Every other record that names a diver: owner and partner become this logbook's two divers.
         func map(_ id: inout String) {
             if id == ownerMark { id = me } else if id == partnerMark, let partner { id = partner }
+        }
+        if partner == nil {
+            // No second diver here: the partner's own records are left out, never written under a raw mark.
+            let theirs = { (id: String) in id == partnerMark }
+            out.sessions.removeAll { theirs($0.diverID) }
+            for i in out.competitions.indices { out.competitions[i].starts.removeAll { theirs($0.diverID) } }
+            out.plans.removeAll { theirs($0.diverID) }
+            out.certificates.removeAll { theirs($0.diverID) }
+            out.courses.removeAll { theirs($0.diverID) }
+            out.career.removeAll { theirs($0.diverID) }
+            out.reminders.removeAll { theirs($0.diverID) }
+            out.medical.removeAll { theirs($0.diverID) }
+            out.books.removeAll { theirs($0.diverID) }
+            for i in out.events.indices { out.events[i].diverIDs.removeAll(where: theirs) }
         }
         for i in out.sessions.indices { map(&out.sessions[i].diverID) }
         for i in out.competitions.indices { for j in out.competitions[i].starts.indices { map(&out.competitions[i].starts[j].diverID) } }

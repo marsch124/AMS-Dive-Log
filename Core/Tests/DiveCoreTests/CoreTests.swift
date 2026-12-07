@@ -236,4 +236,11 @@ final class SpeedTests: XCTestCase {
         XCTAssertEqual(p.toWrite.certificates.first?.diverID, "d_her")
         XCTAssertEqual(p.toWrite.books.first?.diverID, "d_me")
     }
+
+    func testImportLeavesOutPartnerPapersWithoutPartner() {
+        var here = AppData(); var me = Diver(); me.id = "d_me"; me.isOwner = true; here.divers = [me]
+        var file = AppData(); var c = Certificate(); c.diverID = ImportPlanner.partnerMark; file.certificates = [c]
+        let p = ImportPlanner.plan(file: file, here: here, fileName: "a.json", mark: "m")
+        XCTAssertTrue(p.toWrite.certificates.isEmpty)
+    }
 }

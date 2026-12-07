@@ -10,6 +10,7 @@ struct ImportFilesCard: View {
     @State private var picking = false
     @State private var summary: String?
     @State private var looking = false
+    @State private var moving = false
 
     struct Item: Identifiable {
         let id: String
@@ -63,8 +64,13 @@ struct ImportFilesCard: View {
                         .accessibilityIdentifier("import.file.needsDivers")
                 } else if plan.writes > 0 {
                     Button(last == nil ? "Import" : "Import again") { run(item) }
+                        .disabled(moving)
                         .buttonStyle(last == nil ? AnyButtonStyle(MainButtonStyle()) : AnyButtonStyle(SmallButtonStyle()))
                         .accessibilityIdentifier("import.file.run")
+                    if moving {
+                        Label("Bringing in the scans and pictures… big files may first come down from iCloud.", systemImage: "arrow.down.circle")
+                            .font(.footnote).foregroundStyle(Look.quiet).accessibilityIdentifier("import.file.moving")
+                    }
                 } else {
                     Text("Nothing new to bring in from this file.").font(.footnote).foregroundStyle(Look.quiet)
                 }
@@ -109,18 +115,51 @@ struct ImportFilesCard: View {
         let mark = ImportPlanner.runMark()
         // Decided again now, against what is here at this moment.
         var plan = ImportPlanner.plan(file: file, here: store.data, fileName: item.name, mark: mark, withFiles: item.bytesFolder != nil)
-        if let src = item.bytesFolder {
-            // Bring the bytes first; a file entry whose bytes are missing is left out, never written empty.
-            plan.toWrite.files = plan.toWrite.files.filter { ref in
-                let target = store.files.url(ref.fileName)
-                if FileManager.default.fileExists(atPath: target.path) { return true }
-                let from = src.appendingPathComponent(ref.fileName)
-                guard FileManager.default.fileExists(atPath: from.path) else { return false }
-                // Moved, not copied: the Import folder sits in the same iCloud folder, so big scans are stored once.
-                if (try? FileManager.default.moveItem(at: from, to: target)) != nil { return true }
-                return (try? FileManager.default.copyItem(at: from, to: target)) != nil
-            }
+        guard let src = item.bytesFolder, !plan.toWrite.files.isEmpty else { finish(item, file, plan, mark); return }
+        let refs = plan.toWrite.files
+        let names = refs.map(\.fileName)
+        let targets = names.map { store.files.url($0) }
+        let waiting = names.map { store.files.isWaitingForCloud($0) }
+        moving = true
+        let planned = plan
+        Task {
+            // Off the main thread: big scans may first come down from iCloud.
+            let ok = await Task.detached { Self.bringBytes(names: names, targets: targets, waiting: waiting, from: src) }.value
+            var done = planned
+            done.toWrite.files = zip(refs, ok).filter { $0.1 }.map { $0.0 }
+            done.dropFiles(ok.filter { !$0 }.count)
+            moving = false
+            finish(item, file, done, mark)
         }
+    }
+
+    /// For each file entry: true when its bytes are in the Files folder afterwards. Already there (or on its way from iCloud) = kept;
+    /// otherwise moved (coordinated) from the "<file name> files" folder. A missing file or an unsafe name = false, left out.
+    nonisolated static func bringBytes(names: [String], targets: [URL], waiting: [Bool], from src: URL) -> [Bool] {
+        let fm = FileManager.default
+        return names.indices.map { i in
+            let name = names[i], target = targets[i]
+            guard !name.isEmpty, !name.contains("/"), !name.hasPrefix(".") else { return false }
+            if waiting[i] || fm.fileExists(atPath: target.path) { return true }
+            let from = src.appendingPathComponent(name)
+            let placeholder = src.appendingPathComponent("." + name + ".icloud")
+            guard fm.fileExists(atPath: from.path) || fm.fileExists(atPath: placeholder.path) else { return false }
+            let co = NSFileCoordinator()
+            var err: NSError?
+            // A coordinated read waits until iCloud has brought the file down.
+            try? fm.startDownloadingUbiquitousItem(at: from)
+            co.coordinate(readingItemAt: from, options: [], error: &err) { _ in }
+            var done = false
+            co.coordinate(writingItemAt: from, options: .forMoving, writingItemAt: target, options: .forReplacing, error: &err) { a, b in
+                // Moved, not copied: the Import folder sits in the same iCloud folder, so big scans are stored once.
+                if (try? fm.moveItem(at: a, to: b)) != nil { co.item(at: a, didMoveTo: b); done = true }
+                else { done = (try? fm.copyItem(at: a, to: b)) != nil }
+            }
+            return done
+        }
+    }
+
+    private func finish(_ item: Item, _ file: AppData, _ plan: ImportPlan, _ mark: String) {
         store.putPlan(plan)
         let words = ImportPlanner.summary(plan.total)
         summary = "\(item.name): \(words)"

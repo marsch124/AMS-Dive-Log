@@ -12,6 +12,9 @@ enum WhatsNewList {
                 "Scans are moved into the app's iCloud folder, not copied, so a big logbook is stored only once.",
                 "Certificates, courses, plans, competitions and old logbooks from a file now go to you or your partner, like dives already did.",
                 "Import waits until your logbook is started, so nothing can arrive without a diver.",
+                "Scans still in iCloud are brought down first; a line shows while they move, and the Import button waits.",
+                "Without a partner in your logbook, the partner's papers in a file are left out instead of arriving without a name.",
+                "A scan missing from the folder is counted as skipped, so the summary always tells the truth.",
             ]),
             WhatsNewGroup(title: "Fixed", lines: [
                 "A dive typed from an old logbook keeps that book's own number when you pick the water first.",
