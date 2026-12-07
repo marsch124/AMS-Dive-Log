@@ -13,7 +13,7 @@ struct HighlightsScreen: View {
         let stories: [Highlight] = entries.compactMap { if case .story(let h) = $0 { h } else { nil } }
         let stars: [(StarReason, Dive)] = entries.compactMap { if case .star(let r, let d) = $0 { (r, d) } else { nil } }
         Page {
-            Button { addNew() } label: { Label("Add a highlight", systemImage: "plus") }
+            Button { addNew() } label: { Label("Add a highlight", systemImage: "plus.circle.fill") }
                 .buttonStyle(MainButtonStyle())
                 .keyboardShortcut("n", modifiers: [.command, .option])
                 .accessibilityIdentifier("highlights.add")
@@ -21,7 +21,7 @@ struct HighlightsScreen: View {
                 EmptyInvite(symbol: "star", title: "Keep the stories of your diving here: a project, a book, a record, a first.")
             }
             if !stories.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 6)], spacing: 6) {
                     ForEach(stories) { h in
                         NavigationLink(value: Route.highlight(h.id)) { HighlightCard(highlight: h) }
                             .buttonStyle(.plain)
@@ -34,18 +34,15 @@ struct HighlightsScreen: View {
                     }
                 }
                 if stories.count > 1 {
-                    Text("To arrange the stories: press and hold a card, then drag it onto another card.").font(.footnote).foregroundStyle(Look.quiet)
+                    Label("To arrange the stories: press and hold a card, then drag it onto another card.", systemImage: "hand.draw.fill").font(.footnote).foregroundStyle(Tint.marigold.color)
                 }
             }
             if !stars.isEmpty {
-                Heading("Stars", symbol: "star")
-                Text("Dives with a round number or a first join here by themselves.").font(.footnote).foregroundStyle(Look.quiet)
                 Card {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(stars.enumerated()), id: \.element.0.id) { i, pair in
-                            if i > 0 { Divider().overlay(Look.line) }
-                            starRow(pair.0, pair.1)
-                        }
+                    Heading("Stars", symbol: "star")
+                    Text("Dives with a round number or a first join here by themselves.").font(.footnote).foregroundStyle(Look.quiet)
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(stars.enumerated()), id: \.element.0.id) { _, pair in starRow(pair.0, pair.1) }
                     }
                 }
                 .accessibilityIdentifier("highlights.stars")
@@ -58,15 +55,15 @@ struct HighlightsScreen: View {
         let place = store.data.placeName(d)
         return NavigationLink(value: Route.dive(d.id)) {
             HStack(spacing: 8) {
-                StarMark()
+                IconBadge(symbol: "star.fill", tint: .marigold, size: 38)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: r.text).font(.subheadline)
+                    Text(verbatim: r.text).font(.subheadline.weight(.semibold))
                     Text(verbatim: [d.day.isEmpty ? "" : Day.shown(d.day), place].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(Look.quiet)
                 }
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Tint.marigold.color)
             }
-            .frame(minHeight: 44).contentShape(Rectangle())
+            .frame(minHeight: 40).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Star: \(r.text), dive of \(Day.shown(d.day)). Opens the dive.")
@@ -93,30 +90,56 @@ struct HighlightsScreen: View {
     }
 }
 
-/// A story as a large card: the cover photo, the title, the year and the kind.
+/// How each kind of highlight looks: its own symbol and colour (the golden star is kept for the Stars list).
+extension HighlightKind {
+    var look: (symbol: String, tint: Tint) {
+        switch self {
+        case .exploration: ("map.fill", .sky)
+        case .book: ("book.fill", .paper)
+        case .record: ("medal.fill", .amber)
+        case .first: ("flag.fill", .orange)
+        case .talk: ("mic.fill", .magenta)
+        case .trip: ("airplane", .coral)
+        case .teaching: ("graduationcap.fill", .lime)
+        case .person: ("person.2.fill", .violet)
+        }
+    }
+}
+
+/// A story as a large card: a full-colour band on top (the cover photo, or a large symbol for its kind), then the title, the year and the kind.
 struct HighlightCard: View {
     let highlight: Highlight
     var body: some View {
         let kind = HighlightKind(rawValue: highlight.kind)
+        let look = kind?.look ?? (symbol: "sparkles", tint: Tint.marigold)
         VStack(alignment: .leading, spacing: 0) {
-            if !highlight.coverFileID.isEmpty {
-                StoryPicture(id: highlight.coverFileID, height: 170)
-            } else {
-                ZStack { Look.field; Image(systemName: kind?.symbol ?? "star").font(.largeTitle).foregroundStyle(Look.quiet) }.frame(height: 90)
+            ZStack(alignment: .bottomLeading) {
+                if !highlight.coverFileID.isEmpty {
+                    StoryPicture(id: highlight.coverFileID, height: 150)
+                } else {
+                    ZStack {
+                        LinearGradient(colors: [look.tint.color, look.tint.color.opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Image(systemName: look.symbol).font(.system(size: 52, weight: .semibold)).foregroundStyle(look.tint.ink)
+                    }
+                    .frame(height: 84)
+                }
+                if let kind {
+                    Label(kind.title, systemImage: look.symbol).font(.footnote.weight(.bold)).foregroundStyle(look.tint.ink)
+                        .padding(.horizontal, 8).frame(minHeight: 26)
+                        .background(look.tint.color, in: Capsule()).padding(6)
+                }
             }
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: highlight.title.isEmpty ? "Untitled" : highlight.title).font(.headline).multilineTextAlignment(.leading)
                 if !highlight.subtitle.isEmpty { Text(verbatim: highlight.subtitle).font(.subheadline).foregroundStyle(Look.quiet).multilineTextAlignment(.leading) }
-                HStack(spacing: 6) {
-                    Image(systemName: kind?.symbol ?? "star")
-                    Text(verbatim: [kind?.title ?? "", Day.year(highlight.day)].filter { !$0.isEmpty }.joined(separator: " · "))
+                if !highlight.day.isEmpty {
+                    Label(Day.year(highlight.day), systemImage: "calendar").font(.footnote.weight(.semibold)).foregroundStyle(look.tint.color)
                 }
-                .font(.footnote).foregroundStyle(Look.quiet)
             }
-            .padding(10)
+            .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
+        .background(CardPaint(tint: look.tint))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
@@ -167,22 +190,35 @@ struct HighlightPage: View {
         let kind = HighlightKind(rawValue: h.kind)
         let span = storySpan(dives.last?.day ?? "", dives.first?.day ?? "")
         return Page {
+            let look = kind?.look ?? (symbol: "sparkles", tint: Tint.marigold)
             if !h.coverFileID.isEmpty {
-                Button { viewing = ViewedFile(id: h.coverFileID) } label: { StoryPicture(id: h.coverFileID, height: 240).clipShape(RoundedRectangle(cornerRadius: 12)) }
+                Button { viewing = ViewedFile(id: h.coverFileID) } label: { StoryPicture(id: h.coverFileID, height: 220).clipShape(RoundedRectangle(cornerRadius: 12)) }
                     .buttonStyle(.plain).accessibilityIdentifier("highlight.cover")
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: h.title).font(.title2.weight(.semibold))
-                if !h.subtitle.isEmpty { Text(verbatim: h.subtitle).font(.subheadline).foregroundStyle(Look.quiet) }
-                Flow(spacing: 12) {
-                    if let kind { Label(kind.title, systemImage: kind.symbol).font(.subheadline).foregroundStyle(Look.quiet) }
-                    if !h.day.isEmpty { Fact("When", Day.shown(h.day)) }
-                    if !span.isEmpty { Fact("Dive days", span) }
-                    if !sites.isEmpty { Fact("Place", sites.map(\.name).joined(separator: ", ")) }
+            // The band says the kind of story; the title is already in the bar above.
+            HStack(spacing: 8) {
+                Image(systemName: look.symbol).font(.system(size: 40, weight: .semibold))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: kind?.title ?? "Highlight").font(.headline)
+                    if !h.subtitle.isEmpty { Text(verbatim: h.subtitle).font(.subheadline) }
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(look.tint.ink)
+            .padding(8)
+            .background(look.tint.color, in: RoundedRectangle(cornerRadius: 12))
+            if !h.day.isEmpty || !span.isEmpty || !sites.isEmpty {
+                Card {
+                    FactGrid {
+                        if !h.day.isEmpty { Fact("When", Day.shown(h.day)) }
+                        if !span.isEmpty { Fact("Dive days", span) }
+                        if !sites.isEmpty { Fact("Place", sites.map(\.name).joined(separator: ", ")) }
+                    }
                 }
             }
             if !h.story.isEmpty {
                 Card {
+                    Heading("The story", symbol: "text.book.closed")
                     // A comfortable line length on wide screens: about 70 letters.
                     Text(verbatim: h.story).font(.body).lineSpacing(3).textSelection(.enabled)
                         .frame(maxWidth: 680, alignment: .leading)
@@ -199,7 +235,7 @@ struct HighlightPage: View {
                         .buttonStyle(.plain).accessibilityLabel("Map. Opens it big to zoom into.")
                         if !m.caption.isEmpty { Text(verbatim: m.caption).font(.footnote).foregroundStyle(Look.quiet) }
                     }
-                    Text("Tap the map to open it big, then pinch, drag or double-tap to zoom.").font(.footnote).foregroundStyle(Look.quiet)
+                    Label("Tap the map to open it big, then pinch, drag or double-tap to zoom.", systemImage: "hand.tap.fill").font(.footnote).foregroundStyle(Tint.marigold.color)
                 }
                 .accessibilityIdentifier("highlight.map")
             }
@@ -210,11 +246,13 @@ struct HighlightPage: View {
                 Card {
                     Heading("Project journal", symbol: "text.book.closed")
                     ForEach(h.journal.sorted { StoryRules.dayKey($0.day) < StoryRules.dayKey($1.day) }) { e in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: e.day.isEmpty ? "Day not said" : Day.shown(e.day)).font(.subheadline.weight(.semibold))
-                            Text(verbatim: e.text).font(.body).textSelection(.enabled).frame(maxWidth: 680, alignment: .leading)
+                        HStack(alignment: .top, spacing: 8) {
+                            IconBadge(symbol: "calendar", tint: .coral, size: 34)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(verbatim: e.day.isEmpty ? "Day not said" : Day.shown(e.day)).font(.subheadline.weight(.semibold)).foregroundStyle(Tint.coral.color)
+                                Text(verbatim: e.text).font(.body).textSelection(.enabled).frame(maxWidth: 680, alignment: .leading)
+                            }
                         }
-                        .padding(.vertical, 2)
                     }
                 }
                 .accessibilityIdentifier("highlight.journal")
@@ -232,14 +270,16 @@ struct HighlightPage: View {
                 Card {
                     Heading("Freediving sessions", symbol: "lungs")
                     ForEach(sessions) { s in
-                        StoryLinkRow(route: .session(s.id), title: Day.shown(s.day), line: store.data.placeName(s))
+                        StoryLinkRow(route: .session(s.id), title: Day.shown(s.day), line: store.data.placeName(s), symbol: "lungs.fill", tint: .pink)
                     }
                 }
             }
             if !people.isEmpty {
                 Card {
                     Heading("People", symbol: "person.2")
-                    ForEach(people) { c in StoryLinkRow(route: .contact(c.id), title: c.name, line: c.roles.compactMap { ContactRole(rawValue: $0)?.title }.joined(separator: ", ")) }
+                    ForEach(people) { c in
+                        StoryLinkRow(route: .contact(c.id), title: c.name, line: c.roles.compactMap { ContactRole(rawValue: $0)?.title }.joined(separator: ", "), symbol: PersonLook.of(c).symbol, tint: PersonLook.of(c).tint)
+                    }
                 }
                 .accessibilityIdentifier("highlight.people")
             }
@@ -247,7 +287,7 @@ struct HighlightPage: View {
                 Card {
                     Heading("Links", symbol: "link")
                     ForEach(h.links, id: \.self) { l in
-                        if let url = URL(string: l), url.scheme?.hasPrefix("http") == true { Link(l, destination: url).font(.subheadline) } else { Text(verbatim: l).font(.subheadline) }
+                        if let url = URL(string: l), url.scheme?.hasPrefix("http") == true { Link(destination: url) { Label(l, systemImage: "link") }.font(.subheadline.weight(.semibold)).frame(minHeight: 40) } else { Label { Text(verbatim: l) } icon: { Image(systemName: "link") }.font(.subheadline) }
                     }
                 }
             }
@@ -272,13 +312,13 @@ struct StoryBookReader: View {
                 HStack(spacing: 8) {
                     Button { page = max(1, page - 1) } label: { Label("Previous page", systemImage: "chevron.left") }
                         .buttonStyle(SmallButtonStyle()).disabled(page <= 1).accessibilityIdentifier("book.previous")
-                    Text("Page \(page) of \(count)").font(.subheadline).frame(maxWidth: .infinity)
+                    Text("Page \(page) of \(count)").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
                     Button { page = min(count, page + 1) } label: { Label("Next page", systemImage: "chevron.right").labelStyle(.titleAndIcon) }
                         .buttonStyle(SmallButtonStyle()).disabled(page >= count).accessibilityIdentifier("book.next")
                 }
                 Button("Read it big") { onBig() }.buttonStyle(SmallButtonStyle())
             } else {
-                Text("Still coming from iCloud").font(.subheadline).foregroundStyle(Look.quiet)
+                Label("Still coming from iCloud", systemImage: "icloud.and.arrow.down.fill").font(.subheadline).foregroundStyle(Tint.sky.color)
             }
         }
         .accessibilityIdentifier("highlight.book")
@@ -295,7 +335,7 @@ struct StoryVideo: View {
             if let player {
                 VideoPlayer(player: player).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 8))
             } else {
-                Text("Still coming from iCloud").font(.subheadline).foregroundStyle(Look.quiet).frame(maxWidth: .infinity, minHeight: 44)
+                Label("Still coming from iCloud", systemImage: "icloud.and.arrow.down.fill").font(.subheadline).foregroundStyle(Tint.sky.color).frame(maxWidth: .infinity, minHeight: 40)
             }
         }
         .task(id: fileID) {
@@ -326,10 +366,13 @@ struct HighlightEditor: View {
     var body: some View {
         FormSheet(title: isNew ? "New highlight" : "Change highlight", canSave: !draft.title.trimmingCharacters(in: .whitespaces).isEmpty, onSave: save) {
             Card {
-                ChoiceRow("Kind", selection: $draft.kind, options: HighlightKind.allCases.map { ($0.rawValue, $0.title) })
+                Heading("The story", symbol: "text.book.closed")
                 TextRow("Title", text: $draft.title).accessibilityIdentifier("highlight.edit.title")
                 TextRow("Under the title", text: $draft.subtitle)
-                DayRow("Day", day: $draft.day, allowPartial: true)
+                FieldGrid(minimum: 240) {
+                    ChoiceRow("Kind", selection: $draft.kind, options: HighlightKind.allCases.map { ($0.rawValue, $0.title) })
+                    DayRow("Day", day: $draft.day, allowPartial: true)
+                }
                 NoteRow("The story", text: $draft.story, minHeight: 160)
             }
             Card {
@@ -347,14 +390,14 @@ struct HighlightEditor: View {
             Card {
                 Heading("Project journal", symbol: "text.book.closed")
                 ForEach($draft.journal) { $e in
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 4) {
                         DayRow("Day", day: $e.day, allowPartial: true)
-                        NoteRow("Entry", text: $e.text)
+                        NoteRow("Journal entry", text: $e.text)
                         Button("Remove this entry") { draft.journal.removeAll { $0.id == e.id } }.buttonStyle(SmallButtonStyle())
                     }
-                    Divider().overlay(Look.line)
+                    .padding(6).background(Look.field.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
                 }
-                Button { var e = JournalEntry(); e.day = Day.today; draft.journal.append(e) } label: { Label("Add an entry", systemImage: "plus") }
+                Button { var e = JournalEntry(); e.day = Day.today; draft.journal.append(e) } label: { Label("Add an entry", systemImage: "plus.circle.fill") }
                     .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("highlight.edit.addEntry")
             }
             Card {
@@ -363,12 +406,18 @@ struct HighlightEditor: View {
             }
             Card {
                 Heading("Dives, places and people", symbol: "link")
-                Button { pickingDives = true } label: { Label("The project's dives · \(draft.diveIDs.count) picked", systemImage: "water.waves") }
-                    .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("highlight.edit.dives")
-                Button { pickingSites = true } label: { Label("Places · \(draft.siteIDs.count) picked", systemImage: "map") }
-                    .buttonStyle(SmallButtonStyle())
+                FieldGrid(minimum: 240) {
+                    FieldBox(name: "Project dives") {
+                        Button { pickingDives = true } label: { Label("\(draft.diveIDs.count) picked", systemImage: "water.waves") }
+                            .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("highlight.edit.dives")
+                    }
+                    FieldBox(name: "Places") {
+                        Button { pickingSites = true } label: { Label("\(draft.siteIDs.count) picked", systemImage: "map") }
+                            .buttonStyle(SmallButtonStyle())
+                    }
+                }
                 ContactsRow(name: "People", ids: $draft.contactIDs)
-                NoteRow("Links (one on each line)", text: Binding(
+                NoteRow("Web links, one on each line", text: Binding(
                     get: { draft.links.joined(separator: "\n") },
                     set: { draft.links = $0.split(separator: "\n", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }), minHeight: 50)
             }

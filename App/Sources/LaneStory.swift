@@ -21,7 +21,7 @@ struct StoryPicture: View {
                 if fit { Image(decorative: image, scale: 1).resizable().scaledToFit() }
                 else { Image(decorative: image, scale: 1).resizable().scaledToFill() }
             } else {
-                Image(systemName: "photo").font(.title).foregroundStyle(Look.quiet)
+                IconBadge(symbol: "photo.fill", tint: .magenta, size: 44)
             }
         }
         .frame(maxWidth: .infinity).frame(height: height)
@@ -49,15 +49,16 @@ struct StoryDiveRow: View {
         let facts = [place, depth, time].filter { !$0.isEmpty }
         NavigationLink(value: Route.dive(dive.id)) {
             HStack(spacing: 8) {
-                WaterDot(water: dive.water)
+                IconBadge(symbol: Water.of(dive.water)?.symbol ?? "water.waves", tint: .royal, size: 36)
+                    .overlay(alignment: .bottomTrailing) { WaterDot(water: dive.water, size: 12).overlay(Circle().stroke(Look.card, lineWidth: 2)) }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: dive.day.isEmpty ? "Day not said" : Day.shown(dive.day)).font(.subheadline)
+                    Text(verbatim: dive.day.isEmpty ? "Day not said" : Day.shown(dive.day)).font(.subheadline.weight(.semibold))
                     if !facts.isEmpty { Text(verbatim: facts.joined(separator: " · ")).font(.footnote).foregroundStyle(Look.quiet) }
                 }
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Tint.royal.color)
             }
-            .frame(minHeight: 44).contentShape(Rectangle())
+            .frame(minHeight: 40).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Dive of \(dive.day.isEmpty ? "a day not said" : Day.shown(dive.day)), \(facts.joined(separator: ", "))")
@@ -73,11 +74,8 @@ struct StoryDiveList: View {
     var body: some View {
         Card {
             Heading(title, symbol: symbol)
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(dives.enumerated()), id: \.element.id) { i, d in
-                    if i > 0 { Divider().overlay(Look.line) }
-                    StoryDiveRow(dive: d)
-                }
+            LazyVStack(alignment: .leading, spacing: 2) {
+                ForEach(dives) { d in StoryDiveRow(dive: d) }
             }
         }
         .accessibilityIdentifier(identifier)
@@ -90,20 +88,23 @@ struct StoryLinkRow: View {
     let title: String
     var figure = ""
     var line = ""
+    var symbol = "chevron.right.circle.fill"
+    var tint: Tint = .periwinkle
     var body: some View {
         NavigationLink(value: route) {
             HStack(spacing: 8) {
+                IconBadge(symbol: symbol, tint: tint, size: 36)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(verbatim: title).font(.body)
-                        if !figure.isEmpty { Text(verbatim: figure).font(.subheadline).foregroundStyle(Look.quiet) }
+                        Text(verbatim: title).font(.body.weight(.semibold))
+                        if !figure.isEmpty { Text(verbatim: figure).font(.subheadline.weight(.semibold)).foregroundStyle(tint.color) }
                     }
                     if !line.isEmpty { Text(verbatim: line).font(.footnote).foregroundStyle(Look.quiet) }
                 }
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(tint.color)
             }
-            .frame(minHeight: 44).contentShape(Rectangle())
+            .frame(minHeight: 40).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -129,28 +130,28 @@ struct StoryPickSheet: View {
         let shown = q.isEmpty ? items : items.filter { $0.title.lowercased().contains(q) || $0.subtitle.lowercased().contains(q) }
         let picked = Set(selected)
         NavigationStack {
-            VStack(spacing: 8) {
+            VStack(spacing: 4) {
                 TextField("Search", text: $search)
                     .textFieldStyle(.plain).padding(.horizontal, 8).frame(minHeight: 36)
                     .background(Look.field, in: RoundedRectangle(cornerRadius: 8))
-                    .padding(.horizontal, 12).padding(.top, 8)
+                    .padding(.horizontal, 8).padding(.top, 4)
                     .accessibilityIdentifier("story.pick.search")
-                Text("\(selected.count) picked").font(.footnote).foregroundStyle(Look.quiet)
+                Text("\(selected.count) picked").font(.footnote.weight(.semibold)).foregroundStyle(Tint.marigold.color)
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
+                    LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(shown) { item in
                             Button {
                                 if let i = selected.firstIndex(of: item.id) { selected.remove(at: i) } else { selected.append(item.id) }
                             } label: {
                                 HStack(spacing: 8) {
-                                    Image(systemName: picked.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(picked.contains(item.id) ? Look.text : Look.quiet)
+                                    IconBadge(symbol: picked.contains(item.id) ? "checkmark" : "plus", tint: picked.contains(item.id) ? .marigold : .periwinkle, size: 34)
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(verbatim: item.title).font(.subheadline)
+                                        Text(verbatim: item.title).font(.subheadline.weight(.semibold))
                                         if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.footnote).foregroundStyle(Look.quiet) }
                                     }
                                     Spacer(minLength: 0)
                                 }
-                                .frame(minHeight: 44).padding(.horizontal, 12).contentShape(Rectangle())
+                                .frame(minHeight: 40).padding(.horizontal, 8).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(picked.contains(item.id) ? .isSelected : [])

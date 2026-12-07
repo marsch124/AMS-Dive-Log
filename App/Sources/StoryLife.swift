@@ -3,6 +3,20 @@ import DiveCore
 
 // Sea life: every kind with its first sighting, how many dives it was seen on, and a photo.
 
+/// A kind's group as a symbol and a colour: fish orange, rays and sharks royal, reptiles green, mammals amber, invertebrates magenta, corals and plants lime.
+enum LifeLook {
+    static func of(_ group: String) -> (symbol: String, tint: Tint) {
+        let g = group.lowercased()
+        if g.contains("ray") || g.contains("shark") { return ("fish.fill", .royal) }
+        if g.contains("reptile") || g.contains("turtle") { return ("tortoise.fill", .green) }
+        if g.contains("mammal") { return ("pawprint.fill", .amber) }
+        if g.contains("invertebrate") { return ("circle.hexagongrid.fill", .magenta) }
+        if g.contains("coral") || g.contains("plant") { return ("leaf.fill", .lime) }
+        if g.contains("fish") { return ("fish.fill", .orange) }
+        return ("water.waves", .coral)
+    }
+}
+
 struct LifeListScreen: View {
     @EnvironmentObject var store: Store
     @State private var search = ""
@@ -13,28 +27,25 @@ struct LifeListScreen: View {
         let rows = StoryRules.lifeList(store.data, search: search, sort: sort)
         let all = store.data.live(store.data.species)
         Page {
-            Button { editing = Species() } label: { Label("Add a kind of sea life", systemImage: "plus") }
+            Button { editing = Species() } label: { Label("Add a kind of sea life", systemImage: "plus.circle.fill") }
                 .buttonStyle(MainButtonStyle())
                 .keyboardShortcut("n", modifiers: [.command, .option])
                 .accessibilityIdentifier("life.add")
             if all.isEmpty {
-                EmptyInvite(symbol: "fish", title: "Start your life list: add a kind of sea life, then tick it on the dives where you saw it.")
+                EmptyInvite(symbol: "fish.fill", title: "Start your life list: add a kind of sea life, then tick it on the dives where you saw it.")
             } else {
                 TextRow("Search", text: $search, prompt: "Name, Latin name or group").accessibilityIdentifier("life.search")
-                Picker("Sort by", selection: $sort) {
-                    ForEach(StoryRules.SpeciesSort.allCases) { Text($0.title).tag($0) }
+                Flow(spacing: 6) {
+                    ForEach(StoryRules.SpeciesSort.allCases) { o in Chip(title: o.title, symbol: "arrow.up.arrow.down", on: sort == o) { sort = o } }
                 }
-                .pickerStyle(.segmented)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("life.sort")
-                Text("\(Num.count(all.count, "kind", "kinds")) on the list").font(.footnote).foregroundStyle(Look.quiet)
+                Label("\(Num.count(all.count, "kind", "kinds")) on the list", systemImage: "fish.fill").font(.footnote.weight(.bold)).foregroundStyle(Tint.coral.color)
             }
-            if !all.isEmpty && rows.isEmpty { Text("Nothing matches.").font(.subheadline).foregroundStyle(Look.quiet) }
+            if !all.isEmpty && rows.isEmpty { Label("Nothing matches.", systemImage: "magnifyingglass").font(.subheadline).foregroundStyle(Tint.coral.color) }
             if !rows.isEmpty { Card {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
-                        if i > 0 { Divider().overlay(Look.line) }
-                        row(r)
-                    }
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    ForEach(rows) { r in row(r) }
                 }
             } }
         }
@@ -43,32 +54,39 @@ struct LifeListScreen: View {
 
     private func row(_ r: StoryRules.SpeciesRow) -> some View {
         let sp = r.species
-        return HStack(alignment: .top, spacing: 10) {
-            if !sp.photoFileID.isEmpty { FileThumb(id: sp.photoFileID, side: 56) }
-            else { Image(systemName: "fish").frame(width: 56, height: 56).background(Look.field, in: RoundedRectangle(cornerRadius: 8)).foregroundStyle(Look.quiet) }
+        let look = LifeLook.of(sp.group)
+        return HStack(alignment: .top, spacing: 8) {
+            if !sp.photoFileID.isEmpty { FileThumb(id: sp.photoFileID, side: 48).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(look.tint.color, lineWidth: 2)) }
+            else { IconBadge(symbol: look.symbol, tint: look.tint, size: 48) }
             VStack(alignment: .leading, spacing: 2) {
+                // The figure stands right beside the name; Change sits under the facts so nothing wraps tightly.
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(verbatim: sp.name).font(.body)
-                    Text(verbatim: r.seenOn == 0 ? "not seen on a dive yet" : "seen on \(StoryRules.diveWord(r.seenOn))").font(.subheadline).foregroundStyle(Look.quiet)
+                    Text(verbatim: sp.name).font(.body.weight(.semibold))
+                    Text(verbatim: r.seenOn == 0 ? "not seen on a dive yet" : "seen on \(StoryRules.diveWord(r.seenOn))").font(.subheadline.weight(r.seenOn == 0 ? .regular : .bold)).foregroundStyle(r.seenOn == 0 ? Look.quiet : look.tint.color)
                 }
                 if !sp.latin.isEmpty { Text(verbatim: sp.latin).font(.footnote.italic()).foregroundStyle(Look.quiet) }
-                if let d = r.first {
-                    NavigationLink(value: Route.dive(d.id)) {
-                        HStack(spacing: 4) {
-                            Text("First seen").foregroundStyle(Look.quiet)
-                            Text(verbatim: [Day.shown(d.day), store.data.placeName(d)].filter { !$0.isEmpty }.joined(separator: " · "))
-                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
-                        }
-                        .font(.footnote).frame(minHeight: 32, alignment: .leading).contentShape(Rectangle())
+                Flow(spacing: 8) {
+                    if !sp.group.isEmpty {
+                        Text(verbatim: sp.group).font(.caption.weight(.bold)).foregroundStyle(look.tint.ink)
+                            .padding(.horizontal, 7).frame(minHeight: 22).background(look.tint.color, in: Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("First seen \(Day.shown(d.day)). Opens that dive.")
+                    if let d = r.first {
+                        NavigationLink(value: Route.dive(d.id)) {
+                            HStack(spacing: 4) {
+                                Text("First seen").foregroundStyle(look.tint.color)
+                                Text(verbatim: [Day.shown(d.day), store.data.placeName(d)].filter { !$0.isEmpty }.joined(separator: " · "))
+                                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(look.tint.color)
+                            }
+                            .font(.footnote).frame(minHeight: 32, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("First seen \(Day.shown(d.day)). Opens that dive.")
+                    }
+                    Button("Change") { editing = sp }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("life.change.\(sp.id)")
                 }
             }
-            Spacer(minLength: 4)
-            Button("Change") { editing = sp }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("life.change.\(sp.id)")
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 4)
         .accessibilityIdentifier("life.row.\(sp.id)")
     }
 }
@@ -88,9 +106,12 @@ struct SpeciesEditor: View {
     var body: some View {
         FormSheet(title: isNew ? "New sea life" : "Change sea life", canSave: !draft.name.trimmingCharacters(in: .whitespaces).isEmpty, onSave: save) {
             Card {
+                Heading("Sea life", symbol: "fish")
                 TextRow("Name", text: $draft.name).accessibilityIdentifier("life.edit.name")
-                TextRow("Latin name", text: $draft.latin)
-                ChoiceRow("Group", selection: $draft.group, options: SpeciesEditor.groups.map { ($0, $0) })
+                FieldGrid(minimum: 220) {
+                    TextRow("Latin name", text: $draft.latin)
+                    ChoiceRow("Kind of sea life", selection: $draft.group, options: SpeciesEditor.groups.map { ($0, $0) })
+                }
                 NoteRow("Notes", text: $draft.note)
             }
             Card {
@@ -104,7 +125,7 @@ struct SpeciesEditor: View {
                         dismiss()
                     }
                     .buttonStyle(SmallButtonStyle())
-                    Text("Dives that show it keep their note; Undo puts it back.").font(.footnote).foregroundStyle(Look.quiet)
+                    Label("Dives that show it keep their note; Undo puts it back.", systemImage: "arrow.uturn.backward.circle.fill").font(.footnote).foregroundStyle(Tint.coral.color)
                 }
             }
         }
