@@ -11,22 +11,23 @@ struct FreeCompetitionsSection: View {
             LazyVStack(spacing: 6) {
                 ForEach(list) { c in
                     NavigationLink(value: Route.competition(c.id)) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 8) {
+                        HStack(alignment: .top, spacing: 8) {
+                            IconBadge(symbol: "flag.checkered", tint: .coral, size: 38)
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(c.name.isEmpty ? "Competition" : c.name).font(.headline)
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
+                                FactGrid(minimum: 120) {
+                                    Fact("Days", FreeRules.daysText(c))
+                                    if !c.place.isEmpty { Fact("Place", c.place) }
+                                    if !c.rules.isEmpty { Fact("Rules", c.rules) }
+                                    if !c.roles.isEmpty { Fact("My role", FreeRules.rolesText(c)) }
+                                    Fact("Starts", "\(c.starts.count)")
+                                }
                             }
-                            Flow(spacing: 8) {
-                                Text(verbatim: FreeRules.daysText(c)).font(.subheadline)
-                                if !c.place.isEmpty { Text(c.place).font(.subheadline).foregroundStyle(Look.quiet) }
-                                if !c.rules.isEmpty { Text(c.rules).font(.subheadline).foregroundStyle(Look.quiet) }
-                                if !c.roles.isEmpty { Text(FreeRules.rolesText(c)).font(.subheadline).foregroundStyle(Look.quiet) }
-                                Text(c.starts.count == 1 ? "1 start" : "\(c.starts.count) starts").font(.subheadline).foregroundStyle(Look.quiet)
-                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Tint.coral.color).padding(.top, 12)
                         }
-                        .padding(10).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
+                        .freePanel(.coral)
+                        .frame(minHeight: 40)
                         .contentShape(RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
@@ -58,15 +59,18 @@ struct CompetitionPage: View {
     @ViewBuilder private func content(_ c: Competition) -> some View {
         Page {
             Card {
-                Text(c.name.isEmpty ? "Competition" : c.name).font(.title3.weight(.semibold))
-                Flow(spacing: 14) {
+                HStack(spacing: 8) {
+                    IconBadge(symbol: "flag.checkered", tint: .coral, size: 40)
+                    Text(c.name.isEmpty ? "Competition" : c.name).font(.title3.weight(.semibold))
+                }
+                FactGrid {
                     Fact("Days", FreeRules.daysText(c))
                     if !c.rules.isEmpty { Fact("Rules", c.rules + (c.rulesVersion.isEmpty ? "" : " " + c.rulesVersion)) }
                     if !c.roles.isEmpty { Fact(c.roles.count == 1 ? "My role" : "My roles", FreeRules.rolesText(c)) }
                 }
                 if let site = store.data.site(c.siteID) {
-                    NavigationLink(value: Route.site(site.id)) { Label(site.name, systemImage: "mappin").font(.subheadline).frame(minHeight: 36) }.buttonStyle(.plain)
-                } else if !c.place.isEmpty { Label(c.place, systemImage: "mappin").font(.subheadline) }
+                    NavigationLink(value: Route.site(site.id)) { FreeLinkRow(symbol: "mappin.and.ellipse", tint: .green, text: site.name) }.buttonStyle(.plain)
+                } else if !c.place.isEmpty { Fact("Place", c.place) }
                 Button { changing = true } label: { Label("Change", systemImage: "pencil") }
                     .buttonStyle(MainButtonStyle()).accessibilityIdentifier("comp.change")
             }
@@ -81,8 +85,7 @@ struct CompetitionPage: View {
                     Heading("People", symbol: "person.2")
                     ForEach(people) { p in
                         NavigationLink(value: Route.contact(p.id)) {
-                            HStack { Text(p.name); Spacer(minLength: 0); Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet) }
-                                .font(.subheadline).frame(minHeight: 36).contentShape(Rectangle())
+                            FreeLinkRow(symbol: "person.fill", tint: .violet, text: p.name)
                         }.buttonStyle(.plain)
                     }
                 }
@@ -99,27 +102,32 @@ struct CompetitionPage: View {
 
     private func startCard(_ st: CompStart) -> some View {
         let dis = Discipline.of(st.discipline)
-        return Card {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(verbatim: st.discipline).font(.headline)
-                if let dis { Text(dis.title).font(.subheadline).foregroundStyle(Look.quiet) }
-                Spacer(minLength: 0)
-                if !st.day.isEmpty { Text(verbatim: Day.shown(st.day)).font(.footnote).foregroundStyle(Look.quiet) }
+        let tint = dis?.tint ?? .coral
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 8) {
+                IconBadge(symbol: "trophy.fill", tint: tint, size: 38)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: st.discipline).font(.headline).foregroundStyle(tint.color)
+                    if let dis { Text(dis.title).font(.subheadline).foregroundStyle(Look.quiet).lineLimit(1) }
+                }
+                Spacer(minLength: 4)
+                if !st.day.isEmpty { Fact("Day", Day.shown(st.day)) }
             }
-            Flow(spacing: 14) {
+            FactGrid(minimum: 130) {
                 if st.announced > 0 { Fact("Announced", FreeFormat.value(st.announced, discipline: st.discipline)) }
                 if st.reached > 0 { Fact("Reached", FreeFormat.value(st.reached, discipline: st.discipline)) }
-                if let card = Card2.title(st.card) { Text(card).font(.subheadline.weight(.semibold)) }
-                if st.place > 0 { Fact("Place", "\(st.place)") }
-                if store.partner != nil, !st.diverID.isEmpty { Text(store.name(of: st.diverID)).font(.subheadline).foregroundStyle(Look.quiet) }
-            }
-            if !st.penalties.isEmpty { Fact("Penalties", FreeRules.penaltyText(st)) }
-            HStack(spacing: 8) {
+                if let card = Card2.title(st.card) { Fact("Judges card", card) }
+                if st.place > 0 { Fact("Placing", "\(st.place)") }
+                if store.partner != nil, !st.diverID.isEmpty { Fact("Diver", store.name(of: st.diverID)) }
+                if !st.penalties.isEmpty { Fact("Penalties", FreeRules.penaltyText(st)) }
                 Fact("Points", Num.text(st.points))
-                if FreeRules.pointsAreCalculated(st) { CalculatedMark() } else { Text("changed by hand").font(.footnote).foregroundStyle(Look.quiet) }
+            }
+            HStack(spacing: 8) {
+                if FreeRules.pointsAreCalculated(st) { CalculatedMark() } else { Text("Points changed by hand").font(.footnote).foregroundStyle(Look.quiet) }
             }
             if !st.note.isEmpty { Text(st.note).font(.subheadline).foregroundStyle(Look.quiet) }
         }
+        .freePanel(tint)
     }
 }
 
@@ -140,12 +148,15 @@ struct CompetitionEditor: View {
     var body: some View {
         FormSheet(title: isNew ? "Add a competition" : "Change competition", canSave: !c.name.trimmingCharacters(in: .whitespaces).isEmpty, onSave: save) {
             Card {
-                TextRow("Name", text: $c.name)
+                Heading("The event", symbol: "flag.checkered")
+                TextRow("Competition name", text: $c.name)
                 DayRow("First day", day: $c.startDay)
                 DayRow("Last day", day: $c.endDay)
                 SiteRow(siteID: $c.siteID, siteName: $c.place)
-                ChoiceRow("Rules", selection: $c.rules, options: ["AIDA", "CMAS", "Swedish federation", "Club"].map { ($0, $0) }, none: "Not said")
-                TextRow("Version of the rules", text: $c.rulesVersion, prompt: "17.4")
+                FieldGrid {
+                    ChoiceRow("Rules", selection: $c.rules, options: ["AIDA", "CMAS", "Swedish federation", "Club"].map { ($0, $0) }, none: "Not said")
+                    TextRow("Version of the rules", text: $c.rulesVersion, prompt: "17.4")
+                }
                 FieldBox(name: "My role") {
                     Flow { ForEach(FreeRules.roleWords, id: \.value) { r in
                         Chip(title: r.title, symbol: "circle", on: c.roles.contains(r.value)) {
@@ -197,33 +208,41 @@ struct FreeStartEditor: View {
     var body: some View {
         let dis = Discipline.of(start.discipline)
         let calc = AidaPoints.final(start)
-        Card {
-            HStack { Text("Start \(number)").font(.headline); Spacer(); Button("Remove") { onRemove() }.buttonStyle(SmallButtonStyle()) }
-            DayRow("Day", day: $start.day)
-            if store.partner != nil {
-                ChoiceRow("Diver", selection: $start.diverID, options: store.data.liveDivers.map { ($0.id, $0.firstName) }, none: nil)
+        let tint = dis?.tint ?? .coral
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                IconBadge(symbol: "trophy.fill", tint: tint, size: 38)
+                Text("Start \(number)").font(.headline).foregroundStyle(tint.color)
+                Spacer(); Button("Remove") { onRemove() }.buttonStyle(SmallButtonStyle())
             }
-            ChoiceRow("Discipline", selection: $start.discipline, options: Discipline.allCases.map { ($0.rawValue, "\($0.rawValue) · \($0.title)") }, none: "Pick one")
+            DayRow("Day", day: $start.day)
+            FieldGrid {
+                if store.partner != nil {
+                    ChoiceRow("Diver", selection: $start.diverID, options: store.data.liveDivers.map { ($0.id, $0.firstName) }, none: nil)
+                }
+                ChoiceRow("Discipline", selection: $start.discipline, options: Discipline.allCases.map { ($0.rawValue, "\($0.rawValue) · \($0.title)") }, none: "Pick one")
+            }
             if dis?.measure == .seconds {
                 FreeTimeRow(name: "Announced", seconds: $start.announced)
                 FreeTimeRow(name: "Reached", seconds: $start.reached)
             } else {
-                HStack(spacing: 8) { NumberRow("Announced", value: $start.announced, unit: "m"); NumberRow("Reached", value: $start.reached, unit: "m") }
+                FieldGrid { NumberRow("Announced", value: $start.announced, unit: "m"); NumberRow("Reached", value: $start.reached, unit: "m") }
             }
-            ChoiceRow("Card", selection: $start.card, options: DiveCore.Card.allCases.map { ($0.rawValue, $0.title) }, none: "Not said")
+            ChoiceRow("Judges card", selection: $start.card, options: DiveCore.Card.allCases.map { ($0.rawValue, $0.title) }, none: "Not said")
             VStack(alignment: .leading, spacing: 4) {
                 Text("Penalties, as the judges wrote them").font(.footnote).foregroundStyle(Look.quiet)
                 ForEach(start.penalties.keys.sorted(), id: \.self) { k in
                     HStack(spacing: 8) {
-                        Text(k).font(.subheadline)
-                        Text("−" + Num.text(start.penalties[k] ?? 0)).font(.subheadline).foregroundStyle(Look.quiet)
+                        IconBadge(symbol: "exclamationmark.triangle.fill", tint: .orange, size: 30)
+                        Text(k).font(.subheadline.weight(.medium))
+                        Text("−" + Num.text(start.penalties[k] ?? 0)).font(.subheadline.weight(.semibold)).foregroundStyle(Tint.orange.color)
                         Spacer(minLength: 0)
                         Button("Remove") { start.penalties[k] = nil }.buttonStyle(SmallButtonStyle())
                     }
                 }
-                HStack(spacing: 8) {
-                    TextRow("", text: $penaltyName, prompt: "Penalty (early start …)")
-                    NumberRow("", value: $penaltyPoints, unit: "points")
+                FieldGrid {
+                    TextRow("Penalty", text: $penaltyName, prompt: "Early start …")
+                    NumberRow("Penalty points", value: $penaltyPoints, unit: "points")
                 }
                 Button("Add the penalty") {
                     let n = penaltyName.trimmingCharacters(in: .whitespaces)
@@ -233,10 +252,13 @@ struct FreeStartEditor: View {
             }
             HStack(spacing: 8) { Fact("Points", Num.text(byHand ? start.points : calc)); if !byHand { CalculatedMark() } }
             ToggleRow("Change the points by hand", isOn: $byHand)
-            if byHand { NumberRow("Points", value: $start.points) }
-            IntRow("Place", value: $start.place)
+            FieldGrid {
+                if byHand { NumberRow("Points", value: $start.points) }
+                IntRow("Placing", value: $start.place)
+            }
             TextRow("Note", text: $start.note)
         }
+        .freePanel(tint)
         .onAppear { byHand = !FreeRules.pointsAreCalculated(start) }
         .onChange(of: byHand) { _, on in if !on { start.points = AidaPoints.final(start) } }
         .onChange(of: calc) { _, v in if !byHand { start.points = v } }

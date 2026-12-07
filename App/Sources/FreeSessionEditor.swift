@@ -6,9 +6,8 @@ struct FreeTimeRow: View {
     let name: String
     @Binding var seconds: Double
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.footnote).foregroundStyle(Look.quiet)
-            HStack(spacing: 8) {
+        FieldBox(name: name) {
+            HStack(spacing: 6) {
                 IntRow("", value: Binding(get: { FreeRules.split(seconds: seconds).minutes }, set: { seconds = FreeRules.join(minutes: $0, seconds: FreeRules.split(seconds: seconds).seconds) }), unit: "min")
                 IntRow("", value: Binding(get: { FreeRules.split(seconds: seconds).seconds }, set: { seconds = FreeRules.join(minutes: FreeRules.split(seconds: seconds).minutes, seconds: $0) }), unit: "s")
             }
@@ -31,32 +30,36 @@ struct SessionEditor: View {
         let isDry = kind == .dry
         FormSheet(title: isNew ? "Log a session" : "Change session", canSave: Day.isValid(s.day) && !s.kind.isEmpty, onSave: save) {
             Card {
+                Heading("When and where", symbol: "calendar")
                 DayRow("Day", day: $s.day)
                 FieldBox(name: "Kind of session") {
                     Flow {
                         ForEach(SessionKind.allCases) { k in
-                            Chip(title: k.title, symbol: k.symbol, on: s.kind == k.rawValue) { pickKind(k) }
+                            Chip(title: k.title, symbol: k.symbol, on: s.kind == k.rawValue) { pickKind(k) }.part(k.tint)
                         }
                     }
                 }
-                if store.partner != nil {
-                    ChoiceRow("Diver", selection: $s.diverID, options: store.data.liveDivers.map { ($0.id, $0.firstName) }, none: nil)
+                FieldGrid(minimum: 170) {
+                    TimeRow("Time of day", time: $s.timeStart)
+                    if store.partner != nil {
+                        ChoiceRow("Diver", selection: $s.diverID, options: store.data.liveDivers.map { ($0.id, $0.firstName) }, none: nil)
+                    }
                 }
                 SiteRow(siteID: $s.siteID, siteName: $s.siteName)
                 if !isDry {
                     FieldBox(name: "Water") {
                         Flow { ForEach(Water.allCases) { w in
-                            HStack(spacing: 6) { WaterDot(water: w.rawValue, size: 10); Text(w.title).font(.subheadline) }
+                            let on = s.water == w.rawValue
+                            HStack(spacing: 6) { WaterDot(water: w.rawValue, size: 12); Text(w.title).font(.subheadline.weight(on ? .semibold : .regular)) }
                                 .padding(.horizontal, 10).frame(minHeight: 36)
-                                .background(s.water == w.rawValue ? Look.field : Color.clear, in: Capsule())
-                                .overlay(Capsule().stroke(s.water == w.rawValue ? Look.text : Look.line, lineWidth: 1))
+                                .background(on ? Look.water(w).opacity(0.30) : Look.water(w).opacity(0.08), in: Capsule())
+                                .overlay(Capsule().stroke(Look.water(w), lineWidth: on ? 2 : 1))
                                 .contentShape(Capsule())
-                                .onTapGesture { s.water = s.water == w.rawValue ? "" : w.rawValue }
+                                .onTapGesture { s.water = on ? "" : w.rawValue }
                                 .accessibilityAddTraits(.isButton)
                         } }
                     }
                 }
-                TimeRow("Time of day", time: $s.timeStart)
             }
             Card {
                 Heading("Readiness before", symbol: "gauge.with.dots.needle.33percent")
@@ -87,8 +90,12 @@ struct SessionEditor: View {
             if !isDry {
                 Card {
                     Heading("Conditions", symbol: "thermometer.medium")
-                    HStack(spacing: 8) { OptNumberRow("Water", value: $s.waterTemp, unit: "°C"); OptNumberRow("Visibility", value: $s.visibility, unit: "m") }
-                    HStack(spacing: 8) { TextRow("Suit", text: $s.suit); NumberRow("Weight", value: $s.weightKg, unit: "kg") }
+                    FieldGrid {
+                        OptNumberRow("Water temperature", value: $s.waterTemp, unit: "°C")
+                        OptNumberRow("Visibility", value: $s.visibility, unit: "m")
+                        TextRow("Suit", text: $s.suit)
+                        NumberRow("Weights", value: $s.weightKg, unit: "kg")
+                    }
                 }
             }
             Card {
@@ -148,31 +155,39 @@ struct FreeDiveEditorRow: View {
     var body: some View {
         let dis = Discipline.of(dive.discipline)
         let options: [(value: String, title: String)] = (kind.disciplines + (dis.map { d in kind.disciplines.contains(d) ? [] : [d] } ?? [])).map { ($0.rawValue, "\($0.rawValue) · \($0.title)") }
-        Card {
-            HStack {
-                Text(kind == .dry ? "Exercise \(number)" : "Dive \(number)").font(.headline)
+        let tint = dis?.tint ?? kind.tint
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                IconBadge(symbol: dis?.symbol ?? "figure.flexibility", tint: tint, size: 38)
+                Text(kind == .dry ? "Exercise \(number)" : "Dive \(number)").font(.headline).foregroundStyle(tint.color)
                 Spacer()
                 Button("Remove") { onRemove() }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("free.editor.removeDive.\(number)")
             }
             if kind == .dry {
-                TextRow("What (a table, stretching …)", text: $dive.note)
-                NumberRow("Time", value: Binding(get: { dive.seconds / 60 }, set: { dive.seconds = $0 * 60 }), unit: "min")
-            } else {
-                ChoiceRow("Discipline", selection: $dive.discipline, options: options, none: nil)
-                switch dis?.measure {
-                case .seconds: FreeTimeRow(name: "Hold time", seconds: $dive.seconds)
-                case .distance: NumberRow("Distance", value: $dive.distance, unit: "m")
-                case .depth: NumberRow("Depth", value: $dive.depth, unit: "m")
-                case nil: EmptyView()
+                FieldGrid {
+                    TextRow("Exercise (a table, stretching …)", text: $dive.note)
+                    NumberRow("Time", value: Binding(get: { dive.seconds / 60 }, set: { dive.seconds = $0 * 60 }), unit: "min")
                 }
+            } else {
+                FieldGrid {
+                    ChoiceRow("Discipline", selection: $dive.discipline, options: options, none: nil)
+                    switch dis?.measure {
+                    case .distance: NumberRow("Distance", value: $dive.distance, unit: "m")
+                    case .depth: NumberRow("Depth", value: $dive.depth, unit: "m")
+                    default: EmptyView()
+                    }
+                }
+                if dis?.measure == .seconds { FreeTimeRow(name: "Hold time", seconds: $dive.seconds) }
                 if let dis, dis.measure != .seconds { FreeTimeRow(name: "Dive time", seconds: $dive.seconds) }
                 if dis?.measure == .depth { MarkRow("Equalising", value: $dive.equalising) }
                 MarkRow("Mind", value: $dive.mind)
                 MarkRow("Body", value: $dive.body)
-                NumberRow("First contractions at", value: $dive.contractionsAt, unit: dis?.measure == .seconds ? "s" : "m")
+                FieldGrid {
+                    NumberRow("First contractions at", value: $dive.contractionsAt, unit: dis?.measure == .seconds ? "s" : "m")
+                    ChoiceRow("Something happened", selection: $dive.event,
+                              options: [("lmc", "Loss of motor control"), ("blackout", "Blackout")], none: "Nothing happened")
+                }
                 ToggleRow("Not clean (pulled, turned early, bad surface protocol)", isOn: $dive.unclean)
-                ChoiceRow("Something happened", selection: $dive.event,
-                          options: [("lmc", "Loss of motor control"), ("blackout", "Blackout")], none: "Nothing happened")
                 if !dive.event.isEmpty {
                     PrivateMark()
                     NoteRow("Plain facts: depth, time, who helped, how long to recover", text: $dive.eventNotes)
@@ -180,6 +195,7 @@ struct FreeDiveEditorRow: View {
                 TextRow("Note", text: $dive.note)
             }
         }
+        .freePanel(tint)
         .accessibilityIdentifier("free.editor.dive.\(number)")
     }
 }

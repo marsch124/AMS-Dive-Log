@@ -12,22 +12,23 @@ struct FreePlansSection: View {
                 ForEach(plans) { p in
                     let pr = FreeRules.progress(p)
                     NavigationLink { PlanPage(planID: p.id) } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
+                        HStack(alignment: .top, spacing: 8) {
+                            IconBadge(symbol: "calendar", tint: .green, size: 38)
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(p.name.isEmpty ? "Training plan" : p.name).font(.headline)
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
+                                FactGrid(minimum: 120) {
+                                    if !p.goal.isEmpty { Fact("Goal", p.goal) }
+                                    Fact("Week 1 begins", Day.shown(p.startDay))
+                                    Fact("Weeks", "\(p.weeks.count)")
+                                }
+                                FreeBar(fraction: pr.fraction, tint: .green)
+                                Text(pr.text).font(.footnote.weight(.medium)).foregroundStyle(Tint.green.color)
                             }
-                            Flow(spacing: 8) {
-                                if !p.goal.isEmpty { Text("Goal: " + p.goal).font(.subheadline) }
-                                Text(verbatim: "Starts " + Day.shown(p.startDay)).font(.subheadline).foregroundStyle(Look.quiet)
-                                Text(p.weeks.count == 1 ? "1 week" : "\(p.weeks.count) weeks").font(.subheadline).foregroundStyle(Look.quiet)
-                            }
-                            ProgressView(value: pr.fraction).tint(Look.action)
-                            Text(pr.text).font(.footnote).foregroundStyle(Look.quiet)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Tint.green.color).padding(.top, 12)
                         }
-                        .padding(10).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
+                        .freePanel(.green)
+                        .frame(minHeight: 40)
                         .contentShape(RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
@@ -58,29 +59,43 @@ struct PlanPage: View {
         #endif
     }
 
+    private static let weekColours: [Tint] = [.orange, .sky, .lime, .magenta, .marigold, .coral]
+
     @ViewBuilder private func content(_ p: TrainingPlan) -> some View {
         let pr = FreeRules.progress(p)
         Page {
             Card {
-                Text(p.name.isEmpty ? "Training plan" : p.name).font(.title3.weight(.semibold))
-                if !p.goal.isEmpty { Fact("Goal", p.goal) }
-                Fact("Week 1 starts", Day.shown(p.startDay))
-                ProgressView(value: pr.fraction).tint(Look.action)
-                Text(pr.text).font(.subheadline)
+                HStack(spacing: 8) {
+                    IconBadge(symbol: "calendar", tint: .green, size: 40)
+                    Text(p.name.isEmpty ? "Training plan" : p.name).font(.title3.weight(.semibold))
+                }
+                FactGrid {
+                    if !p.goal.isEmpty { Fact("Goal", p.goal) }
+                    Fact("Week 1 begins", Day.shown(p.startDay))
+                    Fact("Done", pr.text)
+                }
+                FreeBar(fraction: pr.fraction, tint: .green)
                 Button { changing = true } label: { Label("Change", systemImage: "pencil") }
                     .buttonStyle(MainButtonStyle()).accessibilityIdentifier("plan.change")
             }
             ForEach(Array(p.weeks.enumerated()), id: \.element.id) { wi, w in
-                Card {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(w.title.isEmpty ? "Week \(wi + 1)" : w.title).font(.headline)
-                        if !w.goal.isEmpty { Text(w.goal).font(.subheadline).foregroundStyle(Look.quiet) }
+                let wp = FreeRules.progress(w)
+                let wt = Self.weekColours[wi % Self.weekColours.count]
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .center, spacing: 8) {
+                        IconBadge(symbol: "calendar.badge.clock", tint: wt, size: 34)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(w.title.isEmpty ? "Week \(wi + 1)" : w.title).font(.headline).foregroundStyle(wt.color)
+                            if !w.goal.isEmpty { Text(w.goal).font(.footnote).foregroundStyle(Look.quiet) }
+                        }
                         Spacer(minLength: 0)
-                        Text(FreeRules.progress(w).text).font(.footnote).foregroundStyle(Look.quiet)
+                        Text(wp.text).font(.footnote.weight(.semibold)).foregroundStyle(wt.color)
                     }
-                    ForEach(w.sessions) { ps in plannedRow(p, wi, ps) }
+                    FreeBar(fraction: wp.fraction, tint: wt)
+                    ForEach(w.sessions) { ps in plannedRow(p, wi, ps, wt) }
                     if w.sessions.isEmpty { Text("Nothing planned this week.").font(.subheadline).foregroundStyle(Look.quiet) }
                 }
+                .freePanel(wt)
             }
             if !p.notes.isEmpty { Card { Heading("Notes", symbol: "note.text"); Text(p.notes).font(.subheadline) } }
             Button("Remove this plan") {
@@ -91,21 +106,23 @@ struct PlanPage: View {
         .navigationTitle(p.name.isEmpty ? "Training plan" : p.name)
     }
 
-    private func plannedRow(_ p: TrainingPlan, _ wi: Int, _ ps: PlannedSession) -> some View {
+    private func plannedRow(_ p: TrainingPlan, _ wi: Int, _ ps: PlannedSession, _ tint: Tint) -> some View {
         let day = FreeRules.day(of: ps, weekIndex: wi, plan: p)
         let linked = FreeRules.linkedSessions(store.data, plannedID: ps.id)
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(FreeRules.weekdayName(ps.weekday)).font(.subheadline).foregroundStyle(Look.quiet)
-                if !day.isEmpty { Text(verbatim: Day.shown(day)).font(.footnote).foregroundStyle(Look.quiet) }
+            HStack(alignment: .center, spacing: 8) {
+                IconBadge(symbol: ps.done ? "checkmark.circle.fill" : "figure.pool.swim", tint: ps.done ? .green : tint, size: 34)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(FreeRules.weekdayName(ps.weekday) + (day.isEmpty ? "" : " · " + Day.shown(day))).font(.caption.weight(.medium)).foregroundStyle(tint.color)
+                    Text(ps.what.isEmpty ? "Session" : ps.what).font(.subheadline.weight(.semibold))
+                }
             }
-            Text(ps.what.isEmpty ? "Session" : ps.what).font(.body)
-            Flow(spacing: 8) {
+            Flow(spacing: 6) {
                 Chip(title: "Done", symbol: "circle", on: ps.done) { toggle(p, wi, ps) }
                     .accessibilityIdentifier("plan.done.\(ps.id)")
                 ForEach(linked) { s in
                     NavigationLink(value: Route.session(s.id)) {
-                        Label("Logged " + Day.shown(s.day), systemImage: "arrow.right.circle").font(.subheadline).frame(minHeight: 32)
+                        Label("Logged " + Day.shown(s.day), systemImage: "arrow.right.circle.fill").font(.subheadline.weight(.medium)).foregroundStyle(tint.color).frame(minHeight: 32)
                     }.buttonStyle(.plain)
                 }
                 if linked.isEmpty {
@@ -113,7 +130,7 @@ struct PlanPage: View {
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
     }
 
     private func toggle(_ p: TrainingPlan, _ wi: Int, _ ps: PlannedSession) {
@@ -131,6 +148,7 @@ struct PlanPage: View {
 }
 
 struct PlanEditor: View {
+    private static let weekColours: [Tint] = [.orange, .sky, .lime, .magenta, .marigold, .coral]
     var planID: String? = nil
     @EnvironmentObject var store: Store
     @State private var p = TrainingPlan()
@@ -140,33 +158,41 @@ struct PlanEditor: View {
     var body: some View {
         FormSheet(title: isNew ? "Add a training plan" : "Change plan", canSave: !p.name.trimmingCharacters(in: .whitespaces).isEmpty, onSave: save) {
             Card {
-                TextRow("Name", text: $p.name)
-                TextRow("Goal", text: $p.goal, prompt: "5:30 static")
+                Heading("The plan", symbol: "list.clipboard")
+                FieldGrid {
+                    TextRow("Plan name", text: $p.name)
+                    TextRow("Goal", text: $p.goal, prompt: "5:30 static")
+                }
                 DayRow("Monday of week 1", day: $p.startDay)
                 NoteRow("Notes", text: $p.notes, minHeight: 60)
             }
             ForEach($p.weeks) { $w in
-                Card {
-                    HStack {
-                        Text("Week \((p.weeks.firstIndex { $0.id == w.id } ?? 0) + 1)").font(.headline)
+                let wt = Self.weekColours[(p.weeks.firstIndex { $0.id == w.id } ?? 0) % Self.weekColours.count]
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        IconBadge(symbol: "calendar.badge.clock", tint: wt, size: 34)
+                        Text("Week \((p.weeks.firstIndex { $0.id == w.id } ?? 0) + 1)").font(.headline).foregroundStyle(wt.color)
                         Spacer()
                         Button("Remove") { p.weeks.removeAll { $0.id == w.id } }.buttonStyle(SmallButtonStyle())
                     }
-                    TextRow("Title", text: $w.title)
-                    TextRow("Goal of the week", text: $w.goal)
+                    FieldGrid {
+                        TextRow("Week title", text: $w.title)
+                        TextRow("Goal of the week", text: $w.goal)
+                    }
                     ForEach($w.sessions) { $ps in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 8) {
+                        HStack(alignment: .bottom, spacing: 6) {
+                            FieldGrid {
                                 ChoiceRow("Day", selection: Binding(get: { String(ps.weekday) }, set: { ps.weekday = Int($0) ?? 1 }),
                                           options: FreeRules.weekdays.enumerated().map { (String($0.offset + 1), $0.element) }, none: nil)
-                                Button("Remove") { w.sessions.removeAll { $0.id == ps.id } }.buttonStyle(SmallButtonStyle())
+                                TextRow("Planned session", text: $ps.what, prompt: "Pool: 3 × static")
                             }
-                            TextRow("What", text: $ps.what, prompt: "Pool: 3 × static")
+                            Button("Remove") { w.sessions.removeAll { $0.id == ps.id } }.buttonStyle(SmallButtonStyle())
                         }
                     }
                     Button { var n = PlannedSession(); n.weekday = (w.sessions.last?.weekday ?? 0) % 7 + 1; w.sessions.append(n) } label: { Label("Add a planned session", systemImage: "plus") }
                         .buttonStyle(SmallButtonStyle())
                 }
+                .freePanel(wt)
             }
             Button { var w = PlanWeek(); w.title = "Week \(p.weeks.count + 1)"; p.weeks.append(w) } label: { Label("Add a week", systemImage: "plus") }
                 .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("plan.editor.addWeek")
