@@ -40,6 +40,9 @@ struct MainView: View {
                             else { BoardView(log: { logging = $0 }, open: { selection = $0.rawValue }) }
                         }
                         .navigationDestination(for: Route.self) { $0.screen }
+                        #if os(macOS)
+                        .toolbarBackground(Look.bg, for: .windowToolbar)   // a page that does not scroll at the top gave a grey title bar
+                        #endif
                     }
                 }
                 .onChange(of: selection) { _, _ in detailPath = [] }
@@ -53,6 +56,7 @@ struct MainView: View {
         }
         .sheet(isPresented: $showKeys) { AllKeysSheet(isShown: $showKeys) }
         .modifier(AllKeysKeyCatcher())
+        .macLookHooks()   // picture runs only (-show:mac…)
         .onReceive(NotificationCenter.default.publisher(for: .showKeys)) { _ in if logging == nil { showKeys = true } }
         .onOpenURL { url in
             // amsdivelog://log/scuba and …/free: the "Log a dive" button on the iPhone's home screen.

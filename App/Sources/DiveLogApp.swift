@@ -24,6 +24,10 @@ struct DiveLogApp: App {
                 }
                 #if os(macOS)
                 .frame(minWidth: 760, minHeight: 520)
+                .onAppear { // test-run-only: "-windowSize:1312x848"
+                    if let v = RunMode.value("windowSize"), RunMode.isUITest { let p = v.split(separator: "x").compactMap { Double($0) }
+                        if p.count == 2 { DispatchQueue.main.async { NSApp.windows.first?.setContentSize(NSSize(width: p[0], height: p[1])) } } }
+                }
                 #endif
         }
         #if os(macOS)

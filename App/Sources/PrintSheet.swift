@@ -87,11 +87,25 @@ struct PrintSheet: View {
             .navigationTitle("Print or share")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #else
+            .toolbarBackground(Look.bg, for: .windowToolbar)   // no grey system bars on the deep blue
+            .background(Look.bg)
             #endif
+            #if os(iOS)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { job?.cancel(); dismiss() }.accessibilityIdentifier("print.cancel") }
                 if url != nil { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             }
+            #else
+            .safeAreaInset(edge: .bottom, spacing: 0) {   // the Mac's own grey button bar replaced by one on the blue
+                HStack(spacing: 8) {
+                    Spacer()
+                    Button("Cancel") { job?.cancel(); dismiss() }.buttonStyle(SmallButtonStyle()).keyboardShortcut(.cancelAction).accessibilityIdentifier("print.cancel")
+                    if url != nil { Button("Done") { dismiss() }.buttonStyle(SmallButtonStyle()) }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8).background(Look.bg)
+            }
+            #endif
         }
         .preferredColorScheme(.dark)
         #if os(macOS)
