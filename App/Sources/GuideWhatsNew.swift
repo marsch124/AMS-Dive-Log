@@ -11,6 +11,7 @@ enum WhatsNewList {
                 "Import › Look in the folder no longer lists every file twice when you press it again while the app is still reading the folder.",
                 "A press during a look now waits and looks once more right afterwards, so the newest files still show.",
                 "A file read again replaces its own row in the same place instead of getting a second row with a second Import button.",
+                "A file in the Import folder that you also pick with Choose a file… shows once, not twice.",
             ]),
         ]),
         WhatsNewVersion(number: "0.3", date: "7 December 2026", groups: [

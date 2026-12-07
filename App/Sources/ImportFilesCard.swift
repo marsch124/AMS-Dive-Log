@@ -96,21 +96,25 @@ struct ImportFilesCard: View {
             lookAgain = false
             let folder = ImportIO.folder(store)
             let urls = await Task.detached { ImportIO.waiting(in: folder) }.value
-            let keep = Set(urls.map(\.path))
-            items.removeAll { $0.id.hasPrefix(folder.path) && !keep.contains($0.id) }
+            let keep = Set(urls.map(Self.key))
+            let inFolder = Self.key(folder) + "/"
+            items.removeAll { $0.id.hasPrefix(inFolder) && !keep.contains($0.id) }
             await add(urls)
         } while lookAgain
     }
+
+    /// One spelling per file (the picker and the folder can name the same file by two paths), so it is listed once.
+    nonisolated static func key(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
 
     private func add(_ urls: [URL]) async {
         let here = store.data
         for url in urls {
             // Listed already: read again only when the file changed since (size or date), so a new version is never missed.
             let attrs = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            if let known = items.first(where: { $0.id == url.path }) {
-                if known.size == (attrs?.fileSize ?? known.size) && known.changedAt == attrs?.contentModificationDate { continue }
-                items.removeAll { $0.id == url.path }
-            }
+            let id = Self.key(url)
+            // A changed file keeps its row while it is read again; ImportList.put then replaces that row in place.
+            if let known = items.first(where: { $0.id == id }),
+               known.size == (attrs?.fileSize ?? known.size) && known.changedAt == attrs?.contentModificationDate { continue }
             let changedAt = attrs?.contentModificationDate
             let item = await Task.detached(priority: .userInitiated) { () -> Item in
                 let bytes = ImportIO.read(url) ?? Data()
@@ -119,7 +123,7 @@ struct ImportFilesCard: View {
                 var isDir: ObjCBool = false
                 let hasFolder = FileManager.default.fileExists(atPath: folderURL.path, isDirectory: &isDir) && isDir.boolValue
                 let plan = file.map { ImportPlanner.plan(file: $0, here: here, fileName: url.lastPathComponent, mark: "preview", withFiles: hasFolder) }
-                return Item(id: url.path, name: url.lastPathComponent, size: bytes.count, sha: ImportHistory.fingerprint(bytes), changedAt: changedAt, file: file, plan: plan,
+                return Item(id: id, name: url.lastPathComponent, size: bytes.count, sha: ImportHistory.fingerprint(bytes), changedAt: changedAt, file: file, plan: plan,
                             bytesFolder: hasFolder ? folderURL : nil)
             }.value
             items = ImportList.put(item, into: items)
