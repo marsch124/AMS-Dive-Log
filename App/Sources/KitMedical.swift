@@ -31,64 +31,97 @@ struct KitMedicalScreen: View {
     }
 
     // The emergency card ------------------------------------------------------
+    // A strong red-headed card: large icons per line, the phone numbers as big green buttons a helper can press.
     private func cardView(_ d: Diver) -> some View {
         let e = d.emergency
         let empty = e == EmergencyCard()
-        return Card {
-            HStack {
-                Heading("Emergency card · \(d.firstName)", symbol: "cross.case")
-                Spacer()
-                Button("Change") { editingCard = true }.buttonStyle(SmallButtonStyle()).frame(minHeight: 44).accessibilityIdentifier("medical.changeCard")
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "cross.case.fill").font(.title2)
+                Text("Emergency card · \(d.firstName)").font(.headline)
+                Spacer(minLength: 4)
+                Button { editingCard = true } label: {
+                    Label("Change", systemImage: "pencil").font(.subheadline.weight(.semibold)).foregroundStyle(Tint.red.color)
+                        .padding(.horizontal, 8).frame(minHeight: 34)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("medical.changeCard")
             }
-            if empty {
-                Text("Write down who to call, the insurance and the doctor. It opens without unlocking, so a helper can read it.").font(.subheadline).foregroundStyle(Look.quiet)
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tint.red.color)
+            .accessibilityElement(children: .contain)
+            VStack(alignment: .leading, spacing: 4) {
+                if empty {
+                    Text("Write down who to call, the insurance and the doctor. It opens without unlocking, so a helper can read it.").font(.subheadline).foregroundStyle(Look.quiet)
+                }
+                ForEach(e.contacts) { c in
+                    callRow(c.name, relation: c.relation, phone: c.phone, symbol: "person.fill", tint: .violet)
+                }
+                if !e.emergencyNumbers.isEmpty { Fact("Emergency numbers where I dive", e.emergencyNumbers) }
+                if !e.doctor.isEmpty || !e.doctorPhone.isEmpty {
+                    callRow(e.doctor.isEmpty ? "Doctor" : e.doctor, relation: "Doctor", phone: e.doctorPhone, symbol: "stethoscope", tint: .sky)
+                }
+                if !e.insurance.isEmpty || !e.insurancePhone.isEmpty {
+                    callRow(e.insurance.isEmpty ? "Insurance" : e.insurance, relation: "Insurance", phone: e.insurancePhone, symbol: "shield.lefthalf.filled", tint: .green)
+                }
+                FactGrid(minimum: 150) {
+                    if !e.insuranceNumber.isEmpty { Fact("Policy number", e.insuranceNumber) }
+                    if !e.bloodType.isEmpty { Fact("Blood group", e.bloodType) }
+                }
+                FactGrid(minimum: 220) {
+                    if !e.allergies.isEmpty { Fact("Allergies", e.allergies) }
+                    if !e.medicines.isEmpty { Fact("Medicines", e.medicines) }
+                    if !e.conditions.isEmpty { Fact("Health conditions", e.conditions) }
+                    if !e.notes.isEmpty { Fact("Notes", e.notes) }
+                }
             }
-            if !e.contacts.isEmpty {
-                big("Who to call")
-                ForEach(e.contacts) { c in phoneRow(c.name + (c.relation.isEmpty ? "" : " (\(c.relation))"), c.phone) }
-            }
-            if !e.emergencyNumbers.isEmpty { big("Emergency numbers where I dive"); Text(e.emergencyNumbers).font(.title3) }
-            if !e.insurance.isEmpty || !e.insuranceNumber.isEmpty || !e.insurancePhone.isEmpty {
-                big("Insurance")
-                if !e.insurance.isEmpty { Text(e.insurance).font(.title3) }
-                if !e.insuranceNumber.isEmpty { Text("Number \(e.insuranceNumber)").font(.title3) }
-                if !e.insurancePhone.isEmpty { phoneRow("Emergency line", e.insurancePhone) }
-            }
-            if !e.doctor.isEmpty || !e.doctorPhone.isEmpty { big("Doctor"); phoneRow(e.doctor.isEmpty ? "Doctor" : e.doctor, e.doctorPhone) }
-            if !e.bloodType.isEmpty { big("Blood group"); Text(e.bloodType).font(.title3) }
-            if !e.allergies.isEmpty { big("Allergies"); Text(e.allergies).font(.title3) }
-            if !e.medicines.isEmpty { big("Medicines"); Text(e.medicines).font(.title3) }
-            if !e.conditions.isEmpty { big("Conditions"); Text(e.conditions).font(.title3) }
-            if !e.notes.isEmpty { big("Notes"); Text(e.notes).font(.title3) }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .background(CardPaint(tint: .red))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityIdentifier("medical.card")
     }
-    private func big(_ t: String) -> some View { Text(t).font(.subheadline.weight(.semibold)).foregroundStyle(Look.quiet).padding(.top, 4) }
-    @ViewBuilder private func phoneRow(_ name: String, _ phone: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(name).font(.title3)
+
+    /// A line to call: a large badge, the name and who they are, and the number as a full-colour green button.
+    @ViewBuilder private func callRow(_ name: String, relation: String, phone: String, symbol: String, tint: Tint) -> some View {
+        HStack(spacing: 8) {
+            IconBadge(symbol: symbol, tint: tint, size: 38)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).font(.headline)
+                if !relation.isEmpty && relation != name { Text(relation).font(.caption.weight(.medium)).foregroundStyle(tint.color) }
+            }
+            Spacer(minLength: 4)
             if !phone.isEmpty, let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) {
-                Link(destination: url) { Label(phone, systemImage: "phone").font(.title3.weight(.semibold)).frame(minHeight: 44) }
-                    .accessibilityLabel("Call \(name) on \(phone)")
+                Link(destination: url) {
+                    Label(phone, systemImage: "phone.fill").font(.headline).foregroundStyle(Tint.green.ink)
+                        .padding(.horizontal, 8).frame(minHeight: 40)
+                        .background(Tint.green.color, in: RoundedRectangle(cornerRadius: 10))
+                }
+                .accessibilityLabel("Call \(name) on \(phone)")
             }
         }
+        .kitRow()
     }
 
     // The private notes -------------------------------------------------------
+    // ONE lock mark: the word "Private" with its lock. The heading carries the medical symbol, never a second padlock.
     @ViewBuilder private func notesView(_ d: Diver) -> some View {
         if !unlocked {
             Card {
-                HStack { Heading("Medical notes · \(d.firstName)", symbol: "lock"); Spacer(); PrivateMark() }
+                HStack { Heading("Medical notes · \(d.firstName)", symbol: "cross.case"); Spacer(); PrivateMark() }
                 Text("Dive medicals, conditions, injuries and incidents. They open with Face ID, Touch ID or the device code, and lock again when you leave the app.").font(.subheadline).foregroundStyle(Look.quiet)
                 if !lockNote.isEmpty { Text(lockNote).font(.footnote) }
-                Button { Task { await unlock() } } label: { Label("Open the medical notes", systemImage: "lock.open") }
+                Button { Task { await unlock() } } label: { Label("Open the medical notes", systemImage: "key.fill") }
                     .buttonStyle(MainButtonStyle()).accessibilityIdentifier("medical.unlock")
             }
         } else {
             let notes = KitRules.medicalOrder(store.data.live(store.data.medical).filter { $0.diverID == d.id })
             Card {
                 HStack {
-                    Heading("Medical notes · \(d.firstName)", symbol: "lock.open")
+                    Heading("Medical notes · \(d.firstName)", symbol: "cross.case")
                     Spacer(); PrivateMark()
                 }
                 if !lockNote.isEmpty { Text(lockNote).font(.footnote).foregroundStyle(Look.quiet) }
@@ -96,7 +129,6 @@ struct KitMedicalScreen: View {
                     .buttonStyle(MainButtonStyle()).accessibilityIdentifier("medical.add")
                 if notes.isEmpty { Text("No notes yet. Dive medicals, conditions, injuries and incidents go here, with their papers.").font(.subheadline).foregroundStyle(Look.quiet) }
                 ForEach(notes) { n in
-                    Divider().overlay(Look.line)
                     Button { noteEditor = KitMedicalTarget(noteID: n.id) } label: { noteRow(n) }.buttonStyle(.plain)
                         .accessibilityIdentifier("medical.note.\(n.id)")
                 }
@@ -107,17 +139,25 @@ struct KitMedicalScreen: View {
     }
     private func noteRow(_ n: MedicalNote) -> some View {
         let expired = Day.isValid(n.validUntil) && n.validUntil < Day.today
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) { Text(KitRules.medicalKindWord(n.kind)).font(.subheadline).foregroundStyle(Look.quiet); if !n.day.isEmpty { Text(Day.shown(n.day)).font(.subheadline) }; Spacer(); PrivateMark() }
-            if !n.title.isEmpty { Text(n.title).font(.headline) }
-            if !n.doctor.isEmpty { Text(n.doctor).font(.subheadline).foregroundStyle(Look.quiet) }
-            if Day.isValid(n.validUntil) {
-                HStack(spacing: 6) { Text("Valid until \(Day.shown(n.validUntil))").font(.subheadline); if expired { OverdueMark() } }
+        let look = KitLook.medical(n.kind)
+        return HStack(alignment: .top, spacing: 8) {
+            IconBadge(symbol: look.symbol, tint: look.tint, size: 38)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text(KitRules.medicalKindWord(n.kind)).font(.subheadline.weight(.semibold)).foregroundStyle(look.tint.color)
+                    if !n.day.isEmpty { Text(Day.shown(n.day)).font(.subheadline) }
+                }
+                if !n.title.isEmpty { Text(n.title).font(.headline) }
+                if !n.doctor.isEmpty { Text(n.doctor).font(.subheadline).foregroundStyle(Look.quiet) }
+                if Day.isValid(n.validUntil) {
+                    HStack(spacing: 8) { Fact("Valid until", Day.shown(n.validUntil)); if expired { OverdueMark() } }
+                }
+                if !n.text.isEmpty { Text(n.text).font(.subheadline).foregroundStyle(Look.quiet) }
+                if !n.fileIDs.isEmpty { HStack(spacing: 4) { ForEach(n.fileIDs, id: \.self) { FileThumb(id: $0, side: 40) } } }
             }
-            if !n.text.isEmpty { Text(n.text).font(.subheadline).foregroundStyle(Look.quiet) }
-            if !n.fileIDs.isEmpty { HStack { ForEach(n.fileIDs, id: \.self) { FileThumb(id: $0, side: 40) } } }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+        .kitRow().contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
@@ -149,21 +189,25 @@ struct KitEmergencyEditor: View {
             Card {
                 Heading("Who to call", symbol: "phone")
                 KitEditableList(items: $e.contacts, addWord: "Add a person", make: { EmergencyContact() }) { $c in
-                    VStack(alignment: .leading, spacing: 4) { TextRow("Name", text: $c.name); TextRow("Who they are", text: $c.relation, prompt: "Wife, brother, friend"); TextRow("Phone", text: $c.phone) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextRow("Name", text: $c.name)
+                        FieldGrid { TextRow("Who they are", text: $c.relation, prompt: "Wife, brother, friend"); TextRow("Phone", text: $c.phone) }
+                    }
                 }
             }
             Card {
                 Heading("Insurance", symbol: "shield")
-                TextRow("Company", text: $e.insurance); TextRow("Policy number", text: $e.insuranceNumber); TextRow("Emergency phone", text: $e.insurancePhone)
+                FieldGrid { TextRow("Company", text: $e.insurance); TextRow("Policy number", text: $e.insuranceNumber) }
+                TextRow("Emergency phone", text: $e.insurancePhone)
                 TextRow("Emergency numbers where I dive", text: $e.emergencyNumbers, prompt: "112 (Sweden)")
             }
             Card {
                 Heading("Doctor and health", symbol: "stethoscope")
-                TextRow("Doctor", text: $e.doctor); TextRow("Doctor's phone", text: $e.doctorPhone)
+                FieldGrid { TextRow("Doctor", text: $e.doctor); TextRow("Doctor's phone", text: $e.doctorPhone) }
                 TextRow("Blood group", text: $e.bloodType)
                 NoteRow("Allergies", text: $e.allergies, minHeight: 50)
                 NoteRow("Medicines", text: $e.medicines, minHeight: 50)
-                NoteRow("Conditions a helper should know", text: $e.conditions, minHeight: 50)
+                NoteRow("Health conditions", text: $e.conditions, minHeight: 50)
                 NoteRow("Notes", text: $e.notes, minHeight: 50)
                 Text("This card opens without unlocking. Write only what a helper needs.").font(.footnote).foregroundStyle(Look.quiet)
             }
@@ -183,16 +227,18 @@ struct KitMedicalEditor: View {
     var body: some View {
         FormSheet(title: noteID == nil ? "Add a medical note" : "Change the note", onSave: { store.put(n, in: \.medical) }) {
             Card {
-                HStack { PrivateMark(); Spacer() }
-                ChoiceRow("Kind", selection: $n.kind, options: Self.kinds, none: nil)
+                HStack { Heading("Medical note", symbol: "cross.case"); Spacer(); PrivateMark() }
+                FieldGrid {
+                    ChoiceRow("Kind", selection: $n.kind, options: Self.kinds, none: nil)
+                    TextRow("Doctor", text: $n.doctor)
+                }
                 DayRow("Day", day: $n.day, allowPartial: true)
                 TextRow("Title", text: $n.title, prompt: "Dive medical")
-                TextRow("Doctor", text: $n.doctor)
                 if n.kind == "exam" { DayRow("Valid until", day: $n.validUntil) }
                 NoteRow("What it says", text: $n.text)
                 FileStrip(title: "Papers", ids: $n.fileIDs, kind: "pdf", day: n.day)
             }
-            if noteID != nil { Button("Remove this note") { remove() }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("medical.remove") }
+            if noteID != nil { Button { remove() } label: { Label("Remove this note", systemImage: "minus.circle") }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("medical.remove") }
         }
         .onAppear {
             guard !loaded else { return }; loaded = true

@@ -10,18 +10,25 @@ struct KitPlanningList: View {
         let plans = KitRules.splitPlans(store.data.live(store.data.events))
         let templates = store.data.live(store.data.templates)
         Page {
-            KitTop(title: "Planning", symbol: Part.planning.symbol, button: "Plan a dive", id: "planning.add") { adding = true }
+            KitTop(button: "Plan a dive", id: "planning.add") { adding = true }
             if plans.coming.isEmpty && plans.past.isEmpty {
                 EmptyInvite(symbol: "checklist", title: "Plan your next dive or dive day: the dive plan, the gas, checklists by days before, the schedule and what to charge.", button: "Plan a dive") { adding = true }
             }
-            if !plans.coming.isEmpty { group("Coming", plans.coming) }
-            if !plans.past.isEmpty { group("Past", plans.past) }
+            if !plans.coming.isEmpty { group("Coming", symbol: "calendar", tint: .marigold, plans.coming) }
+            if !plans.past.isEmpty { group("Past", symbol: "clock.arrow.circlepath", tint: .periwinkle, plans.past) }
             Card {
                 Heading("Checklist templates", symbol: "doc.on.doc")
-                Text("Your own starting lists. A new plan offers them and keeps its own copy.").font(.footnote).foregroundStyle(Look.quiet)
                 NavigationLink { KitTemplatesPage() } label: {
-                    HStack { Text("\(templates.count) \(templates.count == 1 ? "template" : "templates")"); Spacer(); Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet) }
-                        .frame(minHeight: 44).contentShape(Rectangle())
+                    HStack(spacing: 8) {
+                        IconBadge(symbol: "doc.on.doc.fill", tint: .amber, size: 38)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("\(templates.count) \(templates.count == 1 ? "template" : "templates")").font(.headline)
+                            Text("Your own starting lists. A new plan keeps its own copy.").font(.footnote).foregroundStyle(Look.quiet)
+                        }
+                        Spacer(minLength: 4)
+                        KitChevron()
+                    }
+                    .kitRow().contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("planning.templates")
             }
@@ -37,30 +44,44 @@ struct KitPlanningList: View {
         store.updateSettings { $0.templatesSeeded = true }
     }
 
-    private func group(_ title: String, _ plans: [PlanEvent]) -> some View {
-        Card {
-            Heading(title, symbol: title == "Coming" ? "calendar" : "clock.arrow.circlepath")
+    /// Each plan is a card of its own with a coloured band on the left, in the colour of its kind.
+    private func group(_ title: String, symbol: String, tint: Tint, _ plans: [PlanEvent]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            KitHeading(title: title, symbol: symbol, tint: tint)
             ForEach(plans) { p in
                 NavigationLink { KitPlanPage(planID: p.id) } label: { row(p) }
                     .buttonStyle(.plain).accessibilityIdentifier("planning.row.\(p.id)")
-                if p.id != plans.last?.id { Divider().overlay(Look.line) }
             }
         }
     }
     private func row(_ p: PlanEvent) -> some View {
         let all = p.checklists.flatMap(\.items)
         let place = store.data.site(p.siteID)?.name ?? ""
-        let when = Day.isValid(p.day) ? "\(Day.shown(p.day)), \(KitRules.inWords(p.day))" : "No day yet"
-        return HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(p.title.isEmpty ? KitRules.kindWord(p.kind) : p.title).font(.headline)
-                Text([KitRules.kindWord(p.kind), when, place].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Look.quiet)
-                if !all.isEmpty { Text("\(all.filter(\.done).count) of \(all.count) ticked").font(.footnote).foregroundStyle(Look.quiet) }
+        let look = KitLook.plan(p.kind)
+        return HStack(spacing: 0) {
+            Rectangle().fill(look.tint.color).frame(width: 8)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    IconBadge(symbol: look.symbol, tint: look.tint, size: 38)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(p.title.isEmpty ? KitRules.kindWord(p.kind) : p.title).font(.headline)
+                        Text(KitRules.kindWord(p.kind)).font(.subheadline.weight(.medium)).foregroundStyle(look.tint.color)
+                    }
+                    Spacer(minLength: 4)
+                    KitChevron()
+                }
+                FactGrid {
+                    Fact("Day", Day.isValid(p.day) ? "\(Day.shown(p.day)), \(KitRules.inWords(p.day))" : "No day yet")
+                    if !place.isEmpty { Fact("Place", place) }
+                    if !all.isEmpty { Fact("Checklist", "\(all.filter(\.done).count) of \(all.count) ticked") }
+                }
             }
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
+            .padding(.horizontal, 8).padding(.vertical, 4)
         }
-        .frame(minHeight: 44).contentShape(Rectangle())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CardPaint(tint: look.tint))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }
@@ -93,19 +114,30 @@ struct KitPlanPage: View {
         let before = lists.filter { KitRules.role(of: $0) == .before }
         let charging = lists.filter { KitRules.role(of: $0) == .charging }
         let after = lists.filter { KitRules.role(of: $0) == .after }
+        let look = KitLook.plan(p.kind)
         return Page {
-            Card {
-                Text(p.title.isEmpty ? KitRules.kindWord(p.kind) : p.title).font(.title3.weight(.semibold))
-                Text([KitRules.kindWord(p.kind), Day.isValid(p.day) ? "\(Day.shown(p.day)), \(KitRules.inWords(p.day))" : "No day yet", store.data.site(p.siteID)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.subheadline).foregroundStyle(Look.quiet)
-                if !p.diveIDs.isEmpty { Text("\(Num.count(p.diveIDs.count, "dive", "dives")) logged from this plan").font(.footnote).foregroundStyle(Look.quiet) }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    IconBadge(symbol: look.symbol, tint: look.tint, size: 48)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(p.title.isEmpty ? KitRules.kindWord(p.kind) : p.title).font(.title3.weight(.semibold))
+                        Text(KitRules.kindWord(p.kind)).font(.subheadline.weight(.medium)).foregroundStyle(look.tint.color)
+                    }
+                }
+                FactGrid {
+                    Fact("Day", Day.isValid(p.day) ? "\(Day.shown(p.day)), \(KitRules.inWords(p.day))" : "No day yet")
+                    if let place = store.data.site(p.siteID)?.name, !place.isEmpty { Fact("Place", place) }
+                    if !p.diveIDs.isEmpty { Fact("Dives logged", Num.grouped(p.diveIDs.count)) }
+                }
                 Button { logging = true } label: { Label("Log this dive", systemImage: "square.and.pencil") }
                     .buttonStyle(MainButtonStyle()).accessibilityIdentifier("plan.log")
                 HStack(spacing: 8) {
-                    Button("Change") { changing = true }.buttonStyle(SmallButtonStyle()).frame(minHeight: 44)
-                    Button("Remove") { store.remove(p.id, in: \.events, undoWord: "Plan"); dismiss() }.buttonStyle(SmallButtonStyle()).frame(minHeight: 44)
+                    Button { changing = true } label: { Label("Change", systemImage: "pencil").frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(SmallButtonStyle())
+                    Button { store.remove(p.id, in: \.events, undoWord: "Plan"); dismiss() } label: { Label("Remove", systemImage: "minus.circle").frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(SmallButtonStyle())
                 }
             }
+            .padding(8)
+            .background(CardPaint(tint: look.tint))
             divePlanCard(p)
             gasCard(p)
             Card {
@@ -116,14 +148,14 @@ struct KitPlanPage: View {
                 }
                 if before.isEmpty { Text("No checklist yet. Add one from your templates.").font(.subheadline).foregroundStyle(Look.quiet) }
             }
-            ForEach(before) { listCard($0, p, symbol: "checklist", showDays: true) }
+            ForEach(before) { listCard($0, p, showDays: true) }
             if charging.isEmpty {
-                Card { HStack { Heading("Charging list", symbol: "battery.100.bolt"); Spacer(); addButton("Add a charging list", id: "plan.addCharging") { addList(role: .charging) } } }
-            } else { ForEach(charging) { listCard($0, p, symbol: "battery.100.bolt", showDays: false) } }
+                Card { HStack { KitHeading(title: "Charging list", symbol: "battery.100percent.bolt", tint: .lime); Spacer(); addButton("Add", id: "plan.addCharging") { addList(role: .charging) } } }
+            } else { ForEach(charging) { listCard($0, p, showDays: false) } }
             scheduleCard(p)
             if after.isEmpty {
-                Card { HStack { Heading("After-dive to-dos", symbol: "flag.checkered"); Spacer(); addButton("Add after-dive to-dos", id: "plan.addAfter") { addList(role: .after) } } }
-            } else { ForEach(after) { listCard($0, p, symbol: "flag.checkered", showDays: false) } }
+                Card { HStack { KitHeading(title: "After-dive to-dos", symbol: "flag.checkered", tint: .coral); Spacer(); addButton("Add", id: "plan.addAfter") { addList(role: .after) } } }
+            } else { ForEach(after) { listCard($0, p, showDays: false) } }
             if !p.notes.isEmpty { Card { Heading("Notes", symbol: "note.text"); Text(p.notes).font(.subheadline) } }
         }
         .navigationTitle(p.title.isEmpty ? KitRules.kindWord(p.kind) : p.title)
@@ -149,17 +181,17 @@ struct KitPlanPage: View {
                 Button(d.isEmpty ? "Add the dive plan" : "Change") { editDivePlan = true }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("plan.divePlan")
             }
             if d.isEmpty { Text("Depth, time, gases and stops, written down before the dive.").font(.subheadline).foregroundStyle(Look.quiet) } else {
-                Flow(spacing: 12) {
+                FactGrid {
                     if d.maxDepth > 0 { Fact("Max depth", Num.text(d.maxDepth) + " m") }
                     if d.bottomMinutes > 0 { Fact("Bottom time", Num.minutes(d.bottomMinutes)) }
                     if d.runtimeMinutes > 0 { Fact("Runtime", Num.minutes(d.runtimeMinutes)) }
                     if d.turnPressure > 0 { Fact("Turn at", Num.text(d.turnPressure) + " bar") }
                 }
                 ForEach(d.gases) { g in
-                    Text("\(Calc.mixName(o2: g.o2, he: g.he))\(g.role.isEmpty ? "" : " · " + g.role)\(g.litres > 0 ? " · \(Num.text(g.litres)) L" : "")\(g.startBar > 0 ? " · \(Num.text(g.startBar)) bar" : "")").font(.subheadline)
+                    KitLine(symbol: "bubbles.and.sparkles.fill", tint: .lime, text: "\(Calc.mixName(o2: g.o2, he: g.he))\(g.role.isEmpty ? "" : " · " + g.role)\(g.litres > 0 ? " · \(Num.text(g.litres)) L" : "")\(g.startBar > 0 ? " · \(Num.text(g.startBar)) bar" : "")")
                 }
                 ForEach(d.stops) { s in
-                    Text("Stop \(Num.text(s.depth)) m · \(Num.minutes(s.minutes))\(s.gas.isEmpty ? "" : " · " + s.gas)").font(.subheadline)
+                    KitLine(symbol: "pause.circle.fill", tint: .amber, text: "Stop \(Num.text(s.depth)) m · \(Num.minutes(s.minutes))\(s.gas.isEmpty ? "" : " · " + s.gas)")
                 }
                 if !d.notes.isEmpty { Text(d.notes).font(.footnote).foregroundStyle(Look.quiet) }
             }
@@ -180,12 +212,18 @@ struct KitPlanPage: View {
                 Button("Change") { editGas = true }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("plan.gas")
             }
             if let air, let need, need.total > 0 {
-                HStack(spacing: 8) { Fact("Air use", Num.text(air.value) + " L/min"); if air.fromDives { CalculatedMark() } }
-                HStack(spacing: 8) { Fact("Gas needed", Num.grouped(Int(need.total.rounded())) + " L"); CalculatedMark() }
-                Text("\(Num.grouped(Int(need.bottom.rounded()))) L at depth · \(Num.grouped(Int(need.ascent.rounded()))) L on the way up · \(Num.grouped(Int(need.stops.rounded()))) L at the stops").font(.footnote).foregroundStyle(Look.quiet)
-                ForEach(d.gases.filter { $0.litres > 0 }) { g in
-                    if let bar = need.bar(cylinderLitres: g.litres) {
-                        HStack(spacing: 8) { Fact("From \(Num.text(g.litres)) L \(g.role.isEmpty ? "cylinder" : g.role)", Num.text(bar) + " bar"); CalculatedMark() }
+                // One "calculated" mark for the whole card: every figure in it is worked out.
+                CalculatedMark()
+                FactGrid {
+                    Fact("Air use", Num.text(air.value) + " L/min")
+                    Fact("Gas needed", Num.grouped(Int(need.total.rounded())) + " L")
+                    Fact("At depth", Num.grouped(Int(need.bottom.rounded())) + " L")
+                    Fact("On the way up", Num.grouped(Int(need.ascent.rounded())) + " L")
+                    Fact("At the stops", Num.grouped(Int(need.stops.rounded())) + " L")
+                    ForEach(d.gases.filter { $0.litres > 0 }) { g in
+                        if let bar = need.bar(cylinderLitres: g.litres) {
+                            Fact("Pressure, \(Num.text(g.litres)) L \(g.role.isEmpty ? "cylinder" : g.role)", Num.text(bar) + " bar")
+                        }
                     }
                 }
                 Text("Plain arithmetic from depth, time and air use. Any reserve is yours to add.").font(.footnote).foregroundStyle(Look.quiet)
@@ -197,24 +235,25 @@ struct KitPlanPage: View {
     }
 
     // Checklists --------------------------------------------------------------
-    private func listCard(_ c: Checklist, _ p: PlanEvent, symbol: String, showDays: Bool) -> some View {
-        Card {
-            HStack(alignment: .firstTextBaseline) {
-                Heading(c.title.isEmpty ? "Checklist" : c.title, symbol: symbol)
+    private func listCard(_ c: Checklist, _ p: PlanEvent, showDays: Bool) -> some View {
+        let look = KitLook.list(c)
+        return Card {
+            HStack(alignment: .center, spacing: 6) {
+                KitHeading(title: c.title.isEmpty ? "Checklist" : c.title, symbol: look.symbol, tint: look.tint)
                 Text(KitRules.progress(c)).font(.footnote).foregroundStyle(Look.quiet)
                 Spacer()
                 Button("Change") { editList = KitListTarget(listID: c.id) }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("plan.list.change")
             }
-            if showDays { Text(KitRules.daysWords(KitRules.daysBefore(of: c))).font(.footnote).foregroundStyle(Look.quiet) }
+            if showDays { Text(KitRules.daysWords(KitRules.daysBefore(of: c))).font(.footnote.weight(.semibold)).foregroundStyle(look.tint.color) }
             if c.items.isEmpty { Text("No items yet. Change the list to add some.").font(.subheadline).foregroundStyle(Look.quiet) }
             ForEach(c.items) { item in
                 Button { tick(c.id, item.id) } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: item.done ? "checkmark.square.fill" : "square")
-                        Text(item.text).strikethrough(item.done, color: Look.quiet).foregroundStyle(item.done ? Look.quiet : Look.text)
+                        KitTick(done: item.done)
+                        Text(item.text).font(.body).strikethrough(item.done, color: Look.quiet).foregroundStyle(item.done ? Look.quiet : Look.text)
                         Spacer(minLength: 0)
                     }
-                    .font(.body).frame(minHeight: 44).contentShape(Rectangle())
+                    .kitRow().contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(item.text), \(item.done ? "ticked" : "not ticked")")
@@ -265,8 +304,14 @@ struct KitPlanPage: View {
             }
             if p.schedule.isEmpty { Text("The times of the day.").font(.subheadline).foregroundStyle(Look.quiet) }
             ForEach(p.schedule) { r in
-                HStack(alignment: .firstTextBaseline, spacing: 8) { Text(r.time.isEmpty ? "—" : r.time).font(.subheadline.weight(.semibold)).monospacedDigit(); Text(r.what).font(.subheadline) }
-                    .accessibilityElement(children: .combine)
+                HStack(spacing: 8) {
+                    IconBadge(symbol: "clock.fill", tint: .violet, size: 34)
+                    Text(r.time.isEmpty ? "—" : r.time).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(Tint.violet.color)
+                    Text(r.what).font(.subheadline)
+                    Spacer(minLength: 0)
+                }
+                .kitRow()
+                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -286,17 +331,21 @@ struct KitPlanEditor: View {
         let templates = store.data.live(store.data.templates).sorted { $0.order < $1.order }
         FormSheet(title: planID == nil ? "Plan a dive" : "Change the plan", canSave: !p.title.trimmingCharacters(in: .whitespaces).isEmpty, onSave: save) {
             Card {
+                Heading("Plan", symbol: "list.clipboard")
                 TextRow("Name", text: $p.title, prompt: "Old mine, level 4").accessibilityIdentifier("planEditor.title")
-                ChoiceRow("Kind", selection: $p.kind, options: [("dive", "Planned dive"), ("day", "Dive day"), ("trip", "Trip")], none: nil)
+                FieldGrid {
+                    ChoiceRow("Kind", selection: $p.kind, options: [("dive", "Planned dive"), ("day", "Dive day"), ("trip", "Trip")], none: nil)
+                    ChoiceRow("Place", selection: $p.siteID, options: store.data.live(store.data.sites).sorted { $0.name < $1.name }.map { ($0.id, $0.name) }, none: "Not one of my places")
+                }
                 DayRow("Day", day: $p.day)
-                ChoiceRow("Place", selection: $p.siteID, options: store.data.live(store.data.sites).sorted { $0.name < $1.name }.map { ($0.id, $0.name) }, none: "Not one of my places")
-                FieldBox(name: "Who dives") {
+                FieldBox(name: "Divers") {
                     Flow { ForEach(store.data.liveDivers) { d in Chip(title: d.firstName, symbol: "person", on: p.diverIDs.contains(d.id)) { toggle(d.id) } } }
                 }
                 NoteRow("Notes", text: $p.notes, minHeight: 60)
             }
             if planID == nil && !templates.isEmpty {
                 Card {
+                    Heading("Checklists", symbol: "checklist")
                     ChoiceRow("Start the checklists from", selection: $templateID, options: templates.map { ($0.id, $0.name) }, none: "Nothing, empty plan")
                     Text("The plan gets its own copy: changing it never changes the template.").font(.footnote).foregroundStyle(Look.quiet)
                 }
@@ -326,25 +375,31 @@ struct KitDivePlanEditor: View {
     var body: some View {
         FormSheet(title: "Dive plan", onSave: save) {
             Card {
-                NumberRow("Max depth", value: $d.maxDepth, unit: "m")
-                NumberRow("Bottom time (at depth)", value: $d.bottomMinutes, unit: "min")
-                NumberRow("Runtime (whole dive)", value: $d.runtimeMinutes, unit: "min")
-                NumberRow("Turn pressure", value: $d.turnPressure, unit: "bar")
+                Heading("Dive plan", symbol: "arrow.down.to.line")
+                FieldGrid {
+                    NumberRow("Max depth", value: $d.maxDepth, unit: "m")
+                    NumberRow("Bottom time", value: $d.bottomMinutes, unit: "min")
+                    NumberRow("Runtime", value: $d.runtimeMinutes, unit: "min")
+                    NumberRow("Turn pressure", value: $d.turnPressure, unit: "bar")
+                }
+                Text("Bottom time is the time at depth; runtime is the whole dive.").font(.footnote).foregroundStyle(Look.quiet)
             }
             Card {
                 Heading("Gases", symbol: "aqi.medium")
                 KitEditableList(items: $d.gases, addWord: "Add a gas", make: { var g = GasUse(); g.role = "back gas"; return g }) { $g in
                     VStack(alignment: .leading, spacing: 4) {
                         TextRow("Used as", text: $g.role, prompt: "back gas, stage, deco")
-                        HStack { IntRow("Oxygen", value: $g.o2, unit: "%"); IntRow("Helium", value: $g.he, unit: "%") }
-                        HStack { NumberRow("Cylinder", value: $g.litres, unit: "L"); NumberRow("Filled to", value: $g.startBar, unit: "bar") }
+                        FieldGrid {
+                            IntRow("Oxygen", value: $g.o2, unit: "%"); IntRow("Helium", value: $g.he, unit: "%")
+                            NumberRow("Cylinder", value: $g.litres, unit: "L"); NumberRow("Filled to", value: $g.startBar, unit: "bar")
+                        }
                     }
                 }
             }
             Card {
                 Heading("Stops", symbol: "stairs")
                 KitEditableList(items: $d.stops, addWord: "Add a stop", make: { Stop() }) { $s in
-                    HStack { NumberRow("Depth", value: $s.depth, unit: "m"); NumberRow("Time", value: $s.minutes, unit: "min"); TextRow("Gas", text: $s.gas) }
+                    FieldGrid { NumberRow("Depth", value: $s.depth, unit: "m"); NumberRow("Time", value: $s.minutes, unit: "min"); TextRow("Gas", text: $s.gas) }
                 }
             }
             Card { NoteRow("Notes", text: $d.notes, minHeight: 60) }
@@ -366,6 +421,7 @@ struct KitGasEditor: View {
         let dives = p.flatMap { KitRules.airUse(plan: { var q = $0; q.airUse = 0; return q }($0), data: store.data, diverID: diver) }
         FormSheet(title: "Gas plan", onSave: save) {
             Card {
+                Heading("Gas plan", symbol: "gauge.with.needle")
                 NumberRow("Air use at the surface", value: $air, unit: "L/min")
                 if let dives { Text("Empty = the average from your own dives: \(Num.text(dives.value)) L/min (calculated).").font(.footnote).foregroundStyle(Look.quiet) }
                 else { Text("Type your air use to have the gas worked out.").font(.footnote).foregroundStyle(Look.quiet) }
@@ -394,6 +450,7 @@ struct KitScheduleEditor: View {
     var body: some View {
         FormSheet(title: "Schedule", onSave: { if var p = store.data.events.first(where: { $0.id == planID }) { p.schedule = rows; store.put(p, in: \.events) } }) {
             Card {
+                Heading("Schedule", symbol: "clock")
                 KitEditableList(items: $rows, addWord: "Add a time", make: { var r = ScheduleRow(); r.time = "09:00"; return r }) { $r in
                     VStack(alignment: .leading, spacing: 4) { TimeRow("Time", time: $r.time); TextRow("What", text: $r.what) }
                 }
@@ -410,9 +467,10 @@ struct KitChecklistFields: View {
     var body: some View {
         TextRow("Name", text: $list.title)
         if showDays && KitRules.role(of: list) == .before {
-            IntRow("Days before the dive day (0 = at the site, 1 = the evening before)", value: $list.daysBefore)
+            IntRow("Days before the dive day", value: $list.daysBefore, unit: "days")
+            Text("0 = at the site, 1 = the evening before.").font(.footnote).foregroundStyle(Look.quiet)
         }
-        KitEditableList(items: $list.items, addWord: "Add an item", make: { ChecklistItem("") }) { $item in TextRow("", text: $item.text, prompt: "Item") }
+        KitEditableList(items: $list.items, addWord: "Add an item", make: { ChecklistItem("") }) { $item in TextRow("Item", text: $item.text, prompt: "What to check") }
     }
 }
 
@@ -425,8 +483,8 @@ struct KitChecklistEditor: View {
     @State private var loaded = false
     var body: some View {
         FormSheet(title: "Checklist", onSave: save) {
-            Card { KitChecklistFields(list: $c) }
-            Button("Remove this list") { remove() }.buttonStyle(SmallButtonStyle())
+            Card { KitHeading(title: "Checklist", symbol: "checklist", tint: KitLook.list(c).tint); KitChecklistFields(list: $c) }
+            Button { remove() } label: { Label("Remove this list", systemImage: "minus.circle") }.buttonStyle(SmallButtonStyle())
         }
         .onAppear { guard !loaded else { return }; loaded = true; c = store.data.events.first { $0.id == planID }?.checklists.first { $0.id == listID } ?? Checklist() }
     }
@@ -450,21 +508,29 @@ struct KitTemplatesPage: View {
     var body: some View {
         let templates = store.data.live(store.data.templates).sorted { ($0.order, $0.name) < ($1.order, $1.name) }
         Page {
-            HStack {
-                Heading("Checklist templates", symbol: "doc.on.doc")
-                Spacer()
-                Button { editing = KitTemplateTarget(templateID: nil) } label: { Label("Add a template", systemImage: "plus") }
-                    .buttonStyle(MainButtonStyle()).frame(maxWidth: 230).accessibilityIdentifier("templates.add")
-            }
+            Button { editing = KitTemplateTarget(templateID: nil) } label: { Label("Add a template", systemImage: "plus") }
+                .buttonStyle(MainButtonStyle()).accessibilityIdentifier("templates.add")
             if templates.isEmpty { EmptyInvite(symbol: "doc.on.doc", title: "A template is a starting set of lists for a dive day. Make one and every new plan can start from it.") }
             ForEach(templates) { t in
                 Card {
+                    let free = t.section == "freediving"
                     Button { editing = KitTemplateTarget(templateID: t.id) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(t.name.isEmpty ? "Template" : t.name).font(.headline)
-                            Text("\(t.section == "freediving" ? "Freediving" : "Scuba") · \(Num.count(t.checklists.count, "list", "lists")) · \(Num.count(t.checklists.reduce(0) { $0 + $1.items.count }, "item", "items"))").font(.subheadline).foregroundStyle(Look.quiet)
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 8) {
+                                IconBadge(symbol: free ? "lungs.fill" : "water.waves", tint: free ? .pink : .royal, size: 38)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(t.name.isEmpty ? "Template" : t.name).font(.headline)
+                                    Text(free ? "Freediving" : "Scuba").font(.subheadline.weight(.medium)).foregroundStyle((free ? Tint.pink : Tint.royal).color)
+                                }
+                                Spacer(minLength: 4)
+                                KitChevron()
+                            }
+                            FactGrid {
+                                Fact("Lists", Num.grouped(t.checklists.count))
+                                Fact("Checklist items", Num.grouped(t.checklists.reduce(0) { $0 + $1.items.count }))
+                            }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     .accessibilityIdentifier("templates.row.\(t.id)")
                 }
@@ -485,8 +551,11 @@ struct KitTemplateEditor: View {
     var body: some View {
         FormSheet(title: templateID == nil ? "Add a template" : "Change the template", canSave: !t.name.trimmingCharacters(in: .whitespaces).isEmpty, onSave: { store.put(t, in: \.templates) }) {
             Card {
-                TextRow("Name", text: $t.name, prompt: "Technical dive day")
-                ChoiceRow("For", selection: $t.section, options: [("scuba", "Scuba"), ("freediving", "Freediving")], none: nil)
+                Heading("Template", symbol: "doc.on.doc")
+                FieldGrid {
+                    TextRow("Name", text: $t.name, prompt: "Technical dive day")
+                    ChoiceRow("For", selection: $t.section, options: [("scuba", "Scuba"), ("freediving", "Freediving")], none: nil)
+                }
             }
             Card {
                 Heading("Lists", symbol: "checklist")
@@ -500,7 +569,7 @@ struct KitTemplateEditor: View {
                     VStack(alignment: .leading, spacing: 4) { TimeRow("Time", time: $r.time); TextRow("What", text: $r.what) }
                 }
             }
-            if templateID != nil { Button("Remove this template") { remove() }.buttonStyle(SmallButtonStyle()) }
+            if templateID != nil { Button { remove() } label: { Label("Remove this template", systemImage: "minus.circle") }.buttonStyle(SmallButtonStyle()) }
         }
         .onAppear {
             guard !loaded else { return }; loaded = true

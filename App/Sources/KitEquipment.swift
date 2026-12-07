@@ -10,18 +10,22 @@ struct KitEquipmentList: View {
         let use = Numbers.gearUse(store.data)
         let groups = KitRules.gearGroups(store.data.live(store.data.gear))
         Page {
-            KitTop(title: "Equipment", symbol: Part.equipment.symbol, button: "Add equipment", id: "equipment.add") { adding = true }
+            KitTop(button: "Add equipment", id: "equipment.add") { adding = true }
             if groups.isEmpty {
                 EmptyInvite(symbol: "wrench.and.screwdriver", title: "Add your first piece of equipment, and the app keeps its service days and counts its dives.", button: "Add equipment") { adding = true }
             }
             ForEach(groups, id: \.title) { g in
+                let kind = g.retired ? nil : GearKind.allCases.first { $0.title == g.title }
                 Card {
-                    Heading(g.title, symbol: g.symbol)
+                    if let kind {
+                        KitHeading(title: g.title, symbol: KitLook.gear(kind.rawValue).symbol, tint: KitLook.gear(kind.rawValue).tint)
+                    } else {
+                        KitHeading(title: g.title, symbol: "archivebox", tint: .paper)
+                    }
                     ForEach(g.items) { item in
                         NavigationLink(value: Route.gear(item.id)) { row(item, use: use[item.id]) }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("equipment.row.\(item.id)")
-                        if item.id != g.items.last?.id { Divider().overlay(Look.line) }
                     }
                 }
             }
@@ -34,24 +38,28 @@ struct KitEquipmentList: View {
         let overdue = next.map { $0.day < Day.today } ?? false
         let owner = store.name(of: g.ownerID)
         let words = KitRules.useWords(dives: use?.dives ?? 0, minutes: use?.minutes ?? 0)
-        return HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(g.name.isEmpty ? "Unnamed" : g.name).font(.headline)
-                    if !owner.isEmpty { Text("· \(owner)").font(.subheadline).foregroundStyle(Look.quiet) }
-                }
-                Text(words).font(.subheadline).foregroundStyle(Look.quiet)
-                if let next {
+        let look = KitLook.gear(g.kind)
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+                IconBadge(symbol: look.symbol, tint: look.tint, size: 38)
+                VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6) {
-                        Text("\(next.what) \(Day.shown(next.day)), \(KitRules.inWords(next.day))").font(.footnote)
-                        if overdue { OverdueMark() }
+                        Text(g.name.isEmpty ? "Unnamed" : g.name).font(.headline)
+                        if !owner.isEmpty { Text("· \(owner)").font(.subheadline).foregroundStyle(Look.quiet) }
                     }
+                    Text(words).font(.subheadline).foregroundStyle(Look.quiet)
+                }
+                Spacer(minLength: 4)
+                KitChevron()
+            }
+            if let next {
+                HStack(spacing: 8) {
+                    Fact(next.what, "\(Day.shown(next.day)), \(KitRules.inWords(next.day))")
+                    if overdue { OverdueMark() }
                 }
             }
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet)
         }
-        .frame(minHeight: 44)
+        .kitRow()
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(g.name), \(owner), \(words)" + (next.map { ", \($0.what) \(Day.shown($0.day))" + (overdue ? ", overdue" : "") } ?? ""))
@@ -74,34 +82,44 @@ struct KitGearPage: View {
 
     private func page(_ g: Gear) -> some View {
         let use = Numbers.gearUse(store.data)[g.id]
+        let look = KitLook.gear(g.kind)
+        let owner = store.name(of: g.ownerID)
         return Page {
             Card {
-                HStack(alignment: .top, spacing: 10) {
-                    if let first = g.fileIDs.first { FileThumb(id: first, side: 96) }
-                    VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .center, spacing: 8) {
+                    if let first = g.fileIDs.first { FileThumb(id: first, side: 72) } else { IconBadge(symbol: look.symbol, tint: look.tint, size: 56) }
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(g.name.isEmpty ? "Unnamed" : g.name).font(.title3.weight(.semibold))
-                        Text((GearKind(rawValue: g.kind)?.title ?? "Equipment") + (store.name(of: g.ownerID).isEmpty ? "" : " · " + store.name(of: g.ownerID))).font(.subheadline).foregroundStyle(Look.quiet)
-                        if g.retired { Label("Retired", systemImage: "archivebox").font(.footnote).foregroundStyle(Look.quiet) }
+                        Text((GearKind(rawValue: g.kind)?.title ?? "Equipment") + (owner.isEmpty ? "" : " · " + owner)).font(.subheadline.weight(.medium)).foregroundStyle(look.tint.color)
+                        if g.retired { Label("Retired", systemImage: "archivebox.fill").font(.footnote.weight(.semibold)).foregroundStyle(Tint.paper.color) }
                     }
                 }
-                if !g.brand.isEmpty { Fact("Maker", g.brand) }
-                if !g.model.isEmpty { Fact("Model", g.model) }
-                if !g.serial.isEmpty { Fact("Serial number", g.serial) }
-                if !g.boughtDay.isEmpty { Fact("Bought", Day.shown(g.boughtDay)) }
+                FactGrid {
+                    if !g.brand.isEmpty { Fact("Maker", g.brand) }
+                    if !g.model.isEmpty { Fact("Model", g.model) }
+                    if !g.serial.isEmpty { Fact("Serial number", g.serial) }
+                    if !g.boughtDay.isEmpty { Fact("Bought", Day.shown(g.boughtDay)) }
+                }
                 if !g.note.isEmpty { Text(g.note).font(.subheadline) }
                 if g.fileIDs.count > 1 { FileStrip(title: "Photos and papers", ids: .constant(Array(g.fileIDs.dropFirst())), editable: false) }
             }
             Card {
                 Heading("Used", symbol: "water.waves")
-                Fact("Dives", Num.grouped(use?.dives ?? 0))
-                Fact("Hours in the water", Num.text((use?.minutes ?? 0) / 60))
+                FactGrid {
+                    Fact("Dives", Num.grouped(use?.dives ?? 0))
+                    Fact("Hours in the water", Num.text((use?.minutes ?? 0) / 60))
+                }
             }
             if g.serviceEveryMonths > 0 || g.visualEveryMonths > 0 || g.hydroEveryMonths > 0 { planCard(g) }
             notesCard(g)
+            // Three buttons of one height and one width.
             HStack(spacing: 8) {
-                Button("Change") { changing = true }.buttonStyle(MainButtonStyle()).frame(minHeight: 44).accessibilityIdentifier("gear.change")
-                Button { retire(g) } label: { Text(g.retired ? "Put back in use" : "Retire").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(SmallButtonStyle())
-                Button { remove(g) } label: { Text("Remove").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("gear.remove")
+                Button { changing = true } label: { Label("Change", systemImage: "pencil").lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(MainButtonStyle()).accessibilityIdentifier("gear.change")
+                Button { retire(g) } label: { Label(g.retired ? "Put back" : "Retire", systemImage: g.retired ? "arrow.uturn.backward" : "archivebox").lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(SmallButtonStyle())
+                Button { remove(g) } label: { Label("Remove", systemImage: "minus.circle").lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("gear.remove")
             }
         }
         .navigationTitle(g.name)
@@ -112,16 +130,15 @@ struct KitGearPage: View {
     private func planCard(_ g: Gear) -> some View {
         Card {
             HStack { Heading("Next days", symbol: "calendar"); Spacer(); CalculatedMark() }
-            ForEach([("service", "Service", g.serviceEveryMonths), ("visual test", "Visual test", g.visualEveryMonths), ("hydro test", "Pressure test", g.hydroEveryMonths)], id: \.0) { what, word, months in
-                if months > 0 {
-                    let day = DueRules.nextDay(g, what: what, everyMonths: months)
-                    HStack(spacing: 6) {
-                        Text("\(word) every \(months) months").foregroundStyle(Look.quiet)
-                        if day.isEmpty { Text("add a first one below") } else {
-                            Text("next \(Day.shown(day)), \(KitRules.inWords(day))")
-                            if day < Day.today { OverdueMark() }
+            FactGrid(minimum: 220) {
+                ForEach([("service", "Service", g.serviceEveryMonths), ("visual test", "Visual test", g.visualEveryMonths), ("hydro test", "Pressure test", g.hydroEveryMonths)], id: \.0) { what, word, months in
+                    if months > 0 {
+                        let day = DueRules.nextDay(g, what: what, everyMonths: months)
+                        HStack(spacing: 6) {
+                            Fact(word, day.isEmpty ? "Every \(months) months, add a first one below" : "\(Day.shown(day)), \(KitRules.inWords(day)) · every \(months) months")
+                            if !day.isEmpty && day < Day.today { OverdueMark() }
                         }
-                    }.font(.subheadline)
+                    }
                 }
             }
             Text("Worked out from the last note of each kind (or the day it was bought).").font(.footnote).foregroundStyle(Look.quiet)
@@ -139,18 +156,24 @@ struct KitGearPage: View {
             }
             if notes.isEmpty { Text("No service or test written down yet.").font(.subheadline).foregroundStyle(Look.quiet) }
             ForEach(notes) { n in
+                let look = KitLook.service(n.what)
                 Button { noteEditor = KitServiceTarget(noteID: n.id) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(Day.shown(n.day)).font(.subheadline.weight(.semibold))
-                            Text(n.what.isEmpty ? "Note" : n.what.prefix(1).uppercased() + n.what.dropFirst()).font(.subheadline)
-                            if !n.by.isEmpty { Text("by \(n.by)").font(.subheadline).foregroundStyle(Look.quiet) }
-                            if n.cost > 0 { Text("\(Num.grouped(Int(n.cost.rounded()))) cost").font(.subheadline).foregroundStyle(Look.quiet) }
+                    HStack(alignment: .top, spacing: 8) {
+                        IconBadge(symbol: look.symbol, tint: look.tint, size: 38)
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 6) {
+                                Text(Day.shown(n.day)).font(.subheadline.weight(.semibold))
+                                Text(n.what.isEmpty ? "Note" : n.what.prefix(1).uppercased() + n.what.dropFirst()).font(.subheadline.weight(.medium)).foregroundStyle(look.tint.color)
+                            }
+                            if !n.by.isEmpty || n.cost > 0 {
+                                Text([n.by.isEmpty ? "" : "by \(n.by)", n.cost > 0 ? "\(Num.grouped(Int(n.cost.rounded()))) cost" : ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(Look.quiet)
+                            }
+                            if !n.note.isEmpty { Text(n.note).font(.footnote).foregroundStyle(Look.quiet) }
+                            if !n.fileIDs.isEmpty { HStack(spacing: 4) { ForEach(n.fileIDs, id: \.self) { FileThumb(id: $0, side: 40) } } }
                         }
-                        if !n.note.isEmpty { Text(n.note).font(.footnote).foregroundStyle(Look.quiet) }
-                        if !n.fileIDs.isEmpty { HStack { ForEach(n.fileIDs, id: \.self) { FileThumb(id: $0, side: 40) } } }
+                        Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                    .kitRow().contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens the note to change it")
@@ -181,25 +204,31 @@ struct KitGearEditor: View {
     var body: some View {
         FormSheet(title: gearID == nil ? "Add equipment" : "Change equipment", canSave: !g.name.trimmingCharacters(in: .whitespaces).isEmpty, onSave: { store.put(g, in: \.gear) }) {
             Card {
+                Heading("Equipment", symbol: "wrench.and.screwdriver")
                 TextRow("Name", text: $g.name, prompt: "Regulator set 1").accessibilityIdentifier("gearEditor.name")
-                ChoiceRow("Kind", selection: $g.kind, options: GearKind.allCases.map { ($0.rawValue, $0.title) }, none: nil)
-                ChoiceRow("Whose", selection: $g.ownerID, options: store.data.liveDivers.map { ($0.id, $0.name) }, none: "Nobody in particular")
-                TextRow("Maker", text: $g.brand)
-                TextRow("Model", text: $g.model)
-                TextRow("Serial number", text: $g.serial)
+                FieldGrid {
+                    ChoiceRow("Kind", selection: $g.kind, options: GearKind.allCases.map { ($0.rawValue, $0.title) }, none: nil)
+                    ChoiceRow("Whose", selection: $g.ownerID, options: store.data.liveDivers.map { ($0.id, $0.name) }, none: "Nobody in particular")
+                    TextRow("Maker", text: $g.brand)
+                    TextRow("Model", text: $g.model)
+                    TextRow("Serial number", text: $g.serial)
+                }
                 DayRow("Bought", day: $g.boughtDay, allowPartial: true)
             }
             Card {
                 Heading("Service and tests", symbol: "calendar")
-                IntRow("Service every (empty = no plan)", value: $g.serviceEveryMonths, unit: "months")
-                if g.kind == GearKind.cylinder.rawValue {
-                    IntRow("Visual test every", value: $g.visualEveryMonths, unit: "months")
-                    IntRow("Pressure (hydro) test every", value: $g.hydroEveryMonths, unit: "months")
+                FieldGrid {
+                    IntRow("Service every", value: $g.serviceEveryMonths, unit: "months")
+                    if g.kind == GearKind.cylinder.rawValue {
+                        IntRow("Visual test every", value: $g.visualEveryMonths, unit: "months")
+                        IntRow("Pressure test every", value: $g.hydroEveryMonths, unit: "months")
+                    }
                 }
-                Text("The next day is worked out from your last service or test note.").font(.footnote).foregroundStyle(Look.quiet)
+                Text("Empty = no plan. The next day is worked out from your last service or test note.").font(.footnote).foregroundStyle(Look.quiet)
             }
             Card {
-                FileStrip(title: "Photo and papers (the first picture is the photo)", ids: $g.fileIDs, kind: "photo")
+                Heading("Photos and papers", symbol: "photo")
+                FileStrip(title: "The first picture is the photo", ids: $g.fileIDs, kind: "photo")
                 NoteRow("Notes", text: $g.note)
             }
         }
@@ -222,15 +251,18 @@ struct KitServiceEditor: View {
     var body: some View {
         FormSheet(title: noteID == nil ? "Add a note" : "Change the note", onSave: save) {
             Card {
+                Heading("Service", symbol: "wrench.and.screwdriver")
+                FieldGrid {
+                    ChoiceRow("What", selection: $n.what, options: Self.kinds, none: nil)
+                    NumberRow("Cost", value: $n.cost)
+                }
                 DayRow("Day", day: $n.day)
-                ChoiceRow("What", selection: $n.what, options: Self.kinds, none: nil)
                 TextRow("Done by", text: $n.by, prompt: "Workshop or person")
-                NumberRow("Cost", value: $n.cost)
                 NoteRow("Note", text: $n.note, minHeight: 60)
                 FileStrip(title: "Paper (invoice, certificate)", ids: $n.fileIDs, kind: "pdf", day: n.day)
             }
             if noteID != nil {
-                Button("Remove this note") { remove() }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("service.remove")
+                Button { remove() } label: { Label("Remove this note", systemImage: "minus.circle") }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("service.remove")
             }
         }
         .onAppear {

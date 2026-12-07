@@ -116,6 +116,9 @@ struct FieldIcon {
 
         // — gas and kit —
         // ▼ lane kit adds its lines here ▼
+        l("way up|ascent", "arrow.up.to.line", .sky),
+        l("item", "checkmark.circle.fill", .amber),
+        l("health conditions|conditions to know", "heart.text.square.fill", .red),
         // ▲ lane kit ▲
         l("oxygen units|oxygen pressure", "gauge.with.dots.needle.67percent", .green),
         l("oxygen", "o.circle.fill", .green),
