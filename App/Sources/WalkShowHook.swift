@@ -13,7 +13,17 @@ struct WalkShowHook: ViewModifier {
         Binding(get: { key != nil && name.hasPrefix("edit") || ["print", "import", "guide", "whatsNew"].contains(name) }, set: { if !$0 { key = nil } })
     }
     func body(content: Content) -> some View {
-        content.sheet(isPresented: shown) { NavigationStack { sheet } }
+        content.sheet(isPresented: shown) { NavigationStack { sheet }.part(part.tint) }
+    }
+    /// The part an editor belongs to, so a picture shows it in its own colour.
+    private var part: Part {
+        switch name {
+        case "editSite": .sites; case "editContact": .people; case "editTrip": .trips; case "editHighlight": .highlights; case "editSpecies": .life
+        case "editGear": .equipment; case "editPlan": .planning; case "editReminder": .due; case "editCert": .certificates
+        case "editCareer", "editCourse": .career; case "editSession", "editComp", "editFreePlan": .free
+        case "editMedical", "editEmergency": .medical; case "print": .numbers
+        default: .settings
+        }
     }
     @ViewBuilder private var sheet: some View {
         let me = store.me?.id ?? ""
