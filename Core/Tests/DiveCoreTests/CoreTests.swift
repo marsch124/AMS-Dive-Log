@@ -210,4 +210,13 @@ final class SpeedTests: XCTestCase {
         let t4 = Date(); _ = Milestones.starredDiveIDs(in: data); let t5 = Date(); _ = data.dives(of: Sample.erik); let t6 = Date()
         print(String(format: "SPEED stars=%.0f ms sortedDives=%.0f ms", t5.timeIntervalSince(t4) * 1000, t6.timeIntervalSince(t5) * 1000))
     }
+
+    func testNoEndPressureMeansNoAirUse() {
+        var g = GasUse(); g.o2 = 32; g.litres = 12; g.startBar = 200; g.endBar = 0
+        var p = DiverPart(); p.minutes = 47; p.maxDepth = 31; p.gases = [g]
+        XCTAssertNil(Calc.sac(p))
+        XCTAssertEqual(Calc.pressureText(g), "from 200 bar")
+        g.endBar = 50
+        XCTAssertEqual(Calc.pressureText(g), "200 to 50 bar")
+    }
 }

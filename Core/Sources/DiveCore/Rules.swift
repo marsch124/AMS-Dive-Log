@@ -74,8 +74,21 @@ public enum Completeness: String, CaseIterable {
 public enum Calc {
     /// Pressure in bar at a depth in metres of sea water.
     public static func bar(atDepth m: Double) -> Double { m / 10 + 1 }
-    /// Litres of gas breathed from one cylinder.
-    public static func litres(_ g: GasUse) -> Double { max(0, g.startBar - g.endBar) * g.litres }
+    /// Litres of gas breathed from one cylinder. Needs both pressures: an empty end pressure (0) means "not said",
+    /// never "breathed empty".
+    public static func litres(_ g: GasUse) -> Double {
+        guard g.startBar > 0, g.endBar > 0 else { return 0 }
+        return max(0, g.startBar - g.endBar) * g.litres
+    }
+    /// The pressures as words: "200 to 50 bar", "from 200 bar", "down to 50 bar"; nil when neither is said.
+    public static func pressureText(_ g: GasUse, arrow: Bool = false) -> String? {
+        switch (g.startBar > 0, g.endBar > 0) {
+        case (true, true): return "\(Num.text(g.startBar))\(arrow ? " → " : " to ")\(Num.text(g.endBar)) bar"
+        case (true, false): return "from \(Num.text(g.startBar)) bar"
+        case (false, true): return "down to \(Num.text(g.endBar)) bar"
+        default: return nil
+        }
+    }
     /// Air use at the surface in litres per minute, from the back gas and the average depth
     /// (or two thirds of the deepest point when no average is known). Nil when a figure is missing.
     public static func sac(_ p: DiverPart) -> Double? {

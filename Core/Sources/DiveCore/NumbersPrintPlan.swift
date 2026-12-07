@@ -62,7 +62,7 @@ public enum PrintPlan {
         var s = Calc.mixName(o2: g.o2, he: g.he)
         if !g.role.isEmpty { s += " (\(g.role))" }
         if g.litres > 0 { s += " · \(Num.text(g.litres)) L" }
-        if g.startBar > 0 || g.endBar > 0 { s += " · \(Num.text(g.startBar)) → \(Num.text(g.endBar)) bar" }
+        if let t = Calc.pressureText(g, arrow: true) { s += " · \(t)" }
         return s
     }
     static func stopsText(_ stops: [Stop]) -> String {

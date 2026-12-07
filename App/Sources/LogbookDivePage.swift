@@ -149,7 +149,7 @@ struct DivePage: View {
                         LogbookSubHeading(title: [g.role.isEmpty ? "Gas" : g.role.capitalized, Calc.mixName(o2: g.o2, he: g.he)].joined(separator: " · "), symbol: "bubbles.and.sparkles", tint: .lime)
                         FactGrid {
                             if g.litres > 0 { Fact("Cylinder", Num.text(g.litres) + " l") }
-                            if g.startBar > 0 || g.endBar > 0 { Fact("Pressure", "\(Num.text(g.startBar)) to \(Num.text(g.endBar)) bar") }
+                            if let t = Calc.pressureText(g) { Fact("Pressure", t) }
                             calculatedLines(g, part: p)
                         }
                     }

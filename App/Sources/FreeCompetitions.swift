@@ -165,9 +165,11 @@ struct CompetitionEditor: View {
                     } }
                 }
             }
-            Card {
-                Heading("Starts", symbol: "flag.checkered")
-                if c.starts.isEmpty { Text("Add each start: what was announced, what was reached, the card and the points.").font(.footnote).foregroundStyle(Look.quiet) }
+            if c.starts.isEmpty {
+                Card {
+                    Heading("Starts", symbol: "flag.checkered")
+                    Text("Add each start: what was announced, what was reached, the card and the points.").font(.footnote).foregroundStyle(Look.quiet)
+                }
             }
             ForEach($c.starts) { $st in
                 FreeStartEditor(start: $st, number: (c.starts.firstIndex { $0.id == st.id } ?? 0) + 1) { c.starts.removeAll { $0.id == st.id } }

@@ -24,7 +24,7 @@ struct GuideCircle: Identifiable {
 enum GuideCircles {
     /// part key -> circles, numbered 1, 2, 3 ... to match the lines of that part. Empty until the pictures exist.
     static let table: [String: [GuideCircle]] = [
-        "board": [], "logdive": [], "scubalist": [], "divepage": [], "logmore": [], "books": [], "free": [], "bests": [],
+        "board": [GuideCircle(n: 1, x: 0.5, y: 0.43), GuideCircle(n: 2, x: 0.96, y: 0.354), GuideCircle(n: 4, x: 0.5, y: 0.146), GuideCircle(n: 5, x: 0.25, y: 0.28), GuideCircle(n: 6, x: 0.5, y: 0.927)], "logdive": [], "scubalist": [], "divepage": [], "logmore": [], "books": [], "free": [], "bests": [],
         "highlights": [], "sites": [], "life": [], "people": [], "trips": [], "certificates": [], "career": [],
         "equipment": [], "planning": [], "due": [], "numbers": [], "print": [], "medical": [], "import": [], "settings": [],
     ]
@@ -42,7 +42,7 @@ enum GuideParts {
             "On an iPad and a Mac the tiles sit in a list at the side.",
         ]),
         GuidePart(key: "logdive", title: "Logging a scuba dive", symbol: "square.and.pencil", lines: [
-            "Press Log a dive, then Scuba dive. A new dive starts from your last dive in the same water.",
+            "Press Log a dive (royal blue). A new dive starts from your last dive in the same water.",
             "Place, water, ticks, buddies, guide, centre and boat are copied; so are each diver's gases, suit, weights and equipment.",
             "The dive number is the highest number you wrote, plus one.",
             "Pick the water first: the form starts again from your last dive in that water, as long as you have not typed yet.",

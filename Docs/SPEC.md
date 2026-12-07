@@ -22,7 +22,7 @@ All example names in the app and in tests are invented (Erik and Maria Testsson)
 
 The board (`MainView`) has tiles: Dives, With <partner>, On this day (a wide tile, only when there is a dive on this day in an earlier year), Freediving, Old logbooks (with "N dives to check"), Highlights, Dive sites, Sea life, Certificates, Instructor career, People, Trips, Equipment, Planning, Due soon, Numbers and records, Medical and emergency, Settings.
 Tiles are put in order by press-and-hold and drag; order, hidden tiles, who is at the keyboard and the last section are device-only settings (UserDefaults). iPad and Mac show a sidebar with the same parts.
-"Log a dive" is a menu: "Scuba dive" and "Freediving session". The URL `amsdivelog://log/scuba` or `amsdivelog://log/free` opens the matching form (used by the widget).
+The board has two full-colour buttons at the bottom: "Log a dive" (royal blue, a scuba dive) and "Log freediving" (pink, a freediving session). The URL `amsdivelog://log/scuba` or `amsdivelog://log/free` opens the matching form (used by the widget).
 
 ## 3. Scuba logbook
 
@@ -55,7 +55,7 @@ Tiles are put in order by press-and-hold and drag; order, hidden tiles, who is a
 ### 3.5 Calculations (`Calc`, for the log only, never for planning a dive)
 - Pressure in bar at depth d (m): bar = d / 10 + 1.
 - Litres from a cylinder: litres = max(0, start - end) x cylinder litres.
-- SAC (air use at the surface, l/min) = litres used from gases whose role is not "deco" and not "stage", divided by minutes, divided by bar at the average depth (or at two thirds of the deepest point when no average). Nil when minutes, litres or depth are missing. A typed SAC overrides the calculated one (the only calculated line that can be typed over).
+- SAC (air use at the surface, l/min) = litres used from gases whose role is not "deco" and not "stage", divided by minutes, divided by bar at the average depth (or at two thirds of the deepest point when no average). Litres count only from a cylinder with both a start and an end pressure (an empty end pressure means "not said", never "breathed empty"). Nil when minutes, litres or depth are missing. The page writes the pressures as "200 to 50 bar", "from 200 bar" or "down to 50 bar". A typed SAC overrides the calculated one (the only calculated line that can be typed over).
 - pO2 = O2 / 100 x bar.
 - MOD (m) = floor((1.4 / (O2 / 100) - 1) x 10).
 - END (m) = max(0, (1 - He / 100) x (depth + 10) - 10).

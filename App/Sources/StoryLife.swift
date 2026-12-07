@@ -82,10 +82,11 @@ struct LifeListScreen: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("First seen \(Day.shown(d.day)). Opens that dive.")
                     }
-                    Button("Change") { editing = sp }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("life.change.\(sp.id)")
                 }
             }
             Spacer(minLength: 0)
+            Button { editing = sp } label: { Label("Change", systemImage: "pencil") }
+                .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("life.change.\(sp.id)")
         }
         .accessibilityIdentifier("life.row.\(sp.id)")
     }
