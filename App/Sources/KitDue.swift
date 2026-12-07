@@ -45,35 +45,69 @@ enum KitNotifier {
 
 // MARK: - Due soon
 
+/// A follow-up after a freediving session is kept in TWO places by the logbook: on the session (its day and a Done flag)
+/// and as a reminder with the fixed id "rem_<session id>" (made so other parts can see it). Due soon must show it ONCE:
+/// the session's own line stays, and the reminder made from it is left out. The session is the one truth: "Done" is
+/// ticked on the session, so saving the session again cannot open it again.
+enum KitFollowUp {
+    /// The session a reminder was made from, when it is one of those.
+    static func session(of r: Reminder, in data: AppData) -> FreeSession? {
+        guard r.id.hasPrefix("rem_") else { return nil }
+        let sid = String(r.id.dropFirst(4))
+        return data.sessions.first { $0.id == sid }
+    }
+    /// What Due soon lists: everything due, without the reminders that only mirror a session's follow-up.
+    static func visible(_ data: AppData) -> [Due] {
+        DueRules.all(data).filter { d in
+            guard d.kind == "reminder", let r = data.reminders.first(where: { $0.id == d.linkID }) else { return true }
+            return session(of: r, in: data) == nil
+        }
+    }
+    /// Reminders made from a session that is gone (removed) or no longer has a follow-up: they must not be left behind.
+    static func orphans(_ data: AppData) -> [Reminder] {
+        data.reminders.filter { r in
+            guard !r.isRemoved, let s = session(of: r, in: data) else { return false }
+            return s.isRemoved || s.followUpDay.isEmpty
+        }
+    }
+}
+
 struct KitDueScreen: View {
     @EnvironmentObject var store: Store
     @State private var editor: KitReminderTarget?
     var body: some View {
-        let all = DueRules.all(store.data)
+        let all = KitFollowUp.visible(store.data)
         let g = KitRules.groupDue(all)
         Page {
-            KitTop(title: "Due soon", symbol: Part.due.symbol, button: "Add a reminder", id: "due.add") { editor = KitReminderTarget(reminderID: nil) }
+            KitTop(button: "Add a reminder", id: "due.add") { editor = KitReminderTarget(reminderID: nil) }
             if g.isEmpty {
                 EmptyInvite(symbol: "bell", title: "Nothing has a day coming up. Service days, certificates that run out and your own reminders show here.", button: "Add a reminder") { editor = KitReminderTarget(reminderID: nil) }
             }
-            if !g.overdue.isEmpty { section("Overdue", "exclamationmark.circle", g.overdue, overdue: true) }
-            if !g.soon.isEmpty { section("Next 60 days", "calendar", g.soon, overdue: false) }
-            if !g.later.isEmpty { section("Later", "calendar.badge.clock", g.later, overdue: false) }
+            if !g.overdue.isEmpty { section("Overdue", "exclamationmark.circle", .red, g.overdue, overdue: true) }
+            if !g.soon.isEmpty { section("Next 60 days", "calendar", .rose, g.soon, overdue: false) }
+            if !g.later.isEmpty { section("Later", "calendar.badge.clock", .periwinkle, g.later, overdue: false) }
+            if all.contains(where: { $0.kind == "followUp" }) {
+                Text("A look-back shows here once. Done ticks it on the session too, and it stays done.").font(.footnote).foregroundStyle(Look.quiet)
+            }
         }
         .sheet(item: $editor) { KitReminderEditor(reminderID: $0.reminderID) }
         .onAppear {
             // Other devices may have changed a reminder: keep this device's notifications in step.
             for r in store.data.live(store.data.reminders) { KitNotifier.schedule(r) }
+            // A look-back reminder whose session was removed is not left behind.
+            for r in KitFollowUp.orphans(store.data) { KitNotifier.cancel(r); store.remove(r.id, in: \.reminders) }
         }
     }
 
-    private func section(_ title: String, _ symbol: String, _ items: [Due], overdue: Bool) -> some View {
+    private func section(_ title: String, _ symbol: String, _ tint: Tint, _ items: [Due], overdue: Bool) -> some View {
         Card {
-            HStack { Heading(title, symbol: symbol); Text("\(items.count)").font(.footnote).foregroundStyle(Look.quiet); Spacer(); if overdue { OverdueMark() } }
-            ForEach(items) { d in
-                row(d, overdue: overdue)
-                if d.id != items.last?.id { Divider().overlay(Look.line) }
+            HStack(spacing: 6) {
+                KitHeading(title: title, symbol: symbol, tint: tint)
+                Text("\(items.count)").font(.subheadline.weight(.semibold)).foregroundStyle(tint.color)
+                Spacer()
+                if overdue { OverdueMark() }
             }
+            ForEach(items) { d in row(d, overdue: overdue) }
         }
         .accessibilityIdentifier("due.section.\(title)")
     }
@@ -85,23 +119,33 @@ struct KitDueScreen: View {
 
     @ViewBuilder private func row(_ d: Due, overdue: Bool) -> some View {
         let reminder = d.kind == "reminder" ? store.data.reminders.first { $0.id == d.linkID && !$0.isRemoved } : nil
-        HStack(alignment: .top, spacing: 8) {
+        let look = KitLook.due(d.kind)
+        // A test is told by its own words ("Visual test", "Pressure test"): they come before the colon of the title.
+        let name = d.kind == "test" ? String(d.title.prefix { $0 != ":" }) : look.name
+        HStack(alignment: .center, spacing: 8) {
             link(d, reminder: reminder) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(d.title).font(.headline)
-                    if !whose(d).isEmpty { Text(whose(d)).font(.subheadline).foregroundStyle(Look.quiet) }
-                    HStack(spacing: 6) {
-                        Text("\(Day.shown(d.day)), \(KitRules.inWords(d.day))").font(.footnote)
-                        if overdue { OverdueMark() }
+                HStack(alignment: .center, spacing: 8) {
+                    IconBadge(symbol: look.symbol, tint: look.tint, size: 40)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(d.title).font(.headline)
+                        if !whose(d).isEmpty { Text(whose(d)).font(.subheadline).foregroundStyle(Look.quiet) }
+                        HStack(spacing: 8) {
+                            Fact(name, "\(Day.shown(d.day)), \(KitRules.inWords(d.day))")
+                            if overdue { OverdueMark() }
+                        }
+                        if let r = reminder, r.repeatMonths > 0 { Text("Repeats every \(r.repeatMonths) months").font(.footnote).foregroundStyle(Look.quiet) }
                     }
-                    if let r = reminder, r.repeatMonths > 0 { Text("Repeats every \(r.repeatMonths) months").font(.footnote).foregroundStyle(Look.quiet) }
+                    Spacer(minLength: 0)
                 }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                .contentShape(Rectangle())
             }
             if let r = reminder {
-                Button("Done") { done(r) }.buttonStyle(SmallButtonStyle()).frame(minHeight: 44).accessibilityIdentifier("due.done.\(r.id)")
+                Button { done(r) } label: { Label("Done", systemImage: "checkmark.circle") }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("due.done.\(r.id)")
+            } else if d.kind == "followUp", let s = store.data.session(d.linkID) {
+                Button { finishLookBack(s) } label: { Label("Done", systemImage: "checkmark.circle") }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("due.done.\(s.id)")
             }
         }
+        .kitRow()
         .accessibilityElement(children: .contain)
     }
 
@@ -122,6 +166,14 @@ struct KitDueScreen: View {
         KitNotifier.schedule(n)
         store.showToast(n.doneDay.isEmpty ? "Moved to \(Day.shown(n.dueDay))" : "Done") { [weak store] in store?.put(r, in: \.reminders, action: "put back"); KitNotifier.schedule(r) }
     }
+
+    /// Done on a look-back is ticked on the SESSION (the one truth); saving the session makes its reminder follow.
+    /// Undo puts the session back as it was.
+    private func finishLookBack(_ s: FreeSession) {
+        var n = s; n.followUpDone = true
+        store.saveFreeSession(n)
+        store.showToast("Done") { [weak store] in store?.saveFreeSession(s) }
+    }
 }
 struct KitReminderTarget: Identifiable { let id = UUID(); let reminderID: String? }
 
@@ -137,22 +189,29 @@ struct KitReminderEditor: View {
     var body: some View {
         FormSheet(title: reminderID == nil ? "Add a reminder" : "Change the reminder", canSave: !r.title.trimmingCharacters(in: .whitespaces).isEmpty && Day.isValid(r.dueDay), onSave: save) {
             Card {
+                Heading("Reminder", symbol: "bell")
                 TextRow("What", text: $r.title, prompt: "Renew competition licence").accessibilityIdentifier("reminder.title")
-                ChoiceRow("Kind", selection: $r.kind, options: Self.kinds, none: nil)
-                ChoiceRow("Whose", selection: $r.diverID, options: store.data.liveDivers.map { ($0.id, $0.name) }, none: "Not said")
+                FieldGrid {
+                    ChoiceRow("Kind", selection: $r.kind, options: Self.kinds, none: nil)
+                    ChoiceRow("Whose", selection: $r.diverID, options: store.data.liveDivers.map { ($0.id, $0.name) }, none: "Not said")
+                }
                 DayRow("Day", day: $r.dueDay)
-                IntRow("Repeats every (empty = once)", value: $r.repeatMonths, unit: "months")
+                FieldGrid {
+                    IntRow("Repeats every", value: $r.repeatMonths, unit: "months")
+                }
+                Text("Empty = once.").font(.footnote).foregroundStyle(Look.quiet)
                 NoteRow("Note", text: $r.note, minHeight: 60)
             }
             Card {
+                Heading("Notice on this device", symbol: "bell.badge")
                 ToggleRow("Remind me", isOn: $r.remind)
                 if r.remind {
-                    IntRow("Remind me", value: $r.remindDays, unit: "days before")
+                    IntRow("Remind", value: $r.remindDays, unit: "days before")
                     Text(KitRules.isPrivateKind(r.kind) ? "The notification says only \"A reminder from Dive Log\"." : "The notification shows the words above.").font(.footnote).foregroundStyle(Look.quiet)
                     if notAllowed { Text("Notifications are off for Dive Log on this device. Turn them on in the device's Settings; until then the reminder shows only here.").font(.footnote) }
                 }
             }
-            if reminderID != nil { Button("Remove this reminder") { remove() }.buttonStyle(SmallButtonStyle()) }
+            if reminderID != nil { Button { remove() } label: { Label("Remove this reminder", systemImage: "minus.circle") }.buttonStyle(SmallButtonStyle()) }
         }
         .onChange(of: r.remind) { _, on in
             // The only moment the device is asked for permission.
