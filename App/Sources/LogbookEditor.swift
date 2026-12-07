@@ -18,6 +18,9 @@ struct DiveEditor: View {
     var onSaved: ((String) -> Void)? = nil
 
     @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var gone = false
+    @State private var askRemovePartner = false
     @State private var dive = Dive()
     @State private var baseline = Dive()
     @State private var ready = false
@@ -50,10 +53,17 @@ struct DiveEditor: View {
         Group {
             if !ready {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Look.bg)
+            } else if gone {
+                // The dive was removed meanwhile (on another device): never open an empty form in its place.
+                Page { EmptyInvite(symbol: "water.waves", title: "This dive is gone.", button: "Close") { dismiss() } }
+                    .accessibilityIdentifier("editor.gone")
+                    #if os(macOS)
+                    .frame(minWidth: 420, minHeight: 240)
+                    #endif
             } else if embedded {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 10) { buttonRow; editorBody }
-                        .padding(12)
+                    VStack(alignment: .leading, spacing: 6) { buttonRow; editorBody }
+                        .padding(.horizontal, 8).padding(.vertical, 6)
                 }
                 .background(Look.bg)
                 .foregroundStyle(Look.text)
@@ -79,12 +89,16 @@ struct DiveEditor: View {
             wetPick = []
             Task { await readWetNotes(item) }
         }
+        .confirmationDialog("Remove \(store.data.diver(secondID)?.firstName ?? "the other diver")'s part of this dive?", isPresented: $askRemovePartner, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { setPartner(false) }
+            Button("Keep", role: .cancel) {}
+        } message: { Text("Their number, depth, time, gas and notes on this dive will not be saved.") }
         .accessibilityIdentifier("editor.dive")
     }
 
     /// Cancel and Save for the embedded editor beside a scanned page: same width, same height.
     private var buttonRow: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Button("Cancel") { reset(afterSave: nil) }
                 .buttonStyle(LogbookCancelStyle())
                 .keyboardShortcut(.cancelAction)
@@ -107,22 +121,23 @@ struct DiveEditor: View {
         let id = primaryID
         topCard
         if let partner = store.data.diver(secondID) { partnerToggle(partner) }
-        LogbookPartEditor(part: partBinding(id), heading: "\(store.name(of: id).isEmpty ? "My" : store.name(of: id) + "'s") dive", panels: panels) { drawing = .signature(diverID: id) }
+        LogbookPartEditor(part: partBinding(id), heading: "\(store.name(of: id).isEmpty ? "My" : store.name(of: id) + "'s") dive", who: partnerOn ? (store.data.diver(id)?.firstName ?? "") : "", panels: panels) { drawing = .signature(diverID: id) }
         if partnerOn, let partner = store.data.diver(secondID) {
-            LogbookPartEditor(part: partBinding(secondID), heading: "\(partner.firstName)'s dive", panels: panels) { drawing = .signature(diverID: secondID) }
+            LogbookPartEditor(part: partBinding(secondID), heading: "\(partner.firstName)'s dive", who: partner.firstName, panels: panels) { drawing = .signature(diverID: secondID) }
             Button { copyFromMain() } label: { Label("Copy depth, time and gas again from \(store.name(of: id))", systemImage: "doc.on.doc") }
                 .buttonStyle(SmallButtonStyle())
         }
         conditionsCard
+        hardToReadCard
         if panels.contains(.team) { teamCard }
         if panels.contains(.plan) { planCard }
-        if panels.contains(.wreck) { Card { Heading("Wreck", symbol: "ferry"); TextRow("Wreck", text: $dive.wreckName); TextRow("Penetration", text: $dive.penetration) } }
+        if panels.contains(.wreck) { Card { Heading("Wreck", symbol: "ferry"); FieldGrid { TextRow("Wreck", text: $dive.wreckName); TextRow("Penetration", text: $dive.penetration) } } }
         if panels.contains(.cave) { Card { Heading("Cave or mine", symbol: "mountain.2"); TextRow("Line used", text: $dive.lineUsed) } }
-        if panels.contains(.ice) { Card { Heading("Ice", symbol: "snowflake"); NumberRow("Ice thickness", value: $dive.iceThicknessCm, unit: "cm"); NoteRow("Ice notes", text: $dive.iceNotes, minHeight: 50) } }
+        if panels.contains(.ice) { Card { Heading("Ice", symbol: "snowflake"); FieldGrid { NumberRow("Ice thickness", value: $dive.iceThicknessCm, unit: "cm") }; NoteRow("Ice notes", text: $dive.iceNotes, minHeight: 50) } }
         if panels.contains(.altitude) { Card { Heading("Altitude", symbol: "mountain.2.circle"); NumberRow("Height of the water", value: $dive.altitudeM, unit: "m") } }
         if panels.contains(.teaching) { teachingCard }
         if panels.contains(.seaLife) { Card { Heading("Sea life", symbol: "fish"); LogbookSeaLifeEditor(ids: $dive.speciesIDs) } }
-        if panels.contains(.notes) { Card { Heading("Notes", symbol: "note.text"); NoteRow("", text: $dive.notes, minHeight: 90).accessibilityIdentifier("editor.notes") } }
+        if panels.contains(.notes) { Card { Heading("Notes", symbol: "note.text"); NoteRow("Story", text: $dive.notes, minHeight: 90).accessibilityIdentifier("editor.notes") } }
         if panels.contains(.media) { mediaCard }
         if panels.contains(.signatures) { otherSignaturesCard }
         if panels.contains(.scan) { scanCard }
@@ -135,22 +150,25 @@ struct DiveEditor: View {
     private var topCard: some View {
         Card {
             Heading("The dive", symbol: "water.waves")
-            DayRow("Day", day: $dive.day, allowPartial: true).accessibilityIdentifier("editor.day")
-            TimeRow("In the water", time: $dive.timeIn)
+            FieldGrid(minimum: 190) {
+                DayRow("Day", day: $dive.day, allowPartial: true).accessibilityIdentifier("editor.day")
+                TimeRow("In the water", time: $dive.timeIn)
+            }
             FieldBox(name: "Water") {
-                Flow {
+                Flow(spacing: 4) {
                     ForEach(Water.allCases) { w in
-                        Chip(title: w.title, symbol: w.symbol, on: dive.water == w.rawValue) { pickWater(w.rawValue) }
+                        LogbookWaterChip(water: w, on: dive.water == w.rawValue) { pickWater(w.rawValue) }
                     }
                 }
             }
             SiteRow(siteID: $dive.siteID, siteName: $dive.siteName)
             FieldBox(name: "What else applies") {
-                Flow {
+                Flow(spacing: 4) {
                     ForEach(DiveTick.allCases) { t in
-                        Chip(title: t.title, symbol: t.symbol, on: dive.ticks.contains(t.rawValue)) {
+                        Chip(title: t.title, symbol: FilledSymbol.of(t.symbol), on: dive.ticks.contains(t.rawValue)) {
                             if let i = dive.ticks.firstIndex(of: t.rawValue) { dive.ticks.remove(at: i) } else { dive.ticks.append(t.rawValue) }
                         }
+                        .part(LogbookLook.tint(t))
                     }
                 }
             }
@@ -164,13 +182,49 @@ struct DiveEditor: View {
         }
     }
 
+    /// The owner types old dives from scanned pages: a value that is hard to read is marked as a best guess here.
+    /// (words stored in `meta.toCheck`: the ones the Core rules know, plus "buddies").
+    private static let hardWords: [(title: String, word: String)] = [
+        ("Day", "day"), ("Time", "time"), ("Place", "place"), ("Depth", "depth"),
+        ("Dive time", "minutes"), ("Dive number", "number"), ("Gas", "gas"), ("Pressure", "pressure"),
+        ("Water temperature", "water temperature"), ("Buddies", "buddies"),
+    ]
+
+    private var hardToReadCard: some View {
+        Card {
+            Heading("Hard to read?", symbol: "questionmark.circle")
+            Text("Press what you could only guess. It is kept as a best guess to check.").font(.footnote).foregroundStyle(Look.quiet)
+            Flow(spacing: 4) {
+                ForEach(Self.hardWords, id: \.word) { h in
+                    Chip(title: h.title, symbol: "questionmark", on: dive.meta.toCheck.contains(h.word)) {
+                        if let i = dive.meta.toCheck.firstIndex(of: h.word) { dive.meta.toCheck.remove(at: i) } else { dive.meta.toCheck.append(h.word) }
+                    }
+                    .accessibilityIdentifier("editor.hard.\(h.word)")
+                }
+            }
+        }
+        .part(.amber)
+        .accessibilityIdentifier("editor.hardToRead")
+    }
+
     private func partnerToggle(_ partner: Diver) -> some View {
         Card {
-            ToggleRow("\(partner.firstName) dived too", isOn: Binding(get: { partnerOn }, set: { setPartner($0) }))
+            Heading("Dived together", symbol: "person.2")
+            ToggleRow("\(partner.firstName) dived too", isOn: Binding(get: { partnerOn }, set: { setPartnerAsking($0) }))
                 .accessibilityIdentifier("editor.partner")
             Text(partnerOn ? "Her own number, depth, time, gas and notes are below. What you share is entered once." : "Switch on to add \(partner.firstName)'s own part. The shared facts are entered once.")
                 .font(.footnote).foregroundStyle(Look.quiet)
         }
+    }
+
+    /// Switching off a part that already holds values asks first; an empty part goes without a question.
+    private func setPartnerAsking(_ on: Bool) {
+        if !on, partnerOn, let p = dive.parts.first(where: { $0.diverID == secondID }) {
+            var blank = DiverPart(diverID: secondID)
+            blank.id = p.id
+            if p != blank { askRemovePartner = true; return }
+        }
+        setPartner(on)
     }
 
     // MARK: Shared
@@ -178,16 +232,12 @@ struct DiveEditor: View {
     private var conditionsCard: some View {
         Card {
             Heading("Conditions", symbol: "cloud.sun")
-            HStack(spacing: 8) {
+            FieldGrid {
                 OptNumberRow("Water", value: $dive.waterTemp, unit: "°C")
                 OptNumberRow("Air", value: $dive.airTemp, unit: "°C")
                 OptNumberRow("Visibility", value: $dive.visibility, unit: "m")
-            }
-            HStack(spacing: 8) {
                 ChoiceRow("Current", selection: $dive.current, options: [("none", "None"), ("light", "Light"), ("medium", "Medium"), ("strong", "Strong")])
                 ChoiceRow("Waves", selection: $dive.waves, options: [("flat", "Flat"), ("small", "Small"), ("medium", "Medium"), ("big", "Big")])
-            }
-            HStack(spacing: 8) {
                 ChoiceRow("Weather", selection: $dive.weather, options: [("sunny", "Sunny"), ("cloudy", "Cloudy"), ("rain", "Rain"), ("wind", "Windy"), ("snow", "Snow")])
                 ChoiceRow("Entry", selection: $dive.entry, options: [("shore", "From shore"), ("boat", "From a boat"), ("giant stride", "Giant stride"), ("backroll", "Back roll"), ("ice hole", "Ice hole")])
             }
@@ -200,7 +250,7 @@ struct DiveEditor: View {
             ContactsRow(name: "Buddies", ids: $dive.buddyIDs, roles: [.buddy, .teacher, .student])
             ContactsRow(name: "Guide", ids: single($dive.guideID), roles: [.guide])
             ContactsRow(name: "Dive centre", ids: single($dive.centreID), roles: [.centre])
-            TextRow("Boat", text: $dive.boat)
+            FieldGrid { TextRow("Boat", text: $dive.boat) }
         }
     }
 
@@ -213,28 +263,37 @@ struct DiveEditor: View {
     private var planCard: some View {
         Card {
             Heading("Plan and what happened", symbol: "arrow.left.arrow.right")
-            Text("Planned").font(.subheadline.weight(.semibold))
-            HStack(spacing: 8) {
+            LogbookSubHeading(title: "Planned", symbol: "list.clipboard", tint: .periwinkle)
+            FieldGrid {
                 NumberRow("Max depth", value: $dive.plan.maxDepth, unit: "m")
                 NumberRow("Bottom time", value: $dive.plan.bottomMinutes, unit: "min")
                 NumberRow("Run time", value: $dive.plan.runtimeMinutes, unit: "min")
+                NumberRow("Turn at", value: $dive.plan.turnPressure, unit: "bar")
             }
-            NumberRow("Turn at", value: $dive.plan.turnPressure, unit: "bar")
             ForEach($dive.plan.gases) { $g in
                 LogbookGasRow(gas: $g, maxDepth: dive.plan.maxDepth) { dive.plan.gases.removeAll { $0.id == g.id } }
             }
             Button { var g = GasUse(); g.role = dive.plan.gases.isEmpty ? "back gas" : "deco"; dive.plan.gases.append(g) } label: { Label("Add a planned gas", systemImage: "plus") }
                 .buttonStyle(SmallButtonStyle())
             ForEach($dive.plan.stops) { $s in
-                HStack(spacing: 8) {
-                    NumberRow("Stop depth", value: $s.depth, unit: "m")
-                    NumberRow("Time", value: $s.minutes, unit: "min")
-                    TextRow("Gas", text: $s.gas)
-                    Button("Remove") { dive.plan.stops.removeAll { $0.id == s.id } }.buttonStyle(SmallButtonStyle())
+                let n = (dive.plan.stops.firstIndex { $0.id == s.id } ?? 0) + 1
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        IconBadge(symbol: "pause.circle.fill", tint: .orange, size: 34)
+                        Text(verbatim: "Planned stop \(n)").font(.subheadline.weight(.semibold)).foregroundStyle(Tint.orange.color)
+                        Spacer(minLength: 0)
+                        Button("Remove") { dive.plan.stops.removeAll { $0.id == s.id } }.buttonStyle(SmallButtonStyle())
+                    }
+                    FieldGrid(minimum: 130) {
+                        NumberRow("Stop depth", value: $s.depth, unit: "m")
+                        NumberRow("Time", value: $s.minutes, unit: "min")
+                        TextRow("Gas", text: $s.gas)
+                    }
                 }
             }
             Button { dive.plan.stops.append(Stop()) } label: { Label("Add a planned stop", systemImage: "plus") }.buttonStyle(SmallButtonStyle())
             NoteRow("Plan in words", text: $dive.notesPlanned, minHeight: 50)
+            LogbookSubHeading(title: "What happened", symbol: "checkmark.seal", tint: .green)
             Text("What really happened is the depth, time and stops of the diver above.").font(.footnote).foregroundStyle(Look.quiet)
             NoteRow("What happened, in words", text: $dive.notesPerformed, minHeight: 50)
         }
@@ -243,9 +302,11 @@ struct DiveEditor: View {
     private var teachingCard: some View {
         Card {
             Heading("Teaching", symbol: "graduationcap")
-            TextRow("Course", text: $dive.teachingCourse)
-            ChoiceRow("Role", selection: $dive.teachingRole, options: [("Instructor", "Instructor"), ("Assistant", "Assistant"), ("Divemaster", "Divemaster"), ("Student", "Student")])
-            IntRow("Students", value: $dive.teachingStudents)
+            FieldGrid {
+                TextRow("Course", text: $dive.teachingCourse)
+                ChoiceRow("Role", selection: $dive.teachingRole, options: [("Instructor", "Instructor"), ("Assistant", "Assistant"), ("Divemaster", "Divemaster"), ("Student", "Student")])
+                IntRow("Students", value: $dive.teachingStudents)
+            }
             NoteRow("Teaching notes", text: $dive.teachingNotes, minHeight: 50)
         }
     }
@@ -283,7 +344,7 @@ struct DiveEditor: View {
     private var otherSignaturesCard: some View {
         Card {
             Heading("Signatures of others", symbol: "signature")
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(dive.signatureFileIDs, id: \.self) { id in
                     FileThumb(id: id, side: 72).contextMenu { Button("Remove", role: .destructive) { dive.signatureFileIDs.removeAll { $0 == id } } }
                 }
@@ -314,15 +375,15 @@ struct DiveEditor: View {
     private var moreCard: some View {
         let addable = Panel.addable(for: dive).filter { !extra.contains($0) }
         return Card {
+            Heading("Star and more", symbol: "star")
             ToggleRow("Star this dive", isOn: $dive.starred)
             if !addable.isEmpty {
                 Menu {
                     ForEach(addable) { p in Button(p.title) { extra.insert(p) } }
                 } label: {
-                    Label("Add more", systemImage: "plus").font(.subheadline.weight(.medium)).foregroundStyle(Look.text)
-                        .padding(.horizontal, 12).frame(minHeight: 44).background(Look.field, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+                    Label("Add more", systemImage: "plus.circle.fill")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SmallButtonStyle())
                 #if os(macOS)
                 .menuStyle(.borderlessButton).fixedSize()
                 #endif
@@ -336,6 +397,10 @@ struct DiveEditor: View {
 
     private func prepare() {
         defer { ready = true }
+        if let id = diveID, store.data.dive(id) == nil {
+            gone = true
+            return
+        }
         if let id = diveID, let d = store.data.dive(id) {
             dive = d
         } else {
@@ -510,13 +575,14 @@ private struct DetailAdder: View {
     @State private var name = ""
     @State private var value = ""
     var body: some View {
-        HStack(spacing: 8) {
-            TextRow("New detail", text: $name, prompt: "Name, e.g. Tide")
-            TextRow("Value", text: $value)
+        VStack(alignment: .leading, spacing: 4) {
+            FieldGrid {
+                TextRow("New detail", text: $name, prompt: "Name, e.g. Tide")
+                TextRow("Value", text: $value)
+            }
             Button("Add") { add(name.trimmingCharacters(in: .whitespaces), value); name = ""; value = "" }
                 .buttonStyle(SmallButtonStyle())
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                .padding(.top, 14)
         }
     }
 }
@@ -527,7 +593,7 @@ struct LogbookCancelStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .foregroundStyle(Look.text)
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: 40)
             .background(Look.field.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Look.line, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 12))

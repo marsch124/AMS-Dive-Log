@@ -41,7 +41,7 @@ struct DivePage: View {
         let data = store.data
         let place = data.placeName(dive)
         Page {
-            LogbookHero(dive: dive)
+            LogbookHero(dive: dive, place: place)
             headCard(dive, place: place)
             if !dive.meta.toCheck.isEmpty { checkCard(dive) }
             if panels.contains(.basics) { basicsCard(dive) }
@@ -76,45 +76,50 @@ struct DivePage: View {
     // MARK: Head
 
     private func headCard(_ dive: Dive, place: String) -> some View {
-        Card {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if let site = store.data.site(dive.siteID) {
-                    NavigationLink(value: Route.site(site.id)) {
-                        HStack(spacing: 4) { Text(site.name).font(.title3.weight(.semibold)); Image(systemName: "chevron.right").font(.footnote) }
-                    }.buttonStyle(.plain)
-                } else {
-                    Text(place.isEmpty ? "Place not said" : place).font(.title3.weight(.semibold))
-                }
-                if Milestones.starredDiveIDs(in: store.data).contains(dive.id) { StarMark() }
+        let kinds = dive.ticks
+        let starred = Milestones.starredDiveIDs(in: store.data).contains(dive.id)
+        return Card {
+            FactGrid {
+                Fact("Day", dive.day.isEmpty ? "not known" : Day.shown(dive.day))
+                if !dive.timeIn.isEmpty { Fact("In the water", dive.timeIn) }
+                Fact("Water", Water.of(dive.water)?.title ?? "not said")
             }
-            Text(verbatim: [dive.day.isEmpty ? "Day not known" : Day.shown(dive.day), dive.timeIn.isEmpty ? "" : "in the water \(dive.timeIn)"].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(Look.quiet)
-            WaterLabel(water: dive.water)
-            if !dive.ticks.isEmpty {
-                Flow {
-                    ForEach(dive.ticks, id: \.self) { t in
-                        let tick = DiveTick(rawValue: t)
-                        HStack(spacing: 4) { Image(systemName: tick?.symbol ?? "tag"); Text(tick?.title ?? t) }
-                            .font(.footnote).padding(.horizontal, 8).frame(minHeight: 26)
-                            .overlay(Capsule().stroke(Look.line, lineWidth: 1))
+            if starred || !kinds.isEmpty {
+                Flow(spacing: 4) {
+                    if starred { HStack(spacing: 4) { StarMark(); Text("Star").font(.footnote.weight(.semibold)).foregroundStyle(Tint.marigold.color) } }
+                    ForEach(kinds, id: \.self) { t in LogbookTickBadge(tick: DiveTick(rawValue: t), raw: t) }
+                }
+            }
+            if store.data.site(dive.siteID) != nil || store.data.trip(dive.tripID) != nil {
+                FieldGrid(minimum: 200) {
+                    if let site = store.data.site(dive.siteID) {
+                        NavigationLink(value: Route.site(site.id)) { LogbookRowLook(symbol: "mappin.and.ellipse", tint: .green, title: site.name, caption: "Dive site") }.buttonStyle(.plain)
+                    }
+                    if let trip = store.data.trip(dive.tripID) {
+                        NavigationLink(value: Route.trip(trip.id)) { LogbookRowLook(symbol: "airplane", tint: .sky, title: trip.name, caption: "Trip") }.buttonStyle(.plain)
                     }
                 }
-            }
-            if let trip = store.data.trip(dive.tripID) {
-                NavigationLink(value: Route.trip(trip.id)) { Label("Trip: \(trip.name)", systemImage: "airplane").font(.subheadline) }.buttonStyle(.plain)
             }
         }
     }
 
     private func checkCard(_ dive: Dive) -> some View {
         Card {
-            ToCheckMark()
-            Text("Best guesses to look at: \(dive.meta.toCheck.joined(separator: ", ")).").font(.subheadline)
+            Heading("To check", symbol: "questionmark.circle")
+            Flow(spacing: 4) {
+                ForEach(dive.meta.toCheck, id: \.self) { w in
+                    Text(w.prefix(1).uppercased() + w.dropFirst()).font(.footnote.weight(.semibold)).foregroundStyle(Tint.amber.ink)
+                        .padding(.horizontal, 8).frame(minHeight: 24).background(Tint.amber.color, in: Capsule())
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Best guesses to look at: \(dive.meta.toCheck.joined(separator: ", "))")
             Button { store.markChecked(dive.id, in: \.dives) } label: { Label("Checked", systemImage: "checkmark") }
                 .buttonStyle(MainButtonStyle())
                 .accessibilityIdentifier("dive.checked")
             Text("Press Checked when you have looked at them. The marks go away.").font(.footnote).foregroundStyle(Look.quiet)
         }
+        .part(.amber)
     }
 
     // MARK: The divers' own facts
@@ -137,24 +142,25 @@ struct DivePage: View {
     private func gasCard(_ dive: Dive) -> some View {
         Card {
             Heading("Gas", symbol: "aqi.medium")
-            LogbookSides(parts: dive.parts, names: store.name(of:)) { p in
+            LogbookSides(parts: dive.parts, names: store.name(of:), grid: false) { p in
                 if p.gases.isEmpty { Text("No gas written.").font(.subheadline).foregroundStyle(Look.quiet) }
                 ForEach(p.gases) { g in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: [g.role.isEmpty ? "Gas" : g.role.capitalized, Calc.mixName(o2: g.o2, he: g.he)].joined(separator: " · ")).font(.subheadline.weight(.semibold))
-                        if g.litres > 0 { Fact("Cylinder", Num.text(g.litres) + " l") }
-                        if g.startBar > 0 || g.endBar > 0 { Fact("Pressure", "\(Num.text(g.startBar)) to \(Num.text(g.endBar)) bar") }
-                        calculatedLines(g, part: p)
+                    VStack(alignment: .leading, spacing: 4) {
+                        LogbookSubHeading(title: [g.role.isEmpty ? "Gas" : g.role.capitalized, Calc.mixName(o2: g.o2, he: g.he)].joined(separator: " · "), symbol: "bubbles.and.sparkles", tint: .lime)
+                        FactGrid {
+                            if g.litres > 0 { Fact("Cylinder", Num.text(g.litres) + " l") }
+                            if g.startBar > 0 || g.endBar > 0 { Fact("Pressure", "\(Num.text(g.startBar)) to \(Num.text(g.endBar)) bar") }
+                            calculatedLines(g, part: p)
+                        }
                     }
                 }
-                if let sac = Calc.sacShown(p) {
-                    HStack(spacing: 6) {
-                        Fact("Air use", Num.text(sac.value) + " l/min")
-                        if sac.calculated { CalculatedMark() } else { Text("typed").font(.footnote).foregroundStyle(Look.quiet) }
+                let sac = Calc.sacShown(p)
+                let otu = Calc.otu(p)
+                if sac != nil || (otu ?? 0) > 0 {
+                    FactGrid {
+                        if let sac { LogbookFact(name: "Air use", value: Num.text(sac.value) + " l/min" + (sac.calculated ? "" : ", typed"), calculated: sac.calculated) }
+                        if let otu, otu > 0 { LogbookFact(name: "Oxygen units (OTU)", value: Num.text(otu.rounded()), calculated: true) }
                     }
-                }
-                if let otu = Calc.otu(p), otu > 0 {
-                    HStack(spacing: 6) { Fact("Oxygen units (OTU)", Num.text(otu.rounded())); CalculatedMark() }
                 }
             }
         }
@@ -162,11 +168,11 @@ struct DivePage: View {
 
     @ViewBuilder private func calculatedLines(_ g: GasUse, part p: DiverPart) -> some View {
         if let mod = Calc.mod(o2: g.o2) {
-            HStack(spacing: 6) { Fact("Deepest for 1.4 bar oxygen (MOD)", Num.text(mod) + " m"); CalculatedMark() }
+            LogbookFact(name: "Deepest for 1.4 bar oxygen (MOD)", value: Num.text(mod) + " m", calculated: true)
         }
         if p.maxDepth > 0 {
-            HStack(spacing: 6) { Fact("Oxygen pressure at max depth", String(format: "%.2f bar", Calc.pO2(o2: g.o2, depth: p.maxDepth))); CalculatedMark() }
-            if g.he > 0 { HStack(spacing: 6) { Fact("Narcotic depth (END)", Num.text(Calc.end(he: g.he, depth: p.maxDepth).rounded()) + " m"); CalculatedMark() } }
+            LogbookFact(name: "Oxygen pressure at max depth", value: String(format: "%.2f bar", Calc.pO2(o2: g.o2, depth: p.maxDepth)), calculated: true)
+            if g.he > 0 { LogbookFact(name: "Narcotic depth (END)", value: Num.text(Calc.end(he: g.he, depth: p.maxDepth).rounded()) + " m", calculated: true) }
         }
     }
 
@@ -187,7 +193,7 @@ struct DivePage: View {
             Heading("Stops", symbol: "stairs")
             LogbookSides(parts: dive.parts, names: store.name(of:)) { p in
                 if p.stops.isEmpty { Text("No stops written.").font(.subheadline).foregroundStyle(Look.quiet) }
-                ForEach(p.stops) { s in Fact("\(Num.text(s.depth)) m", Num.minutes(s.minutes) + (s.gas.isEmpty ? "" : " on \(s.gas)")) }
+                ForEach(p.stops) { s in Fact("Stop at \(Num.text(s.depth)) m", Num.minutes(s.minutes) + (s.gas.isEmpty ? "" : " on \(s.gas)")) }
             }
         }
     }
@@ -198,25 +204,29 @@ struct DivePage: View {
         let actual = dive.parts.first { $0.diverID == store.me?.id } ?? dive.parts.first
         return Card {
             Heading("Plan and what happened", symbol: "arrow.left.arrow.right")
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Planned").font(.subheadline.weight(.semibold))
+                    LogbookSubHeading(title: "Planned", symbol: "list.clipboard", tint: .periwinkle)
                     if dive.plan.isEmpty && dive.notesPlanned.isEmpty { Text("No plan was written.").font(.footnote).foregroundStyle(Look.quiet) }
-                    if dive.plan.maxDepth > 0 { Fact("Max depth", Num.text(dive.plan.maxDepth) + " m") }
-                    if dive.plan.bottomMinutes > 0 { Fact("Bottom time", Num.minutes(dive.plan.bottomMinutes)) }
-                    if dive.plan.runtimeMinutes > 0 { Fact("Run time", Num.minutes(dive.plan.runtimeMinutes)) }
-                    if dive.plan.turnPressure > 0 { Fact("Turn at", Num.text(dive.plan.turnPressure) + " bar") }
-                    ForEach(dive.plan.gases) { g in Fact(g.role.isEmpty ? "Gas" : g.role.capitalized, Calc.mixName(o2: g.o2, he: g.he)) }
-                    ForEach(dive.plan.stops) { s in Fact("\(Num.text(s.depth)) m", Num.minutes(s.minutes) + (s.gas.isEmpty ? "" : " on \(s.gas)")) }
+                    FactGrid(minimum: 120) {
+                        if dive.plan.maxDepth > 0 { Fact("Max depth", Num.text(dive.plan.maxDepth) + " m") }
+                        if dive.plan.bottomMinutes > 0 { Fact("Bottom time", Num.minutes(dive.plan.bottomMinutes)) }
+                        if dive.plan.runtimeMinutes > 0 { Fact("Run time", Num.minutes(dive.plan.runtimeMinutes)) }
+                        if dive.plan.turnPressure > 0 { Fact("Turn at", Num.text(dive.plan.turnPressure) + " bar") }
+                        ForEach(dive.plan.gases) { g in Fact("Gas: " + (g.role.isEmpty ? "gas" : g.role), Calc.mixName(o2: g.o2, he: g.he)) }
+                        ForEach(dive.plan.stops) { s in Fact("Stop at \(Num.text(s.depth)) m", Num.minutes(s.minutes) + (s.gas.isEmpty ? "" : " on \(s.gas)")) }
+                    }
                     if !dive.notesPlanned.isEmpty { Text(dive.notesPlanned).font(.footnote) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("What happened").font(.subheadline.weight(.semibold))
-                    if let p = actual {
-                        if p.maxDepth > 0 { Fact("Max depth", Num.text(p.maxDepth) + " m") }
-                        if p.minutes > 0 { Fact("Dive time", Num.minutes(p.minutes)) }
-                        ForEach(p.stops) { s in Fact("\(Num.text(s.depth)) m", Num.minutes(s.minutes) + (s.gas.isEmpty ? "" : " on \(s.gas)")) }
+                    LogbookSubHeading(title: "What happened", symbol: "checkmark.seal", tint: .green)
+                    FactGrid(minimum: 120) {
+                        if let p = actual {
+                            if p.maxDepth > 0 { Fact("Max depth", Num.text(p.maxDepth) + " m") }
+                            if p.minutes > 0 { Fact("Dive time", Num.minutes(p.minutes)) }
+                            ForEach(p.stops) { s in Fact("Stop at \(Num.text(s.depth)) m", Num.minutes(s.minutes) + (s.gas.isEmpty ? "" : " on \(s.gas)")) }
+                        }
                     }
                     if !dive.notesPerformed.isEmpty { Text(dive.notesPerformed).font(.footnote) }
                 }
@@ -232,47 +242,45 @@ struct DivePage: View {
         return Card {
             Heading("Conditions", symbol: "cloud.sun")
             if !any { Text("No conditions written.").font(.subheadline).foregroundStyle(Look.quiet) }
-            if let t = dive.waterTemp { Fact("Water", Num.text(t) + " °C") }
-            if let t = dive.airTemp { Fact("Air", Num.text(t) + " °C") }
-            if let v = dive.visibility { Fact("Visibility", Num.text(v) + " m") }
-            if !dive.current.isEmpty { Fact("Current", dive.current) }
-            if !dive.waves.isEmpty { Fact("Waves", dive.waves) }
-            if !dive.weather.isEmpty { Fact("Weather", dive.weather) }
-            if !dive.entry.isEmpty { Fact("Entry", dive.entry) }
+            FactGrid {
+                if let t = dive.waterTemp { Fact("Water", Num.text(t) + " °C") }
+                if let t = dive.airTemp { Fact("Air", Num.text(t) + " °C") }
+                if let v = dive.visibility { Fact("Visibility", Num.text(v) + " m") }
+                if !dive.current.isEmpty { Fact("Current", dive.current) }
+                if !dive.waves.isEmpty { Fact("Waves", dive.waves) }
+                if !dive.weather.isEmpty { Fact("Weather", dive.weather) }
+                if !dive.entry.isEmpty { Fact("Entry", dive.entry) }
+            }
         }
     }
 
     private func teamCard(_ dive: Dive) -> some View {
-        Card {
+        let buddies = dive.buddyIDs.compactMap { store.data.contact($0) }
+        let guide = store.data.contact(dive.guideID)
+        let centre = store.data.contact(dive.centreID)
+        return Card {
             Heading("Team", symbol: "person.2")
-            let buddies = dive.buddyIDs.compactMap { store.data.contact($0) }
-            if buddies.isEmpty && dive.guideID.isEmpty && dive.centreID.isEmpty && dive.boat.isEmpty { Text("Nobody written.").font(.subheadline).foregroundStyle(Look.quiet) }
-            if !buddies.isEmpty { contactLine("Buddies", buddies) }
-            if let g = store.data.contact(dive.guideID) { contactLine("Guide", [g]) }
-            if let c = store.data.contact(dive.centreID) { contactLine("Dive centre", [c]) }
-            if !dive.boat.isEmpty { Fact("Boat", dive.boat) }
+            if buddies.isEmpty && guide == nil && centre == nil && dive.boat.isEmpty { Text("Nobody written.").font(.subheadline).foregroundStyle(Look.quiet) }
+            FieldGrid(minimum: 170) {
+                ForEach(buddies) { c in contactRow(c, role: "Buddy", symbol: "person.2", tint: .violet) }
+                if let g = guide { contactRow(g, role: "Guide", symbol: "figure.wave", tint: .lime) }
+                if let c = centre { contactRow(c, role: "Dive centre", symbol: "building.2", tint: .periwinkle) }
+            }
+            if !dive.boat.isEmpty { FactGrid { Fact("Boat", dive.boat) } }
         }
     }
 
-    private func contactLine(_ name: String, _ people: [Contact]) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(name).font(.subheadline).foregroundStyle(Look.quiet)
-            Flow {
-                ForEach(people) { c in
-                    NavigationLink(value: Route.contact(c.id)) {
-                        HStack(spacing: 3) { Text(c.name); Image(systemName: "chevron.right").font(.caption2) }.font(.subheadline)
-                            .padding(.horizontal, 8).frame(minHeight: 32).overlay(Capsule().stroke(Look.line, lineWidth: 1))
-                    }.buttonStyle(.plain)
-                }
-            }
-        }
+    private func contactRow(_ c: Contact, role: String, symbol: String, tint: Tint) -> some View {
+        NavigationLink(value: Route.contact(c.id)) { LogbookRowLook(symbol: symbol, tint: tint, title: c.name, caption: role) }.buttonStyle(.plain)
     }
 
     private func wreckCard(_ dive: Dive) -> some View {
         Card {
             Heading("Wreck", symbol: "ferry")
-            if !dive.wreckName.isEmpty { Fact("Wreck", dive.wreckName) }
-            if !dive.penetration.isEmpty { Fact("Penetration", dive.penetration) }
+            FactGrid {
+                if !dive.wreckName.isEmpty { Fact("Wreck", dive.wreckName) }
+                if !dive.penetration.isEmpty { Fact("Penetration", dive.penetration) }
+            }
         }
     }
     private func caveCard(_ dive: Dive) -> some View {
@@ -281,7 +289,7 @@ struct DivePage: View {
     private func iceCard(_ dive: Dive) -> some View {
         Card {
             Heading("Ice", symbol: "snowflake")
-            if dive.iceThicknessCm > 0 { Fact("Ice thickness", Num.text(dive.iceThicknessCm) + " cm") }
+            if dive.iceThicknessCm > 0 { FactGrid { Fact("Ice thickness", Num.text(dive.iceThicknessCm) + " cm") } }
             if !dive.iceNotes.isEmpty { Text(dive.iceNotes).font(.subheadline) }
         }
     }
@@ -291,9 +299,11 @@ struct DivePage: View {
     private func teachingCard(_ dive: Dive) -> some View {
         Card {
             Heading("Teaching", symbol: "graduationcap")
-            if !dive.teachingCourse.isEmpty { Fact("Course", dive.teachingCourse) }
-            if !dive.teachingRole.isEmpty { Fact("Role", dive.teachingRole) }
-            if dive.teachingStudents > 0 { Fact("Students", "\(dive.teachingStudents)") }
+            FactGrid {
+                if !dive.teachingCourse.isEmpty { Fact("Course", dive.teachingCourse) }
+                if !dive.teachingRole.isEmpty { Fact("Role", dive.teachingRole) }
+                if dive.teachingStudents > 0 { Fact("Students", "\(dive.teachingStudents)") }
+            }
             if !dive.teachingNotes.isEmpty { Text(dive.teachingNotes).font(.subheadline) }
         }
     }
@@ -304,10 +314,12 @@ struct DivePage: View {
             LogbookSides(parts: dive.parts, names: store.name(of:)) { p in
                 let items = p.equipmentIDs.compactMap { store.data.gearItem($0) }
                 if items.isEmpty { Text("None written.").font(.subheadline).foregroundStyle(Look.quiet) }
-                ForEach(items) { g in
-                    NavigationLink(value: Route.gear(g.id)) {
-                        HStack(spacing: 4) { Text(g.name); Image(systemName: "chevron.right").font(.caption2) }.font(.subheadline).frame(minHeight: 32)
-                    }.buttonStyle(.plain)
+                FieldGrid(minimum: 160) {
+                    ForEach(items) { g in
+                        NavigationLink(value: Route.gear(g.id)) {
+                            LogbookRowLook(symbol: GearKind(rawValue: g.kind)?.symbol ?? "shippingbox", tint: LogbookLook.gearTint(g.kind), title: g.name, caption: GearKind(rawValue: g.kind)?.title ?? "")
+                        }.buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -319,10 +331,9 @@ struct DivePage: View {
             Heading("Sea life", symbol: "fish")
             let kinds = dive.speciesIDs.compactMap { store.data.speciesItem($0) }
             if kinds.isEmpty { Text("No sea life written.").font(.subheadline).foregroundStyle(Look.quiet) }
-            ForEach(kinds) { s in
-                HStack(spacing: 6) {
-                    Text(s.name).font(.subheadline)
-                    if first[s.id]?.id == dive.id { Text("first seen on this dive").font(.footnote).foregroundStyle(Look.quiet) }
+            FieldGrid(minimum: 160) {
+                ForEach(kinds) { s in
+                    LogbookRowLook(symbol: "fish", tint: .coral, title: s.name, caption: first[s.id]?.id == dive.id ? "First seen on this dive" : "", trailing: nil)
                 }
             }
         }
@@ -348,7 +359,7 @@ struct DivePage: View {
                     let titles = p.nearMiss.kinds.map { k in LogbookRules.nearMissKinds.first { $0.value == k }?.title ?? k }
                     if !titles.isEmpty { Text(titles.joined(separator: ", ")).font(.subheadline.weight(.semibold)) }
                     if !p.nearMiss.what.isEmpty { Text(p.nearMiss.what).font(.subheadline) }
-                    if !p.nearMiss.learned.isEmpty { Fact("Learned", p.nearMiss.learned) }
+                    if !p.nearMiss.learned.isEmpty { FactGrid { Fact("Learned", p.nearMiss.learned) } }
                     if !p.nearMiss.finished { Text("Written fast. Finish it with Change.").font(.footnote).foregroundStyle(Look.quiet) }
                 }
             }
@@ -362,9 +373,11 @@ struct DivePage: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if dive.parts.count > 1 { Text(store.name(of: p.diverID)).font(.footnote).foregroundStyle(Look.quiet) }
                     if !p.symptoms.what.isEmpty { Text(p.symptoms.what).font(.subheadline) }
-                    if p.symptoms.afterMinutes > 0 { Fact("Started", Num.minutes(p.symptoms.afterMinutes) + " after surfacing") }
-                    if !p.symptoms.action.isEmpty { Fact("What was done", p.symptoms.action) }
-                    if !p.symptoms.followUpDay.isEmpty { Fact("Follow up on", Day.shown(p.symptoms.followUpDay)) }
+                    FactGrid {
+                        if p.symptoms.afterMinutes > 0 { Fact("Started", Num.minutes(p.symptoms.afterMinutes) + " after surfacing") }
+                        if !p.symptoms.action.isEmpty { Fact("What was done", p.symptoms.action) }
+                        if !p.symptoms.followUpDay.isEmpty { Fact("Follow up on", Day.shown(p.symptoms.followUpDay)) }
+                    }
                 }
             }
             NavigationLink(value: Route.part(.medical)) { Label("Open the emergency card", systemImage: "cross.case") }
@@ -389,7 +402,7 @@ struct DivePage: View {
             Heading("Logbook page", symbol: "book")
             if let book = store.data.book(dive.scan.bookID) {
                 NavigationLink(value: Route.book(book.id)) {
-                    HStack(spacing: 4) { Text("Page \(dive.scan.page) of \(book.title.isEmpty ? "the old logbook" : book.title)").font(.subheadline); Image(systemName: "chevron.right").font(.caption2) }
+                    LogbookRowLook(symbol: "book", tint: .paper, title: book.title.isEmpty ? "The old logbook" : book.title, caption: "Page \(dive.scan.page)")
                 }.buttonStyle(.plain)
                 if let ref = store.data.file(book.fileID), !store.files.isWaitingForCloud(ref.fileName) {
                     PDFPageView(url: store.files.url(ref.fileName), page: .constant(dive.scan.page))
@@ -421,7 +434,7 @@ struct DivePage: View {
     private func detailsCard(_ dive: Dive) -> some View {
         Card {
             Heading("More details", symbol: "list.bullet")
-            ForEach(dive.details.keys.sorted(), id: \.self) { k in Fact(k, dive.details[k] ?? "") }
+            FactGrid { ForEach(dive.details.keys.sorted(), id: \.self) { k in Fact(k, dive.details[k] ?? "") } }
         }
     }
 
@@ -431,7 +444,7 @@ struct DivePage: View {
         let reasons = store.data.divers.flatMap { Milestones.stars(in: store.data, diverID: $0.id) }.filter { $0.diveID == dive.id }
         if !reasons.isEmpty || dive.starred {
             Card {
-                HStack(spacing: 6) { StarMark(); Text("Why this dive has a star").font(.headline) }
+                Heading("Why this dive has a star", symbol: "star")
                 ForEach(reasons) { r in Text(r.text).font(.subheadline) }
                 if dive.starred { Text("Starred by hand.").font(.subheadline) }
             }
@@ -442,38 +455,50 @@ struct DivePage: View {
         let level = Completeness.of(dive, place: place)
         let missing = LogbookRules.missing(dive, place: place)
         return Card {
+            Heading("How complete it is", symbol: "checklist")
             HStack(spacing: 8) { CompletenessMark(level: level); Text(level.meaning).font(.footnote).foregroundStyle(Look.quiet) }
             if !missing.isEmpty { Text("Still missing: \(missing.joined(separator: ", ")).").font(.subheadline) }
         }
     }
 }
 
-/// The first photo of a dive across the top; with no photo, a calm band with the water's name and dot.
+/// The top band: the first photo with the place written over it; with no photo, a full band in the water's colour
+/// with a large symbol and the place name.
 struct LogbookHero: View {
     @EnvironmentObject var store: Store
     let dive: Dive
+    var place = ""
     @State private var image: CGImage?
     @State private var waiting = false
 
     var body: some View {
-        ZStack {
-            Look.field
-            if let image {
-                Image(decorative: image, scale: 1).resizable().scaledToFill()
-            } else {
-                VStack(spacing: 6) {
-                    WaterDot(water: dive.water, size: 18)
-                    Text(Water.of(dive.water)?.title ?? "Water not said").font(.headline)
-                    if waiting { Text("Photo still coming from iCloud").font(.footnote).foregroundStyle(Look.quiet) }
+        let w = Water.of(dive.water)
+        let hasPhoto = !dive.photoFileIDs.isEmpty
+        let onPhoto = hasPhoto && image != nil
+        let ink: Color = onPhoto ? .white : (w.map(LogbookLook.ink) ?? .white)
+        let title = place.isEmpty ? "Place not said" : place
+        Rectangle().fill(w.map { Look.water($0) } ?? Look.field)
+            .frame(maxWidth: .infinity)
+            .frame(height: hasPhoto ? 200 : 84)
+            .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
+            .overlay { if onPhoto { LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom) } }
+            .overlay(alignment: .bottomLeading) {
+                HStack(spacing: 8) {
+                    if onPhoto { LogbookWaterMark(water: dive.water, size: 38) }
+                    else { Image(systemName: FilledSymbol.of(w?.symbol ?? "water.waves")).font(.system(size: 46, weight: .semibold)).foregroundStyle(ink) }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(title).font(.title2.weight(.bold)).foregroundStyle(ink).lineLimit(2)
+                        Text(w?.title ?? "Water not said").font(.subheadline.weight(.semibold)).foregroundStyle(ink.opacity(0.85))
+                        if waiting { Text("Photo still coming from iCloud").font(.footnote).foregroundStyle(ink.opacity(0.85)) }
+                    }
+                    Spacer(minLength: 0)
                 }
+                .padding(8)
             }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: dive.photoFileIDs.isEmpty ? 72 : 210)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .task(id: dive.photoFileIDs.first ?? "") { await load() }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(dive.photoFileIDs.isEmpty ? "No photo. Water: \(Water.of(dive.water)?.title ?? "not said")" : "First photo of the dive")
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .task(id: dive.photoFileIDs.first ?? "") { await load() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(dive.photoFileIDs.isEmpty ? "No photo. \(title). Water: \(w?.title ?? "not said")" : "First photo of the dive. \(title)")
     }
 
     private func load() async {
@@ -486,19 +511,24 @@ struct LogbookHero: View {
 }
 
 /// Each diver's own column: side by side on a wide screen, stacked on iPhone. With one diver, no name.
+/// `grid`: the facts inside sit side by side in a `FactGrid` (turn off where the content brings its own).
 struct LogbookSides<Content: View>: View {
     let parts: [DiverPart]
     let names: (String) -> String
+    var grid = true
     @ViewBuilder var content: (DiverPart) -> Content
     @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
-        let layout = (width == .regular && parts.count > 1) ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+        let layout = (width == .regular && parts.count > 1) ? AnyLayout(HStackLayout(alignment: .top, spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
         layout {
-            ForEach(parts) { p in
+            ForEach(Array(parts.enumerated()), id: \.element.id) { i, p in
                 VStack(alignment: .leading, spacing: 4) {
-                    if parts.count > 1 { Text(names(p.diverID)).font(.subheadline.weight(.semibold)) }
-                    content(p)
+                    if parts.count > 1 {
+                        let tint: Tint = i == 0 ? .violet : .pink
+                        LogbookSubHeading(title: names(p.diverID), symbol: "person", tint: tint)
+                    }
+                    if grid { FactGrid { content(p) } } else { content(p) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

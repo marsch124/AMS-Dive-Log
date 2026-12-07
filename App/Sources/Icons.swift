@@ -82,6 +82,9 @@ struct FieldIcon {
 
         // — the water and the day —
         // ▼ lane logbook adds its lines here ▼
+        l("to check|hard to read", "questionmark.circle.fill", .amber),
+        l("stop at", "pause.circle.fill", .orange),
+        l("shown", "list.number", .sky),
         // ▲ lane logbook ▲
         l("temperature", "thermometer.medium", .red),
         l("wave", "water.waves", .sky),

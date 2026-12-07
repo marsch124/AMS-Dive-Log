@@ -19,20 +19,24 @@ struct DrawingSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 LogbookCanvas(board: board, start: startDrawing)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Tint.magenta.color, lineWidth: 2))
                     .accessibilityIdentifier("drawing.canvas")
-                HStack(spacing: 8) {
-                    Button { board.clear() } label: { Label("Clear", systemImage: "eraser") }
+                HStack(spacing: 6) {
+                    IconBadge(symbol: "pencil.tip", tint: .magenta, size: 34)
+                    Text(hint).font(.footnote).foregroundStyle(Look.quiet)
+                    Spacer(minLength: 0)
+                    Button { board.clear() } label: { Label("Clear", systemImage: "eraser.fill") }
                         .buttonStyle(SmallButtonStyle())
                         .disabled(!board.hasInk)
                         .accessibilityIdentifier("drawing.clear")
-                    Text(hint).font(.footnote).foregroundStyle(Look.quiet)
-                    Spacer(minLength: 0)
                 }
             }
-            .padding(12)
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .foregroundStyle(Look.text)
+            .part(.magenta)
             .background(Look.bg)
             .navigationTitle(title)
             #if os(iOS)

@@ -25,13 +25,13 @@ struct LogbookDayPhotos: View {
                 #if canImport(Photos)
                 switch phase {
                 case .asking: ProgressView("Looking at the photos of this day …")
-                case .refused: message("The app may not look at your photos. You can allow it in Settings, under Privacy and Photos. You can also add photos with the Photos button on the dive.")
-                case .noDay: message("Pick the exact day of the dive first, then ask again.")
+                case .refused: message("The app may not look at your photos. You can allow it in Settings, under Privacy and Photos. You can also add photos with the Photos button on the dive.", symbol: "lock.fill", tint: .orange)
+                case .noDay: message("Pick the exact day of the dive first, then ask again.", symbol: "calendar", tint: .coral)
                 case .ready:
-                    if assets.isEmpty { message("No photos were taken on \(Day.shown(day)).") } else { grid }
+                    if assets.isEmpty { message("No photos were taken on \(Day.shown(day)).", symbol: "photo.on.rectangle", tint: .magenta) } else { grid }
                 }
                 #else
-                message("Photos from this day are not available here. Add photos with the Photos button on the dive.")
+                message("Photos from this day are not available here. Add photos with the Photos button on the dive.", symbol: "photo.on.rectangle", tint: .magenta)
                 #endif
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -59,32 +59,34 @@ struct LogbookDayPhotos: View {
         #endif
     }
 
-    private func message(_ text: String) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(Look.quiet).multilineTextAlignment(.center).padding(24)
+    private func message(_ text: String, symbol: String, tint: Tint) -> some View {
+        Page { EmptyInvite(symbol: symbol, title: text) }.part(tint)
     }
 
     #if canImport(Photos)
     private var grid: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
+        Page {
+            Card {
+                Heading("Photos from this day", symbol: "photo.on.rectangle")
                 Text("Tap the photos you want to keep with this dive.").font(.footnote).foregroundStyle(Look.quiet)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 6)], spacing: 6) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 4)], spacing: 4) {
                     ForEach(assets, id: \.localIdentifier) { a in
                         let on = chosen.contains(a.localIdentifier)
                         Button { if on { chosen.remove(a.localIdentifier) } else { chosen.insert(a.localIdentifier) } } label: {
                             AssetThumb(asset: a)
                                 .overlay(alignment: .topTrailing) {
-                                    Image(systemName: on ? "checkmark.circle.fill" : "circle").padding(4).foregroundStyle(.white).shadow(radius: 2)
+                                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).padding(4)
+                                        .foregroundStyle(on ? Tint.lime.color : Color.white).shadow(radius: 2)
                                 }
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? Color.white : Color.clear, lineWidth: 2))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? Tint.lime.color : Color.clear, lineWidth: 3))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(on ? "Photo, chosen" : "Photo")
                     }
                 }
             }
-            .padding(12)
         }
+        .part(.magenta)
     }
 
     private func load() async {

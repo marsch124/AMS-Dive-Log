@@ -32,10 +32,10 @@ struct ScubaLogScreen: View {
                         }
                     }
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 30)
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 8)
                 }
             }
-            .padding(12)
+            .padding(.horizontal, 8).padding(.vertical, 6)
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -43,12 +43,21 @@ struct ScubaLogScreen: View {
         .foregroundStyle(Look.text)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            Button { logging = true } label: { Label("Log a dive", systemImage: "plus") }
-                .buttonStyle(MainButtonStyle())
-                .frame(maxWidth: 420)
-                .padding(.horizontal, 12).padding(.bottom, 6)
-                .keyboardShortcut("n", modifiers: [.command, .option])
-                .accessibilityIdentifier("scuba.log")
+            // A solid bar of the page's own deep blue, so the last row never shows through under the button.
+            Button { logging = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "plus.circle.fill").font(.title2.weight(.bold))
+                    Text("Log a dive")
+                    Image(systemName: FilledSymbol.of(Part.scuba.symbol)).font(.title3.weight(.semibold))
+                }
+            }
+            .buttonStyle(MainButtonStyle())
+            .frame(maxWidth: 420)
+            .keyboardShortcut("n", modifiers: [.command, .option])
+            .accessibilityIdentifier("scuba.log")
+            .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
+            .frame(maxWidth: .infinity)
+            .background(alignment: .top) { Look.bg.overlay(alignment: .top) { Rectangle().fill(Look.line).frame(height: 1) } }
         }
         .sheet(isPresented: $logging) { DiveEditor() }
         .sheet(item: $printing) { PrintSheet(what: $0.what) }
@@ -80,7 +89,7 @@ struct ScubaLogScreen: View {
     @ViewBuilder private func header(count: Int) -> some View {
         let d = store.data
         let mine = d.diveCount(of: ownerID)
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             if let partner = store.partner {
                 Picker("Whose dives", selection: $filter.who) {
                     Text(store.me?.firstName ?? "Me").tag(LogbookWho.owner)
@@ -90,19 +99,20 @@ struct ScubaLogScreen: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("scuba.who")
             }
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Look.quiet)
+            HStack(spacing: 6) {
+                IconBadge(symbol: "magnifyingglass", tint: .sky, size: 34)
                 TextField("Search place, buddy or notes", text: $filter.query)
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("scuba.search")
                 if !filter.query.isEmpty {
-                    Button { filter.query = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 36) }
-                        .buttonStyle(.plain).foregroundStyle(Look.quiet).accessibilityLabel("Clear the search")
+                    Button { filter.query = "" } label: { Image(systemName: "xmark.circle.fill").font(.title3).frame(width: 44, height: 36) }
+                        .buttonStyle(.plain).foregroundStyle(Tint.coral.color).accessibilityLabel("Clear the search")
                 }
             }
-            .padding(.horizontal, 8).frame(minHeight: 40).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
-            HStack(spacing: 8) {
+            .padding(.horizontal, 4).frame(minHeight: 40).background(Look.field, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Tint.sky.color.opacity(0.7), lineWidth: 1.5))
+            HStack(spacing: 6) {
                 Button { withAnimation { showFilters.toggle() } } label: {
                     Label(filterWord, systemImage: "line.3.horizontal.decrease.circle")
                 }
@@ -118,7 +128,6 @@ struct ScubaLogScreen: View {
             }
             if showFilters { filters }
         }
-        .padding(.bottom, 4)
     }
 
     private var filterWord: String {
@@ -127,31 +136,41 @@ struct ScubaLogScreen: View {
     }
 
     private var filters: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Water").font(.footnote).foregroundStyle(Look.quiet)
-            Flow {
-                ForEach(Water.allCases) { w in
-                    Chip(title: w.title, symbol: w.symbol, on: filter.waters.contains(w.rawValue)) { toggle(&filter.waters, w.rawValue) }
+        Card {
+            Heading("Filters", symbol: "line.3.horizontal.decrease.circle")
+            FieldBox(name: "Water") {
+                Flow(spacing: 4) {
+                    ForEach(Water.allCases) { w in
+                        LogbookWaterChip(water: w, on: filter.waters.contains(w.rawValue)) { toggle(&filter.waters, w.rawValue) }
+                    }
                 }
             }
-            Text("Ticks (a dive must have every one you pick)").font(.footnote).foregroundStyle(Look.quiet)
-            Flow {
-                ForEach(DiveTick.allCases) { t in
-                    Chip(title: t.title, symbol: t.symbol, on: filter.ticks.contains(t.rawValue)) { toggle(&filter.ticks, t.rawValue) }
+            FieldBox(name: "What else applies") {
+                VStack(alignment: .leading, spacing: 2) {
+                    Flow(spacing: 4) {
+                        ForEach(DiveTick.allCases) { t in
+                            Chip(title: t.title, symbol: FilledSymbol.of(t.symbol), on: filter.ticks.contains(t.rawValue)) { toggle(&filter.ticks, t.rawValue) }
+                                .part(LogbookLook.tint(t))
+                        }
+                    }
+                    Text("A dive must have every one you pick.").font(.footnote).foregroundStyle(Look.quiet)
                 }
             }
         }
-        .padding(10).background(Look.card, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func toggle(_ set: inout Set<String>, _ v: String) { if set.contains(v) { set.remove(v) } else { set.insert(v) } }
 
     private func yearHeading(_ year: String, _ count: Int) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(verbatim: year.isEmpty ? "Year not known" : year).font(.headline)
-            Text(verbatim: Num.count(count, "dive", "dives")).font(.subheadline).foregroundStyle(Look.quiet)
+        let tint = LogbookLook.yearTint(year)
+        return HStack(spacing: 6) {
+            IconBadge(symbol: "calendar", tint: tint, size: 30)
+            Text(verbatim: year.isEmpty ? "Year not known" : year).font(.title3.weight(.bold)).foregroundStyle(tint.color)
+            Text(verbatim: Num.count(count, "dive", "dives")).font(.footnote.weight(.semibold)).foregroundStyle(tint.ink)
+                .padding(.horizontal, 7).frame(minHeight: 22).background(tint.color, in: Capsule())
+            Spacer(minLength: 0)
         }
-        .padding(.top, 8)
+        .padding(.top, 4)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -183,9 +202,11 @@ struct LogbookRow: View {
         let place = index.place[dive.id] ?? ""
         let level = Completeness.of(dive, place: place)
         let alsoName = filter.who == .both && dive.parts.count > 1 ? "with \(store.name(of: dive.parts.first { $0.diverID != part?.diverID }?.diverID ?? ""))" : ""
+        let kinds = dive.ticks.compactMap { DiveTick(rawValue: $0) }
+        let paint = kinds.first.map(LogbookLook.tint) ?? .royal
         NavigationLink(value: Route.dive(dive.id)) {
-            HStack(alignment: .top, spacing: 10) {
-                WaterDot(water: dive.water).padding(.top, 5)
+            HStack(alignment: .top, spacing: 8) {
+                LogbookWaterMark(water: dive.water, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(verbatim: "Dive \(number)").font(.headline)
@@ -194,21 +215,24 @@ struct LogbookRow: View {
                     }
                     Text(verbatim: [dive.day.isEmpty ? "Day not known" : Day.shown(dive.day), place.isEmpty ? "Place not said" : place, alsoName].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Look.quiet).lineLimit(2)
-                    HStack(spacing: 12) {
-                        if let p = part, p.maxDepth > 0 { Fact("Max depth", Num.text(p.maxDepth) + " m") }
-                        if let p = part, p.minutes > 0 { Fact("Time", Num.minutes(p.minutes)) }
+                    if let p = part, p.maxDepth > 0 || p.minutes > 0 {
+                        HStack(spacing: 10) {
+                            if p.maxDepth > 0 { Fact("Max depth", Num.text(p.maxDepth) + " m") }
+                            if p.minutes > 0 { Fact("Dive time", Num.minutes(p.minutes)) }
+                        }
                     }
-                    HStack(spacing: 10) {
+                    Flow(spacing: 4) {
+                        ForEach(kinds.prefix(3)) { LogbookTickBadge(tick: $0, raw: $0.rawValue) }
+                        if kinds.count > 3 { Text(verbatim: "+\(kinds.count - 3)").font(.caption.weight(.semibold)).foregroundStyle(Look.quiet) }
                         if !dive.meta.toCheck.isEmpty { ToCheckMark() }
                         CompletenessMark(level: level)
                     }
                 }
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Look.quiet).padding(.top, 6)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(paint.color).padding(.top, 10)
             }
-            .padding(10)
+            .padding(6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(minHeight: 44)
-            .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
+            .background(CardPaint(tint: paint))
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
