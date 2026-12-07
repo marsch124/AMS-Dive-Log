@@ -14,7 +14,9 @@ struct LogProvider: TimelineProvider {
 }
 
 private let deepBlue = Color(red: 7 / 255, green: 30 / 255, blue: 61 / 255)
-private let buttonBlue = Color(red: 47 / 255, green: 140 / 255, blue: 255 / 255)
+// The two logbooks' colours, as in the app: royal blue for scuba, hot pink for freediving.
+private let scubaBlue = Color(red: 0x3D / 255, green: 0x7B / 255, blue: 1)
+private let freePink = Color(red: 1, green: 0x3D / 255, blue: 0x9A / 255)
 private let scubaURL = URL(string: "amsdivelog://log/scuba")!
 private let freeURL = URL(string: "amsdivelog://log/free")!
 
@@ -40,25 +42,25 @@ struct LogWidgetView: View {
                 .containerBackground(.clear, for: .widget)
         case .systemMedium:
             HStack(spacing: 8) {
-                Link(destination: scubaURL) { button("Log a dive", symbol: "water.waves") }
-                Link(destination: freeURL) { button("Log freediving", symbol: "lungs") }
+                Link(destination: scubaURL) { button("Log a dive", symbol: "water.waves", colour: scubaBlue) }
+                Link(destination: freeURL) { button("Log freediving", symbol: "lungs.fill", colour: freePink) }
             }
             .containerBackground(deepBlue, for: .widget)
         default:
-            button("Log a dive", symbol: "water.waves")
+            button("Log a dive", symbol: "water.waves", colour: scubaBlue)
                 .widgetURL(scubaURL)
                 .containerBackground(deepBlue, for: .widget)
         }
     }
 
-    private func button(_ title: String, symbol: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: symbol).font(.title2)
+    private func button(_ title: String, symbol: String, colour: Color) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: 34, weight: .semibold))
             Text(title).font(.headline).multilineTextAlignment(.center)
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(buttonBlue, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(colour, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
