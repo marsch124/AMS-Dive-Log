@@ -207,6 +207,7 @@ struct SitePage: View {
                     }
                     Spacer(minLength: 0)
                 }
+                SiteDivePlanButton(siteID: s.id)
             }
             Card {
                 Heading("Facts", symbol: "info.circle")

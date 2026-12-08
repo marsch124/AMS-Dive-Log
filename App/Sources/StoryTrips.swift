@@ -114,6 +114,7 @@ struct TripPage: View {
                     if !t.boat.isEmpty { Fact("Boat", t.boat) }
                 }
             }
+            TripEmergencyCard(tripID: t.id)
             Card {
                 Heading("The trip in numbers", symbol: "number")
                 if totals.dives > 0 {
