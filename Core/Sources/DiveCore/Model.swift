@@ -171,6 +171,8 @@ public struct DiverPart: Codable, Equatable, Identifiable {
     /// Dive-computer files (kept untouched) and the signature drawn on screen.
     @D public var computerFileIDs: [String] = []
     @D public var signatureFileID: String = ""
+    /// This diver's own page in an old logbook, when it is not the dive's page (Anna's page of a dive joined with Martin's).
+    @D public var scan: ScanRef = ScanRef()
     @D public var notes: String = ""
     @D public var nearMiss: NearMiss = NearMiss()
     @D public var symptoms: Symptoms = Symptoms()

@@ -33,6 +33,11 @@ The board has two full-colour buttons at the bottom: "Log a dive" (royal blue, a
 - The `LogbookIndex` (grouping and the by-date count) is built once per data change.
 - "Log a dive" is the full-colour button (Option-Command-N on the Mac).
 
+### 3.1b A dive with both divers (0.5)
+- `DiverPart.scan` (a `ScanRef`) holds a diver's own old-logbook page when it differs from the dive's page (Anna's page of a dive joined with Martin's). Empty by default; old files read fine.
+- `JoinedDiveRules.pages(dive)`: the dive's own page first, then each part's page that differs from every page already listed. The dive page shows all of them in one card ("Logbook page" / "Logbook pages"); a part's page has the caption "Page N · <name>'s page". `Panel.shown` shows the card when the dive or any part has a page.
+- `JoinedDiveRules.writtenBuddies(dive)`: the details "Buddy" and "Buddy (<name>)" (non-empty), shown in Team as "Buddy as written" / "Buddy as written (<name>)". These keys are left out of More details; More details shows only when another detail exists. "Nobody written." shows only when Team has nothing at all.
+
 ### 3.2 Dive number
 - The number as written is stored (`number`). The count by date (position among the dives of that diver, ordered by day and time, starting at 1) is calculated.
 - `numberWords` shows "412" when they agree and "412 (410 by date)" when they differ.
@@ -159,7 +164,7 @@ Command-N Log a Scuba Dive; Shift-Command-N Log a Freediving Session; Shift-Comm
 Small: one button. Medium: two buttons ("Log a dive", "Log freediving"). Lock screen: circular and rectangular. A tap opens `amsdivelog://log/scuba` or `.../free`.
 
 ## 15. How it works and What's new
-`GuideView` (parts in `GuideParts.swift`; a part's picture is the asset `guide-<key>`, shown only when it exists; numbered circles come from one table `GuideCircles.table`; "Signs in this app" in `GuideSigns.swift`) and `WhatsNewView` (`GuideWhatsNew.swift`, newest first). Picture keys: board, logdive, logmore, scubalist, divepage, books, free, bests, highlights, sites, life, people, trips, certificates, career, equipment, planning, due, numbers, print, medical, import, settings.
+`GuideView` (parts in `GuideParts.swift`; a part's picture is the asset `guide-<key>`, shown only when it exists; numbered circles come from one table `GuideCircles.table`; "Signs in this app" in `GuideSigns.swift`) and `WhatsNewView` (`GuideWhatsNew.swift`, newest first). Every picture has numbered circles, one per line of its part. Picture keys: board, widget, logdive, logmore, scubalist, divepage, books, free, bests, highlights, sites, life, people, trips, certificates, career, equipment, planning, due, numbers, print, medical, import, settings.
 
 ## 16. NOT built yet (where the code does less than the owner's picks ask)
 1. No way to mark a hand-typed, hard-to-read value "to check" in the dive editor or on the old-books desk; "to check" is set only by wet-notes reading and by computer import.

@@ -260,7 +260,9 @@ struct DivePage: View {
         let centre = store.data.contact(dive.centreID)
         return Card {
             Heading("Team", symbol: "person.2")
-            if buddies.isEmpty && guide == nil && centre == nil && dive.boat.isEmpty { Text("Nobody written.").font(.subheadline).foregroundStyle(Look.quiet) }
+            let written = JoinedDiveRules.writtenBuddies(dive)
+            if buddies.isEmpty && guide == nil && centre == nil && dive.boat.isEmpty && written.isEmpty { Text("Nobody written.").font(.subheadline).foregroundStyle(Look.quiet) }
+            if !written.isEmpty { FactGrid { ForEach(written, id: \.label) { w in Fact(w.label, w.names) } } }
             FieldGrid(minimum: 170) {
                 ForEach(buddies) { c in contactRow(c, role: "Buddy", symbol: "person.2", tint: .violet) }
                 if let g = guide { contactRow(g, role: "Guide", symbol: "figure.wave", tint: .lime) }
@@ -398,22 +400,29 @@ struct DivePage: View {
     }
 
     @ViewBuilder private func scanCard(_ dive: Dive) -> some View {
+        let pages = JoinedDiveRules.pages(dive)
         Card {
-            Heading("Logbook page", symbol: "book")
-            if let book = store.data.book(dive.scan.bookID) {
-                NavigationLink(value: Route.book(book.id)) {
-                    LogbookRowLook(symbol: "book", tint: .paper, title: book.title.isEmpty ? "The old logbook" : book.title, caption: "Page \(dive.scan.page)")
-                }.buttonStyle(.plain)
-                if let ref = store.data.file(book.fileID), !store.files.isWaitingForCloud(ref.fileName) {
-                    PDFPageView(url: store.files.url(ref.fileName), page: .constant(dive.scan.page))
-                        .frame(height: 380)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                } else {
-                    Text("Still coming from iCloud").font(.subheadline).foregroundStyle(Look.quiet)
-                }
+            Heading(pages.count > 1 ? "Logbook pages" : "Logbook page", symbol: "book")
+            ForEach(Array(pages.enumerated()), id: \.offset) { _, pg in scanPage(pg.scan, whose: pg.diverID.isEmpty ? nil : store.name(of: pg.diverID)) }
+        }
+    }
+
+    /// One old-logbook page: a link to the book and the page itself. `whose` names the diver when it is their own page.
+    @ViewBuilder private func scanPage(_ scan: ScanRef, whose: String?) -> some View {
+        if let book = store.data.book(scan.bookID) {
+            NavigationLink(value: Route.book(book.id)) {
+                LogbookRowLook(symbol: "book", tint: .paper, title: book.title.isEmpty ? "The old logbook" : book.title,
+                               caption: "Page \(scan.page)" + (whose.map { " · \($0)'s page" } ?? ""))
+            }.buttonStyle(.plain)
+            if let ref = store.data.file(book.fileID), !store.files.isWaitingForCloud(ref.fileName) {
+                PDFPageView(url: store.files.url(ref.fileName), page: .constant(scan.page))
+                    .frame(height: 380)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
             } else {
-                Text("The scanned book is not here.").font(.subheadline).foregroundStyle(Look.quiet)
+                Text("Still coming from iCloud").font(.subheadline).foregroundStyle(Look.quiet)
             }
+        } else {
+            Text("The scanned book is not here.").font(.subheadline).foregroundStyle(Look.quiet)
         }
     }
 
@@ -434,7 +443,7 @@ struct DivePage: View {
     private func detailsCard(_ dive: Dive) -> some View {
         Card {
             Heading("More details", symbol: "list.bullet")
-            FactGrid { ForEach(dive.details.keys.sorted(), id: \.self) { k in Fact(k, dive.details[k] ?? "") } }
+            FactGrid { ForEach(dive.details.keys.sorted().filter { !JoinedDiveRules.isWrittenBuddy($0) }, id: \.self) { k in Fact(k, dive.details[k] ?? "") } }
         }
     }
 

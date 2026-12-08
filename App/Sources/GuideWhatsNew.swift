@@ -6,6 +6,24 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.5", date: "8 December 2026", groups: [
+            WhatsNewGroup(title: "Dives with both divers", lines: [
+                "A dive that holds both your and your partner's logbook entries now shows both old logbook pages, one under the other. Before, only the first diver's page showed.",
+                "The second page is named with whose page it is (\"Page 13 · Anna's page\"), and the heading says \"Logbook pages\" when there are two.",
+                "Team now shows the buddies as they were written on the old pages (\"Buddy as written\"), instead of \"Nobody written.\" Those lines left More details, so they show once.",
+                "More details no longer shows when its only lines were the written buddies.",
+            ]),
+            WhatsNewGroup(title: "How it works", lines: [
+                "Every guide picture now has numbered circles that match its lines.",
+                "The widget part has its own picture.",
+            ]),
+            WhatsNewGroup(title: "Your logbook (data, brought in with an import file)", lines: [
+                "133 joined dives got the partner's own logbook page.",
+                "Dive 698 had the time in of dive 700 (16:03); now 698 = 12:44 and 700 = 16:03 with 12 °C.",
+                "Dive 813 is at \"Vadstena, Vättern\" (was \"Vadstena\"); dives 963 and 964 are at \"Färjan t. Gozo, Malta\" (was \"Malta\").",
+                "60 detail lines that said \"(was …)\" with the same day now say \"(already so)\"; 4 partner copies that repeated a line word for word are gone.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.4", date: "7 December 2026", groups: [
             WhatsNewGroup(title: "Fixed", lines: [
                 "Import › Look in the folder no longer lists every file twice when you press it again while the app is still reading the folder.",
