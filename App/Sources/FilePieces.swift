@@ -245,6 +245,8 @@ struct FileViewer: View {
                     if store.files.isWaitingForCloud(ref.fileName) {
                         VStack(spacing: 8) { ProgressView(); Text("Coming from iCloud …").font(.subheadline) }
                             .onAppear { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
+                    } else if Pages010.opensInReader(ref) {
+                        Pages010Reader(fileID: id, page: $page).padding(10)
                     } else if ref.ext == "pdf" {
                         PDFPageView(url: url, page: $page, singlePage: false)
                     } else if Pictures.isVideo(ref) {

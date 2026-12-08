@@ -335,6 +335,7 @@ struct StoryBookReader: View {
     @State private var zoom: CGFloat = 1
     @State private var adjusting = false
     @State private var big = false
+    @StateObject private var kit = Pages010Session()
     @State private var startHeight: Double?
     @State private var hoveringGrip = false
     /// The box's height, remembered on this device.
@@ -345,12 +346,15 @@ struct StoryBookReader: View {
             if let url = store.fileURL(fileID), !store.files.isWaitingForCloud(store.data.file(fileID)?.fileName ?? "") {
                 let count = max(1, PDFPageView.pageCount(url))
                 let look = store.data.file(fileID)?.pageLook(page) ?? PageLook()
-                LookedPage(url: url, page: page, look: look, zoom: $zoom)
+                LookedPage(url: url, page: page, look: look, zoom: $zoom,
+                           overlay: { size in AnyView(Pages010Overlay(kit: kit, fileID: fileID, page: page, look: look, size: size)) },
+                           lockScroll: kit.mode != .none)
                     .frame(height: boxHeight)
                     .background(.black.opacity(0.35))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 grip
-                BookPageRow(page: $page, count: count)
+                BookPageRow(page: $page, count: count).disabled(kit.mode == .draw)
+                Pages010Panel(kit: kit, fileID: fileID, url: url, count: count, page: $page, zoom: $zoom)
                 BookPageTools(fileID: fileID, page: page, zoom: $zoom, onAdjust: { adjusting = true }, onBig: { big = true })
                     .sheet(isPresented: $adjusting) { PageAdjustSheet(url: url, fileID: fileID, page: page) }
                     .sheet(isPresented: $big) { BookBigView(fileID: fileID, page: $page) }
@@ -358,8 +362,8 @@ struct StoryBookReader: View {
                 Label("Still coming from iCloud", systemImage: "icloud.and.arrow.down.fill").font(.subheadline).foregroundStyle(Tint.sky.color)
             }
         }
-        .onChange(of: page) { zoom = 1 }
-        .onChange(of: store.data.file(fileID)?.pageLook(page).turn) { zoom = 1 }
+        .onChange(of: page) { zoom = 1; kit.clearLine() }
+        .onChange(of: store.data.file(fileID)?.pageLook(page).turn) { zoom = 1; kit.clearLine() }
         .accessibilityIdentifier("highlight.book")
     }
 

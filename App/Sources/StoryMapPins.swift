@@ -18,6 +18,10 @@ struct StoryMapCard: View {
     /// The photo shown for each dive in the pin panel (dive id → photo id), so the Mac arrows and a swipe agree.
     @State private var page: [String: String] = [:]
 
+    /// How the map is shown (turned, cut, brighter, contrast): `pageLooks["1"]`. Pins stay stored as fractions of the
+    /// original picture; here they are moved to where that spot lies on the picture as shown.
+    private var look: PageLook { map.pageLook(1) }
+
     var body: some View {
         let pins = MapSpots.pins(dives)
         Card {
@@ -31,7 +35,7 @@ struct StoryMapCard: View {
                   systemImage: "hand.tap.fill").font(.footnote).foregroundStyle(Tint.marigold.color)
             if !dives.isEmpty { diveList(pins) }
         }
-        .task(id: map.id) { await load() }
+        .task(id: "\(map.id)|\(look.turn)|\(look.crop)") { await load() }
         // Pins number again when the project's dives change elsewhere: the open panel would show the wrong pin.
         .onChange(of: pins.map(\.diveIDs)) { chosen = nil; placeOpen = nil }
         .accessibilityIdentifier("highlight.map")
@@ -43,6 +47,7 @@ struct StoryMapCard: View {
         ZStack {
             if let image {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
+                    .brightness(look.bright).contrast(look.contrast)
                     .overlay { GeometryReader { g in pinLayer(pins, size: g.size) } }
                     .frame(maxWidth: .infinity, maxHeight: 560)
             } else {
@@ -59,19 +64,25 @@ struct StoryMapCard: View {
             Color.clear.contentShape(Rectangle())
                 .gesture(SpatialTapGesture().onEnded { v in
                     // A dive that left the project while the bar was open is not placed.
-                    if let id = placing, dives.contains(where: { $0.id == id }) { put(id, x: v.location.x / size.width, y: v.location.y / size.height) }
+                    if let id = placing, dives.contains(where: { $0.id == id }) {
+                        let o = look.originalPoint(shownX: min(1, max(0, v.location.x / size.width)), shownY: min(1, max(0, v.location.y / size.height)))
+                        put(id, x: o.x, y: o.y)
+                    }
                     else { placing = nil; onBig() }
                 })
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { if placing == nil { onBig() } }
                 .accessibilityLabel(placing == nil ? "Map. Opens it big to zoom into." : "Map. Tap where the dive was.")
             ForEach(pins) { p in
+                // A pin outside the cut is not on the picture as shown; it keeps its place in the list below.
+                if let at = look.shownPoint(x: p.x, y: p.y) {
                 Button { chosen = (chosen == p.number ? nil : p.number) } label: { PinMark(number: p.number, chosen: chosen == p.number) }
                     .buttonStyle(.plain)
-                    .position(x: p.x * size.width, y: p.y * size.height)
+                    .position(x: at.x * size.width, y: at.y * size.height)
                     .accessibilityLabel("Pin \(p.number)\(p.place.isEmpty ? "" : ", \(p.place)"), \(StoryRules.diveWord(p.diveIDs.count))")
                     .accessibilityIdentifier("highlight.pin.\(p.number)")
                     .allowsHitTesting(placing == nil)
+                }
             }
         }
     }
@@ -258,6 +269,11 @@ struct StoryMapCard: View {
         let url = store.files.url(map.fileName), ext = map.ext
         if store.files.isWaitingForCloud(map.fileName) { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
         // About 2,700 px (the thumbnail side is in points, times 3): the names on the map stay readable, the memory light.
+        let turn = look.turn, crop = look.crop
+        if turn != 0 || !crop.isEmpty {
+            image = await Task.detached(priority: .utility) { BookPages.render(url: url, page: 1, turn: turn, crop: crop, longSide: 2700) }.value
+            return
+        }
         image = await Task.detached(priority: .utility) { Pictures.thumbnail(url: url, ext: ext, side: 900) }.value
     }
 }

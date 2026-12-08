@@ -12,6 +12,14 @@ enum BookPages {
     static func render(url: URL, page n: Int, turn: Int, crop: [Double], longSide: CGFloat, cut: Bool = true) -> CGImage? {
         let key = "\(url.path)|\(n)|\(turn)|\(cut ? crop.map { String($0) }.joined(separator: ",") : "-")|\(Int(longSide))" as NSString
         if let hit = cache.object(forKey: key) { return hit.image }
+        // A photo or an image map (jpg, png, heic …) is one page: same turn and cut as a PDF page.
+        if url.pathExtension.lowercased() != "pdf" {
+            guard var image = Pages010Image.load(url: url, longSide: longSide, crop: cut ? crop : []) else { return nil }
+            if cut, crop.count == 4 { image = Pages010Image.cut(image, crop) ?? image }
+            if turn != 0, let t = turned(image, by: turn) { image = t }
+            cache.setObject(Box(image), forKey: key)
+            return image
+        }
         guard let doc = PDFDocument(url: url), n >= 1, n <= doc.pageCount, let page = doc.page(at: n - 1) else { return nil }
         var b = page.bounds(for: .cropBox).size
         if page.rotation % 180 != 0 { b = CGSize(width: b.height, height: b.width) }
@@ -72,23 +80,33 @@ enum BookPages {
 struct ZoomPicture: View {
     let image: CGImage
     @Binding var zoom: CGFloat
+    /// Brighter / contrast act on the picture only, never on what is laid over it.
+    var bright: Double = 0
+    var contrast: Double = 1
+    /// Drawn over the picture, sized like it (so notes and lines stay on the same spot while zoomed).
+    var overlay: ((CGSize) -> AnyView)? = nil
+    /// While a line or a note is drawn the picture does not scroll or zoom.
+    var lockScroll = false
     @State private var start: CGFloat?
     var body: some View {
         GeometryReader { g in
             let fit = BookPages.fit(image, in: g.size)
+            let shown = CGSize(width: fit.width * zoom, height: fit.height * zoom)
             ScrollView([.horizontal, .vertical], showsIndicators: zoom > 1) {
                 Image(decorative: image, scale: 1).resizable().interpolation(.high)
-                    .frame(width: fit.width * zoom, height: fit.height * zoom)
+                    .brightness(bright).contrast(contrast)
+                    .frame(width: shown.width, height: shown.height)
+                    .overlay { if let overlay { overlay(shown).frame(width: shown.width, height: shown.height) } }
                     .frame(minWidth: g.size.width, minHeight: g.size.height)
             }
-            .scrollDisabled(zoom <= 1)
+            .scrollDisabled(zoom <= 1 || lockScroll)
             .simultaneousGesture(MagnifyGesture()
                 .onChanged { v in
                     if start == nil { start = zoom }
                     zoom = min(8, max(1, (start ?? 1) * v.magnification))
                 }
                 .onEnded { _ in start = nil })
-            .onTapGesture(count: 2) { withAnimation(.easeOut(duration: 0.2)) { zoom = zoom > 1 ? 1 : 2.5 } }
+            .onTapGesture(count: 2) { if !lockScroll { withAnimation(.easeOut(duration: 0.2)) { zoom = zoom > 1 ? 1 : 2.5 } } }
         }
     }
 }
@@ -100,11 +118,13 @@ struct LookedPage: View {
     let look: PageLook
     var longSide: CGFloat = 2200
     @Binding var zoom: CGFloat
+    var overlay: ((CGSize) -> AnyView)? = nil
+    var lockScroll = false
     @State private var image: CGImage?
     var body: some View {
         Group {
             if let image {
-                ZoomPicture(image: image, zoom: $zoom).brightness(look.bright).contrast(look.contrast)
+                ZoomPicture(image: image, zoom: $zoom, bright: look.bright, contrast: look.contrast, overlay: overlay, lockScroll: lockScroll)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -178,6 +198,7 @@ struct PageAdjustSheet: View {
     @State private var image: CGImage?
     @State private var startRect: [Double]?
     @State private var loaded = false
+    @State private var confirmAll = false
 
     var body: some View {
         NavigationStack {
@@ -236,14 +257,28 @@ struct PageAdjustSheet: View {
                         .accessibilityIdentifier("adjust.whole")
                     Button { draft = PageLook(); shown = [0, 0, 1, 1] } label: { Label("Back to the original", systemImage: "arrow.uturn.backward").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("adjust.original")
+                    Button { let l = draft.cleanScan(); draft.bright = l.bright; draft.contrast = l.contrast } label: { Label("Clean scan", systemImage: "wand.and.stars").frame(maxWidth: .infinity) }
+                        .accessibilityIdentifier("pages.clean")
+                    if pageCount > 1 {
+                        Button { confirmAll = true } label: { Label("Same for all pages", systemImage: "square.on.square").frame(maxWidth: .infinity) }
+                            .accessibilityIdentifier("pages.sameForAll")
+                    }
                 }
                 .buttonStyle(SmallButtonStyle())
+                Text("Clean scan: white paper, dark pencil. Same for all pages: gives every page this turn, cut and light.")
+                    .font(.footnote).foregroundStyle(Look.quiet)
             }
             .padding(10)
             .background(Look.bg)
             .foregroundStyle(Look.text)
             .part(.marigold)
-            .navigationTitle("Adjust page \(page)")
+            .confirmationDialog("All \(pageCount) pages", isPresented: $confirmAll, titleVisibility: .visible) {
+                Button("Give all \(pageCount) pages this look") { applyToAll() }.accessibilityIdentifier("pages.sameForAll.confirm")
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Every page gets this turn, cut, brightness and contrast. What you set on single pages is replaced. The scan itself is unchanged, and you get Undo.")
+            }
+            .navigationTitle(pageCount > 1 ? "Adjust page \(page)" : "Adjust")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -269,6 +304,23 @@ struct PageAdjustSheet: View {
         #if os(macOS)
         .frame(minWidth: 720, minHeight: 680)
         #endif
+    }
+
+    private var pageCount: Int { url.pathExtension.lowercased() == "pdf" ? PDFPageView.pageCount(url) : 1 }
+
+    private func applyToAll() {
+        let look = draft.cut(shown: shown)
+        let n = pageCount
+        guard var ref = store.data.file(fileID), n > 0 else { return }
+        let before = ref.applyLookToAll(look, pageCount: n)
+        store.put(ref, in: \.files, action: "same look for all pages")
+        let id = fileID
+        store.showToast("All \(n) pages have this look.", undo: {
+            guard var now = store.data.file(id) else { return }
+            now.pageLooks = before
+            store.put(now, in: \.files, action: "same look for all pages undone")
+        })
+        dismiss()
     }
 
     /// The whole page, turned, without its cut — the cut is drawn over it.
@@ -298,40 +350,24 @@ struct PageAdjustSheet: View {
     }
 }
 
-/// "Read it big": the book full screen, page by page, with the same turn, cut and light as on the highlight.
+/// "Read it big": the book (or photo, or map) full screen with the same turn, cut and light as on the highlight.
 struct BookBigView: View {
-    @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var store: Store
     let fileID: String
     @Binding var page: Int
-    @State private var zoom: CGFloat = 1
-    @State private var adjusting = false
     var body: some View {
         NavigationStack {
-            VStack(spacing: 8) {
-                if let url = store.fileURL(fileID) {
-                    let count = max(1, PDFPageView.pageCount(url))
-                    let look = store.data.file(fileID)?.pageLook(page) ?? PageLook()
-                    LookedPage(url: url, page: page, look: look, longSide: BookPages.bigSide, zoom: $zoom)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    BookPageRow(page: $page, count: count)
-                    BookPageTools(fileID: fileID, page: page, zoom: $zoom, onAdjust: { adjusting = true })
-                    .sheet(isPresented: $adjusting) { PageAdjustSheet(url: url, fileID: fileID, page: page) }
-                } else {
-                    Text("This file is gone.")
-                }
-            }
-            .padding(10)
-            .background(Look.bg)
-            .foregroundStyle(Look.text)
-            .part(.marigold)
-            .onChange(of: page) { zoom = 1 }
-            .onChange(of: store.data.file(fileID)?.pageLook(page).turn) { zoom = 1 }
-            .navigationTitle(store.data.file(fileID)?.caption ?? "")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) } }
+            Pages010Reader(fileID: fileID, page: $page)
+                .padding(10)
+                .background(Look.bg)
+                .foregroundStyle(Look.text)
+                .part(.marigold)
+                .navigationTitle(store.data.file(fileID)?.caption ?? "")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) } }
         }
         .preferredColorScheme(.dark)
         #if os(macOS)
