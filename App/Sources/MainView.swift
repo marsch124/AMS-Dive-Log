@@ -300,6 +300,7 @@ struct WelcomeView: View {
                 .buttonStyle(MainButtonStyle())
                 .disabled(me.trimmingCharacters(in: .whitespaces).isEmpty)
                 .accessibilityIdentifier("welcome.start")
+            JoinSharedButton()
             StorageNoticeView()
         }
     }

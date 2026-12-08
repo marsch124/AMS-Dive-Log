@@ -14,6 +14,7 @@ struct SettingsView: View {
             StorageNoticeView()
             diversCard
             SettingsSyncCard()
+            ShareCard()
             SettingsCopiesCard()
             SettingsLogCard()
             boardCard
