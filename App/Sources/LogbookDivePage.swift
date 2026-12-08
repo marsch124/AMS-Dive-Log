@@ -74,6 +74,7 @@ struct DivePage: View {
             let files = dive.parts.flatMap(\.computerFileIDs)
             if !files.isEmpty { Card { Heading("Dive computer", symbol: "waveform.path.ecg"); DiveProfileView(fileIDs: files) } }
             if panels.contains(.media) { mediaCard(dive) }
+            Story010DayPhotosCard(diveID: dive.id)   // 0.10 (story lane): the photos of the day, one tap to add
             if panels.contains(.scan) { scanCard(dive) }
             signaturesCard(dive)
             if panels.contains(.details) { detailsCard(dive) }
