@@ -26,6 +26,12 @@ struct OldBooksScreen: View {
                 Label("You can also drop a PDF on this page.", systemImage: "arrow.down.doc.fill").font(.footnote).foregroundStyle(Tint.paper.color)
                 #endif
                 if books.count > 1 { Label("Touch and hold a book, then drag it to where it should stand.", systemImage: "hand.draw.fill").font(.footnote).foregroundStyle(Tint.paper.color) }
+                // 0.10 (44): the "to check" walk, one dive after another.
+                let toCheck = store.data.live(store.data.dives).filter { !$0.meta.toCheck.isEmpty }.count
+                if toCheck > 0 {
+                    NavigationLink { Numbers010CheckWalk() } label: { Label("Check one after another · \(Num.grouped(toCheck)) to check", systemImage: "questionmark.circle.fill").frame(maxWidth: .infinity) }
+                        .buttonStyle(SmallButtonStyle()).part(.amber).accessibilityIdentifier("books.checkWalk")
+                }
             }
             if books.isEmpty {
                 EmptyInvite(symbol: "books.vertical", title: "Add your first scanned logbook, then type its dives with the page beside the fields.", button: "Add a scanned logbook") { importing = true }

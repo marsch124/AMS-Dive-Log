@@ -19,10 +19,13 @@ struct Pages010Reader: View {
                 let isPDF = ref.ext.lowercased() == "pdf"
                 let p = isPDF ? min(max(page, 1), max(count, 1)) : 1
                 let look = ref.pageLook(p)
-                LookedPage(url: url, page: p, look: look, longSide: BookPages.bigSide, zoom: $zoom,
-                           overlay: { size in AnyView(Pages010Overlay(kit: kit, fileID: fileID, page: p, look: look, size: size)) },
-                           lockScroll: kit.mode != .none)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                HStack(spacing: 6) {
+                    Pages010SideThumbs(fileID: fileID, url: url, count: count, page: $page).disabled(kit.mode == .draw)
+                    LookedPage(url: url, page: p, look: look, longSide: BookPages.bigSide, zoom: $zoom,
+                               overlay: { size in AnyView(Pages010Overlay(kit: kit, fileID: fileID, page: p, look: look, size: size)) },
+                               lockScroll: kit.mode != .none)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
                 if isPDF && count > 1 { BookPageRow(page: $page, count: count).disabled(kit.mode == .draw) }
                 ScrollView {
                     VStack(spacing: 8) {

@@ -346,12 +346,15 @@ struct StoryBookReader: View {
             if let url = store.fileURL(fileID), !store.files.isWaitingForCloud(store.data.file(fileID)?.fileName ?? "") {
                 let count = max(1, PDFPageView.pageCount(url))
                 let look = store.data.file(fileID)?.pageLook(page) ?? PageLook()
-                LookedPage(url: url, page: page, look: look, zoom: $zoom,
-                           overlay: { size in AnyView(Pages010Overlay(kit: kit, fileID: fileID, page: page, look: look, size: size)) },
-                           lockScroll: kit.mode != .none)
-                    .frame(height: boxHeight)
-                    .background(.black.opacity(0.35))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                HStack(spacing: 6) {
+                    Pages010SideThumbs(fileID: fileID, url: url, count: count, page: $page).disabled(kit.mode == .draw)
+                    LookedPage(url: url, page: page, look: look, zoom: $zoom,
+                               overlay: { size in AnyView(Pages010Overlay(kit: kit, fileID: fileID, page: page, look: look, size: size)) },
+                               lockScroll: kit.mode != .none)
+                        .background(.black.opacity(0.35))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .frame(height: boxHeight)
                 grip
                 BookPageRow(page: $page, count: count).disabled(kit.mode == .draw)
                 Pages010Panel(kit: kit, fileID: fileID, url: url, count: count, page: $page, zoom: $zoom)

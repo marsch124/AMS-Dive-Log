@@ -72,11 +72,15 @@ struct SettingsView: View {
                 }
             }
             // The Projects tile belongs to no part of its own: its chip stands here, in the Highlights colour.
+            // Tiles that belong to no part of their own (Projects, To check, Year in review, On this day).
             Flow(spacing: 6) {
-                let on = !store.device.hiddenTiles.contains("projects")
-                Chip(title: "Projects", symbol: "map", on: on) {
-                    if on { store.device.hiddenTiles.append("projects") } else { store.device.hiddenTiles.removeAll { $0 == "projects" } }
-                }.part(Part.highlights.tint)
+                ForEach([("projects", "Projects", "map", Part.highlights.tint), ("checkWalk", "To check", "questionmark.circle", Tint.amber),
+                         ("yearReview", "Year in review", "calendar.badge.clock", Part.numbers.tint), ("onThisDay", "On this day", "calendar", Tint.periwinkle)], id: \.0) { key, title, symbol, tint in
+                    let on = !store.device.hiddenTiles.contains(key)
+                    Chip(title: title, symbol: symbol, on: on) {
+                        if on { store.device.hiddenTiles.append(key) } else { store.device.hiddenTiles.removeAll { $0 == key } }
+                    }.part(tint)
+                }
             }
             Text("Settings always stays on the board.").font(.footnote).foregroundStyle(Look.quiet)
         }.accessibilityIdentifier("settings.board")

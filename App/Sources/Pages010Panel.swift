@@ -19,13 +19,14 @@ struct Pages010Panel: View {
     @State private var finding = false
     @State private var sideBySide = false
     @State private var confirmClear = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         let ref = store.data.file(fileID) ?? FileRef()
         let isPDF = ref.ext.lowercased() == "pdf"
         let look = ref.pageLook(page)
         VStack(alignment: .leading, spacing: 8) {
-            if isPDF && count > 1 {
+            if isPDF && count > 1 && !Pages010Wide.isWide(sizeClass) {
                 Pages010Thumbs(url: url, count: count, page: $page, turns: ref.pageLooks, marked: Set(ref.bookmarkList.map(\.page)))
                     .disabled(kit.mode == .draw)
             }

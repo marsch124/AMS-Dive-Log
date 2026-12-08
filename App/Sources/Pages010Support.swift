@@ -88,21 +88,22 @@ struct Pages010Thumbs: View {
     @Binding var page: Int
     let turns: [String: PageLook]
     let marked: Set<Int>
+    /// His pick (8 Dec): a column beside the page on the Mac and iPad, a row under it on the iPhone.
+    var vertical = false
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 6) {
-                    ForEach(1...max(count, 1), id: \.self) { n in
-                        Button { page = n } label: { thumb(n) }
-                            .buttonStyle(.plain)
-                            .id(n)
-                            .accessibilityLabel("Page \(n)\(marked.contains(n) ? ", bookmarked" : "")\(n == page ? ", this page" : "")")
-                            .accessibilityIdentifier("pages.thumb.\(n)")
-                    }
+            ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
+                let items = ForEach(1...max(count, 1), id: \.self) { n in
+                    Button { page = n } label: { thumb(n) }
+                        .buttonStyle(.plain)
+                        .id(n)
+                        .accessibilityLabel("Page \(n)\(marked.contains(n) ? ", bookmarked" : "")\(n == page ? ", this page" : "")")
+                        .accessibilityIdentifier("pages.thumb.\(n)")
                 }
-                .padding(.vertical, 3).padding(.horizontal, 2)
+                if vertical { LazyVStack(spacing: 6) { items }.padding(.vertical, 2).padding(.horizontal, 3) }
+                else { LazyHStack(spacing: 6) { items }.padding(.vertical, 3).padding(.horizontal, 2) }
             }
-            .frame(height: 96)
+            .frame(width: vertical ? 66 : nil, height: vertical ? nil : 96)
             .onChange(of: page) { withAnimation { proxy.scrollTo(page, anchor: .center) } }
             .onAppear { proxy.scrollTo(page, anchor: .center) }
         }
@@ -136,6 +137,32 @@ private struct Pages010Thumb: View {
         .task(id: "\(page)|\(turn)") {
             if let hit = Pages010ThumbMaker.shared.cached(url: url, page: page, turn: turn) { image = hit; return }
             image = await Pages010ThumbMaker.shared.image(url: url, page: page, turn: turn)
+        }
+    }
+}
+
+/// Wide screens (Mac, iPad full width) show the page pictures as a column beside the page.
+struct Pages010Wide {
+    static func isWide(_ size: UserInterfaceSizeClass?) -> Bool {
+        #if os(macOS)
+        return true
+        #else
+        return size == .regular
+        #endif
+    }
+}
+
+/// The column of page pictures beside a book page, on wide screens only (nothing on the iPhone: it has the row).
+struct Pages010SideThumbs: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.horizontalSizeClass) private var size
+    let fileID: String
+    let url: URL
+    let count: Int
+    @Binding var page: Int
+    var body: some View {
+        if Pages010Wide.isWide(size), count > 1, let ref = store.data.file(fileID), ref.ext.lowercased() == "pdf" {
+            Pages010Thumbs(url: url, count: count, page: $page, turns: ref.pageLooks, marked: Set(ref.bookmarkList.map(\.page)), vertical: true)
         }
     }
 }
