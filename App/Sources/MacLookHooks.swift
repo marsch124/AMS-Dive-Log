@@ -50,10 +50,22 @@ extension MacLookHooks {
     @MainActor static func giveMap(_ store: Store) {
         guard RunMode.isUITest, let path = RunMode.value("mapFile"), let raw = FileManager.default.contents(atPath: path),
               var h = store.data.highlights.first(where: { $0.id == "hl_cave" }), h.fileIDs.isEmpty,
-              let id = store.addFile(raw, ext: "jpg", kind: "map", day: h.day) else { return }
+              let id = store.addFile(raw, ext: "jpg", kind: "map", day: h.day) else { givePeekPhoto(store); return }
         h.fileIDs = [id]
         h.diveIDs.append("dive_2012")   // one dive not on the map yet, for the picture
         store.put(h, in: \.highlights, action: "picture run")
+        givePeekPhoto(store)
+    }
+    /// Picture runs only: a photo on the project's pinned dive, so a tapped pin shows one (`-peekPhoto:<path>`).
+    /// Its own step: the map may already be there from an earlier run, and the photo must still come.
+    @MainActor static func givePeekPhoto(_ store: Store) {
+        guard RunMode.isUITest, let h = store.data.highlights.first(where: { $0.id == "hl_cave" }) else { return }
+        if let photo = RunMode.value("peekPhoto"), let bytes = FileManager.default.contents(atPath: photo),
+           var d = h.diveIDs.compactMap({ store.data.dive($0) }).first(where: { MapSpots.spot($0) != nil }), d.photoFileIDs.isEmpty,
+           let pid = store.addFile(bytes, ext: "jpg", kind: "photo", day: d.day) {
+            d.photoFileIDs = [pid]
+            store.put(d, in: \.dives, action: "picture run")
+        }
     }
     /// Picture runs only: puts invented pictures (the app's own guide pictures) on the sample dive.
     @MainActor static func givePhotos(_ store: Store, count: Int) {

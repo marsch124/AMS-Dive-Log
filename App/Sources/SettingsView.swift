@@ -71,6 +71,13 @@ struct SettingsView: View {
                     }.part(p.tint)
                 }
             }
+            // The Projects tile belongs to no part of its own: its chip stands here, in the Highlights colour.
+            Flow(spacing: 6) {
+                let on = !store.device.hiddenTiles.contains("projects")
+                Chip(title: "Projects", symbol: "map", on: on) {
+                    if on { store.device.hiddenTiles.append("projects") } else { store.device.hiddenTiles.removeAll { $0 == "projects" } }
+                }.part(Part.highlights.tint)
+            }
             Text("Settings always stays on the board.").font(.footnote).foregroundStyle(Look.quiet)
         }.accessibilityIdentifier("settings.board")
     }

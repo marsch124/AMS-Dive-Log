@@ -137,6 +137,11 @@ struct BoardView: View {
         out.append(Tile(key: "free", title: "Freediving", figure: Num.grouped(d.liveSessions.count), line: d.liveSessions.count == 1 ? "session" : "sessions", symbol: Part.free.symbol, route: .part(.free)))
         let toCheck = BookRules.toCheckCount(d)
         out.append(Tile(key: "oldBooks", title: "Old logbooks", figure: Num.grouped(d.live(d.books).count), line: toCheck > 0 ? "\(Num.count(toCheck, "dive", "dives")) to check" : "", symbol: Part.oldBooks.symbol, route: .part(.oldBooks)))
+        // The cave projects: how many, and how many of their dives sit on a map. Only once there is a project.
+        let proj = MapSpots.summary(d)
+        if proj.projects > 0 {
+            out.append(Tile(key: "projects", title: "Projects", figure: Num.grouped(proj.projects), line: "\(Num.grouped(proj.onMap)) of \(Num.count(proj.dives, "dive", "dives")) on the map", symbol: "map", route: .part(.highlights)))
+        }
         out.append(Tile(key: "highlights", title: "Highlights", figure: Num.grouped(d.live(d.highlights).count), symbol: Part.highlights.symbol, route: .part(.highlights)))
         out.append(Tile(key: "sites", title: "Dive sites", figure: Num.grouped(d.live(d.sites).count), symbol: Part.sites.symbol, route: .part(.sites)))
         out.append(Tile(key: "life", title: "Sea life", figure: Num.grouped(d.live(d.species).count), line: d.live(d.species).count == 1 ? "kind seen" : "kinds seen", symbol: Part.life.symbol, route: .part(.life)))

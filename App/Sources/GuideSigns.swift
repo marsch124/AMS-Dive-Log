@@ -104,7 +104,7 @@ struct GuideSigns: View {
             GuideSign(meaning: "A rose numbered pin on a project's map: where its dives were. Dives at the same spot share one pin.") {
                 PinMark(number: 3)
             }
-            GuideSign(meaning: "A larger pin with a yellow ring: the pin you tapped. Its dives stand out in the list below the map.") {
+            GuideSign(meaning: "A larger pin with a yellow ring: the pin you tapped. A small panel under the map shows its dives, each with a photo, and they stand out in the list below the map.") {
                 PinMark(number: 3, chosen: true)
             }
             GuideSign(meaning: "A rose frame round a project's map: tap the map to put the dive there.") {

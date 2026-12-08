@@ -20,13 +20,16 @@ struct StoryMapCard: View {
             Heading("Map to zoom into", symbol: "map")
             if let placing, let d = dives.first(where: { $0.id == placing }) { placingBar(d) }
             mapView(pins)
+            if placing == nil, let c = chosen, let p = pins.first(where: { $0.number == c }) { peek(p) }
             if !map.caption.isEmpty { Text(verbatim: map.caption).font(.footnote).foregroundStyle(Look.quiet) }
-            Label(placing == nil ? (pins.isEmpty ? "Tap the map to open it big, then pinch, drag or double-tap to zoom." : "Tap the map to open it big and zoom. Tap a numbered pin to see its dives below.")
+            Label(placing == nil ? (pins.isEmpty ? "Tap the map to open it big, then pinch, drag or double-tap to zoom." : "Tap the map to open it big and zoom. Tap a numbered pin to see its dives with a photo.")
                                  : "Tap the map where the dive was.",
                   systemImage: "hand.tap.fill").font(.footnote).foregroundStyle(Tint.marigold.color)
             if !dives.isEmpty { diveList(pins) }
         }
         .task(id: map.id) { await load() }
+        // Pins number again when the project's dives change elsewhere: the open panel would show the wrong pin.
+        .onChange(of: pins.map(\.diveIDs)) { chosen = nil }
         .accessibilityIdentifier("highlight.map")
     }
 
@@ -67,6 +70,51 @@ struct StoryMapCard: View {
                     .allowsHitTesting(placing == nil)
             }
         }
+    }
+
+    /// A tapped pin, right under the map: each of its dives with a small photo (its first picture), day and place.
+    /// A tap on a dive opens it; Close (or the pin again) puts it away.
+    private func peek(_ p: MapSpots.Pin) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                PinMark(number: p.number, chosen: true)
+                Text(verbatim: p.place.isEmpty ? "Pin \(p.number)" : p.place).font(.subheadline.weight(.semibold))
+                Text(verbatim: StoryRules.diveWord(p.diveIDs.count)).font(.footnote).foregroundStyle(Look.quiet)
+                Spacer(minLength: 4)
+                Button("Close") { chosen = nil }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("highlight.peek.close")
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(p.diveIDs, id: \.self) { id in if let d = store.data.dive(id) { peekDive(d) } }
+                }
+            }
+        }
+        .padding(6)
+        .background(Tint.rose.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("highlight.peek")
+    }
+
+    private func peekDive(_ d: Dive) -> some View {
+        NavigationLink(value: Route.dive(d.id)) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let photo = MapSpots.peekPicture(d, in: store.data) {
+                    FileThumb(id: photo, side: 120)
+                } else {
+                    // No photo: the water sign in its place, so every dive looks the same size.
+                    RoundedRectangle(cornerRadius: 8).fill(Look.field).frame(width: 120, height: 120)
+                        .overlay { IconBadge(symbol: Water.of(d.water)?.symbol ?? "water.waves", tint: .royal, size: 40) }
+                }
+                Text(verbatim: d.day.isEmpty ? "Day not said" : Day.shown(d.day)).font(.footnote.weight(.semibold)).lineLimit(1)
+                let place = store.data.placeName(d)
+                if !place.isEmpty { Text(verbatim: place).font(.caption).foregroundStyle(Look.quiet).lineLimit(1) }
+            }
+            .frame(width: 120, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dive of \(d.day.isEmpty ? "a day not said" : Day.shown(d.day)). Opens the dive.")
+        .accessibilityIdentifier("highlight.peek.\(d.id)")
     }
 
     private func placingBar(_ d: Dive) -> some View {

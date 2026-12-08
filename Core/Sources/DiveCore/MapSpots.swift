@@ -62,4 +62,26 @@ public enum MapSpots {
         }
         return groups.enumerated().map { Pin(number: $0.offset + 1, x: $0.element.x, y: $0.element.y, place: $0.element.place, diveIDs: $0.element.ids) }
     }
+
+    /// The Board's Projects tile: how many projects (explorations) there are, the dives they hold, and how many of those are on a map.
+    /// A dive in two projects counts once; removed projects and dives do not count.
+    public struct Summary: Equatable {
+        public let projects: Int
+        public let dives: Int
+        public let onMap: Int
+    }
+    public static func summary(_ data: AppData) -> Summary {
+        let projects = data.live(data.highlights).filter { $0.kind == HighlightKind.exploration.rawValue }
+        let byID = Dictionary(data.dives.lazy.filter { !$0.isRemoved }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var seen = Set<String>(), dives = 0, onMap = 0
+        for h in projects { for id in h.diveIDs where seen.insert(id).inserted {
+            guard let d = byID[id] else { continue }
+            dives += 1
+            if spot(d) != nil { onMap += 1 }
+        } }
+        return Summary(projects: projects.count, dives: dives, onMap: onMap)
+    }
+
+    /// The small photo shown when a pin is tapped: the dive's first picture (never a video), if it has one.
+    public static func peekPicture(_ d: Dive, in data: AppData) -> String? { DiveMedia.pictures(d, in: data).first }
 }

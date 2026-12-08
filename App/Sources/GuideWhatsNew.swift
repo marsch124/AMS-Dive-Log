@@ -6,6 +6,24 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.7", date: "8 December 2026", groups: [
+            WhatsNewGroup(title: "New", lines: [
+                "Tap a numbered pin on a project's map and a small rose panel opens right under the map. It says the pin's number and place, then shows each of the pin's dives side by side: the dive's first photo (120 points big), its day and its place. A dive without a photo shows the water sign in the same size. Before, a tap on a pin only made it bigger and lifted its dives in the list below.",
+                "A tap on a dive in the panel opens that dive.",
+                "\"Close\" in the panel, or a tap on the same pin again, puts the panel away. The pin still grows a yellow ring while its panel is open.",
+                "The hint under the map now says \"Tap a numbered pin to see its dives with a photo.\"",
+                "A new \"Projects\" tile on the board. Its figure is the number of your projects (the highlights of the kind \"Explorations and maps\"), and its line says, for example, \"28 of 33 dives on the map\" (a dive that is in two projects counts once). A tap opens Highlights.",
+                "The Projects tile shows only when you have at least one project. Like every tile, it can be moved by drag and hidden in Settings.",
+            ]),
+            WhatsNewGroup(title: "Changed", lines: [
+                "All the pictures in How it works are taken again, now with the faint water background behind the cards. In 0.6 only the Highlights pictures had it.",
+            ]),
+            WhatsNewGroup(title: "How it works", lines: [
+                "The board: one new line about the Projects tile.",
+                "Highlights: the line about tapping a pin now says it shows the pin's dives with a photo, and that Close puts the panel away.",
+                "Signs in this app: the words of the rose pin and of the pin with the yellow ring now mention the photo panel (no new sign, no new colour).",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.6", date: "8 December 2026", groups: [
             WhatsNewGroup(title: "New", lines: [
                 "A water background: every page now has a faint picture of deep water behind the cards. It shows soft light patterns from the sun on the water, the surface shimmering at the top, and a few small bubbles. Before, the page was plain deep blue.",

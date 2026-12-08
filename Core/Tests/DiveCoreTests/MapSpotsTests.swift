@@ -59,3 +59,17 @@ final class MapSpotsTests: XCTestCase {
         XCTAssertEqual(MapSpots.spot(d)?.y ?? -1, 0.8, accuracy: 0.0001)
     }
 }
+
+final class MapSpotsSummaryTests: XCTestCase {
+    func testSummaryCountsProjectDivesOnceAndOnlyLiveOnes() {
+        var data = AppData()
+        var a = Dive(); a.id = "a"; MapSpots.set(&a, x: 0.2, y: 0.3)
+        var b = Dive(); b.id = "b"
+        data.dives = [a, b]
+        var p1 = Highlight(); p1.kind = HighlightKind.exploration.rawValue; p1.diveIDs = ["a", "b", "gone"]
+        var p2 = Highlight(); p2.kind = HighlightKind.exploration.rawValue; p2.diveIDs = ["a"]
+        var story = Highlight(); story.kind = HighlightKind.record.rawValue; story.diveIDs = ["b"]
+        data.highlights = [p1, p2, story]
+        XCTAssertEqual(MapSpots.summary(data), .init(projects: 2, dives: 2, onMap: 1))
+    }
+}
