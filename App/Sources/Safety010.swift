@@ -27,13 +27,12 @@ struct TripEmergencyCard: View {
             } else {
                 ForEach(EmergencyRules.lines(e), id: \.what) { line in EmergencyCallRow(what: line.what, value: line.value) }
                 if !e.notes.isEmpty { Text(verbatim: e.notes).font(.subheadline) }
-                if store.data.settings.emergencyOnLockScreen {
-                    Label("Shown on the Lock Screen during the trip's days.", systemImage: "lock.iphone").font(.footnote).foregroundStyle(Look.quiet)
-                }
+                EmergencyLockToggle()
             }
         }
         .accessibilityIdentifier("trip.emergency")
         .sheet(isPresented: $editing) { TripEmergencyEditor(tripID: tripID) }
+        .onChange(of: e) { _, _ in EmergencyLockScreen.refresh(store.data) }
     }
 }
 

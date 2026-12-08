@@ -75,5 +75,5 @@ struct LogDiveWidget: Widget {
 
 @main
 struct DiveLogWidgets: WidgetBundle {
-    var body: some Widget { LogDiveWidget() }
+    var body: some Widget { LogDiveWidget(); EmergencyWidget() }
 }

@@ -102,6 +102,10 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Widget/Info.plist
         SKIP_INSTALL: YES
+    entitlements:
+      path: Widget/Widget.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)com.schabbauer.AMSDiveLog]
     info:
       path: Widget/Info.plist
       properties:
