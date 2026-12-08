@@ -120,6 +120,7 @@ struct DiveEditor: View {
     @ViewBuilder private var editorBody: some View {
         let id = primaryID
         topCard
+        if diveID == nil { Numbers010SameAsLast(dive: $dive, diverID: id) }   // 0.10 numbers lane: a NEW dive only
         if let partner = store.data.diver(secondID) { partnerToggle(partner) }
         LogbookPartEditor(part: partBinding(id), heading: "\(store.name(of: id).isEmpty ? "My" : store.name(of: id) + "'s") dive", who: partnerOn ? (store.data.diver(id)?.firstName ?? "") : "", panels: panels) { drawing = .signature(diverID: id) }
         if partnerOn, let partner = store.data.diver(secondID) {

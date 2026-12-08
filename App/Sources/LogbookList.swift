@@ -221,6 +221,9 @@ struct LogbookRow: View {
                             if p.minutes > 0 { Fact("Dive time", Num.minutes(p.minutes)) }
                         }
                     }
+                    if let s = Numbers010Cache.shared.interval(for: dive, diverID: part?.diverID ?? who, data: store.data) {   // 0.10 numbers lane
+                        Label(s.short, systemImage: "hourglass").font(.footnote).foregroundStyle(Tint.sky.color).accessibilityIdentifier("dive.surfaceInterval.row")
+                    }
                     Flow(spacing: 4) {
                         ForEach(kinds.prefix(3)) { LogbookTickBadge(tick: $0, raw: $0.rawValue) }
                         if kinds.count > 3 { Text(verbatim: "+\(kinds.count - 3)").font(.caption.weight(.semibold)).foregroundStyle(Look.quiet) }

@@ -8,11 +8,19 @@ import UIKit
 /// "Logbook page" is a classic paper logbook page (ruled boxes, room for signature and stamp); "Plain" is clean lines.
 enum PrintLook: String, CaseIterable, Identifiable {
     case logbook, plain
+    /// 0.10: one dive on one classic page (a dive's own print only).
+    case classic
     var id: String { rawValue }
-    var title: String { self == .logbook ? "Logbook page" : "Plain" }
-    var symbol: String { self == .logbook ? "book.closed.fill" : "doc.plaintext.fill" }
-    var tint: Tint { self == .logbook ? .marigold : .sky }
-    var about: String { self == .logbook ? "Ruled boxes like a paper logbook, with room for a signature and a stamp." : "Clean lines of text, no boxes." }
+    var title: String { switch self { case .logbook: "Logbook page"; case .plain: "Plain"; case .classic: "Classic page for this dive" } }
+    var symbol: String { switch self { case .logbook: "book.closed.fill"; case .plain: "doc.plaintext.fill"; case .classic: "signature" } }
+    var tint: Tint { switch self { case .logbook: .marigold; case .plain: .sky; case .classic: .paper } }
+    var about: String {
+        switch self {
+        case .logbook: "Ruled boxes like a paper logbook, with room for a signature and a stamp."
+        case .plain: "Clean lines of text, no boxes."
+        case .classic: "Number, date, place, depth, time, gas, notes and buddy, with a framed box to sign (the buddy's signature is drawn in when there is one)."
+        }
+    }
 }
 
 /// Asks for the look, makes the PDF page by page, shows the preview with Share PDF and Print.
@@ -31,7 +39,7 @@ struct PrintSheet: View {
     private var document: PrintDocument {
         let d = store.data
         switch what {
-        case .dive(let id): return PrintPlan.dive(d, id: id)
+        case .dive(let id): return look == .classic ? ClassicLogRules.document(d, diveID: id, diverID: store.me?.id) : PrintPlan.dive(d, id: id)
         case .year(let y, let who): return PrintPlan.year(d, year: y, diverID: who)
         case .logbook(let who): return PrintPlan.logbook(d, diverID: who)
         case .highlight(let id): return PrintPlan.highlight(d, id: id)
@@ -64,7 +72,7 @@ struct PrintSheet: View {
                         }
                         Card {
                             Heading("Which look?", symbol: "doc.richtext.fill")
-                            ForEach(PrintLook.allCases) { l in
+                            ForEach(PrintLook.allCases.filter { l in l != .classic || { if case .dive = what { return true } else { return false } }() }) { l in
                                 let on = look == l
                                 Button { look = l } label: {
                                     HStack(spacing: 8) {
@@ -80,7 +88,7 @@ struct PrintSheet: View {
                                     .frame(minHeight: 40).contentShape(Rectangle())
                                     .background(l.tint.color.opacity(on ? 0.22 : 0), in: RoundedRectangle(cornerRadius: 10))
                                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(l.tint.color, lineWidth: on ? 2 : 1))
-                                }.buttonStyle(.plain).accessibilityIdentifier("print.look.\(l.rawValue)")
+                                }.buttonStyle(.plain).accessibilityIdentifier(l == .classic ? "print.logbookPage" : "print.look.\(l.rawValue)")
                                     .accessibilityAddTraits(on ? .isSelected : [])
                             }
                         }
@@ -197,6 +205,25 @@ struct PrintPageView: View {
     let store: Store
 
     var body: some View {
+        if look == .classic { classicBody } else { standardBody }
+    }
+
+    /// 0.10: the classic logbook page of one dive (see Numbers010Print.swift).
+    private var classicBody: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Numbers010ClassicPage(page: page, store: store)
+            HStack { Text(title).lineLimit(1); Spacer() }
+                .font(.system(size: 8)).foregroundStyle(Ink.quiet)
+                .padding(.top, 4).overlay(alignment: .top) { Rectangle().fill(Ink.rule).frame(height: 0.5) }
+        }
+        .padding(36)
+        .frame(width: PrintRender.pageSize.width, height: PrintRender.pageSize.height, alignment: .topLeading)
+        .background(Color.white)
+        .foregroundStyle(Ink.text)
+        .environment(\.colorScheme, .light)
+    }
+
+    private var standardBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(page.blocks.enumerated()), id: \.offset) { _, b in block(b) }
             Spacer(minLength: 0)

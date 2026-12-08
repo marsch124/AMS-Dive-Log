@@ -266,6 +266,7 @@ struct FreeBestsSection: View {
                     column("Competition", "flag.checkered", "Starts that got a white card.", PersonalBests.competition(d, diverID: id), "competition", competition: true)
                 }
             }
+            Numbers010BestCurves(diverID: id)   // 0.10 numbers lane: each discipline's best over time
         }
     }
     private func column(_ title: String, _ symbol: String, _ note: String, _ list: [Best], _ key: String, competition: Bool) -> some View {
