@@ -148,6 +148,7 @@ struct TripPage: View {
             if !t.fileIDs.isEmpty {
                 Card { Heading("Photos", symbol: "photo.on.rectangle"); FileStrip(title: "", ids: .constant(t.fileIDs), editable: false) }
             }
+            Story010PhotoWall(dives: dives, own: t.fileIDs, identifier: "trip.photoWall")   // 0.10 (story lane)
         }
     }
 }

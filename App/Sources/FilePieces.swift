@@ -272,6 +272,7 @@ struct FileViewer: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .automatic) { Story010SeaLifeButton(fileID: id) }   // 0.10: sea life on a photo
                 if let url = store.fileURL(id) { ToolbarItem(placement: .automatic) { ShareLink("Share", item: url) } }
             }
         }

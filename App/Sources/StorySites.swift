@@ -251,6 +251,19 @@ struct SitePage: View {
                     FileStrip(title: "", ids: .constant(s.fileIDs), editable: false)
                 }
             }
+            // 0.10 (story lane): the photo wall, and the position from a photo for a site without one.
+            Story010PhotoWall(dives: dives, own: s.fileIDs, identifier: "site.photoWall")
+            if coord == nil {
+                Card {
+                    Heading("Position", symbol: "location")
+                    Text("This place has no position yet. A photo of a dive here can give it.").font(.footnote).foregroundStyle(Look.quiet)
+                    Story010PositionButton(siteID: s.id, latitude: s.latitude, longitude: s.longitude) { lat, lon in
+                        guard var x = store.data.site(s.id) else { return }
+                        x.latitude = lat; x.longitude = lon
+                        store.put(x, in: \.sites, action: "position from photo")
+                    }
+                }
+            }
         }
     }
 }
@@ -325,6 +338,12 @@ struct SiteEditor: View {
                 HStack(spacing: 8) {
                     Button { locator.ask() } label: { Label("Use my place", systemImage: "location.fill") }
                         .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("site.edit.useMyPlace")
+                    if !isNew {
+                        Story010PositionButton(siteID: draft.id, latitude: draft.latitude, longitude: draft.longitude) { lat, lon in
+                            draft.latitude = lat; draft.longitude = lon; pinVersion += 1
+                            if let lat, let lon { camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lon), span: MKCoordinateSpan(latitudeDelta: 0.1, longitudeDelta: 0.1))) }
+                        }
+                    }
                     if coord != nil {
                         Button("Take the pin away") { draft.latitude = nil; draft.longitude = nil; pinVersion += 1 }.buttonStyle(SmallButtonStyle())
                     }

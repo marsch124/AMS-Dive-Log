@@ -286,6 +286,7 @@ struct HighlightPage: View {
                 }
                 .accessibilityIdentifier("highlight.journal")
             }
+            Story010ProjectCards(highlight: h)   // 0.10 (story lane): Timeline, Survey, Team on project highlights
             if !photos.isEmpty || !videos.isEmpty {
                 Card {
                     Heading("Photos and video", symbol: "photo.on.rectangle")
@@ -321,6 +322,7 @@ struct HighlightPage: View {
                     }
                 }
             }
+            Story010BookletCard(highlightID: h.id)   // 0.10 (story lane): the PDF booklet
         }
     }
 }

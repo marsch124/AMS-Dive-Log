@@ -26,6 +26,7 @@ struct LifeListScreen: View {
     var body: some View {
         let rows = StoryRules.lifeList(store.data, search: search, sort: sort)
         let all = store.data.live(store.data.species)
+        let tagged = Story010.taggedMap(store.data)   // 0.10: photos tagged with each kind
         Page {
             Button { editing = Species() } label: { Label("Add a kind of sea life", systemImage: "plus.circle.fill") }
                 .buttonStyle(MainButtonStyle())
@@ -45,18 +46,19 @@ struct LifeListScreen: View {
             if !all.isEmpty && rows.isEmpty { Label("Nothing matches.", systemImage: "magnifyingglass").font(.subheadline).foregroundStyle(Tint.coral.color) }
             if !rows.isEmpty { Card {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(rows) { r in row(r) }
+                    ForEach(rows) { r in row(r, tagged: tagged[r.species.id] ?? []) }
                 }
             } }
         }
         .sheet(item: $editing) { sp in SpeciesEditor(initial: sp, isNew: !store.data.species.contains { $0.id == sp.id }) }
     }
 
-    private func row(_ r: StoryRules.SpeciesRow) -> some View {
+    private func row(_ r: StoryRules.SpeciesRow, tagged: [String]) -> some View {
         let sp = r.species
         let look = LifeLook.of(sp.group)
         return HStack(alignment: .top, spacing: 8) {
             if !sp.photoFileID.isEmpty { FileThumb(id: sp.photoFileID, side: 48).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(look.tint.color, lineWidth: 2)) }
+            else if let own = tagged.first { FileThumb(id: own, side: 48).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(look.tint.color, lineWidth: 2)).accessibilityIdentifier("life.ownPhoto") }
             else { IconBadge(symbol: look.symbol, tint: look.tint, size: 48) }
             VStack(alignment: .leading, spacing: 2) {
                 // The figure stands right beside the name; Change sits under the facts so nothing wraps tightly.
@@ -83,6 +85,7 @@ struct LifeListScreen: View {
                         .accessibilityLabel("First seen \(Day.shown(d.day)). Opens that dive.")
                     }
                 }
+                Story010LifePhotosRow(ids: tagged, tint: look.tint)
             }
             Spacer(minLength: 0)
             Button { editing = sp } label: { Label("Change", systemImage: "pencil") }
