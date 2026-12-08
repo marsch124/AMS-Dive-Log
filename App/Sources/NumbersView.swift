@@ -29,6 +29,7 @@ struct NumbersView: View {
                 EmptyInvite(symbol: "chart.bar", title: "Log your first dive and its numbers appear here.")
             } else {
                 scubaCards
+                Numbers010Cards(diverID: diverID)   // 0.10: year in review, hours, air use, world map
                 freeCard
             }
         }

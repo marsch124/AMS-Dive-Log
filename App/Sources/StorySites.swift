@@ -242,6 +242,7 @@ struct SitePage: View {
                 }
             }
             .accessibilityIdentifier("site.summary")
+            Numbers010SiteMonths(siteID: s.id)   // 0.10 numbers lane
             if !dives.isEmpty { StoryDiveList(title: "Dives here", symbol: "list.bullet", dives: dives, identifier: "site.dives") }
             if !s.fileIDs.isEmpty {
                 Card {

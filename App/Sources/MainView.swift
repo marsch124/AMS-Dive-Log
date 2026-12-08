@@ -103,12 +103,16 @@ struct Tile: Identifiable {
     let symbol: String
     var wide = false
     let route: Route
+    /// 0.10: a tile that opens a screen of its own (not a `Route`).
+    var custom: AnyView? = nil
     var id: String { key }
     /// The tile's colour: its part's; the two tiles that belong to no part have their own.
     var tint: Tint {
         switch key {
         case "together": .rose
         case "onThisDay": .periwinkle
+        case "checkWalk": .amber
+        case "yearReview": .marigold
         default: route.part.tint
         }
     }
@@ -120,6 +124,7 @@ struct BoardView: View {
     /// iPad and Mac: a part opens in the sidebar's own place.
     var open: ((Part) -> Void)? = nil
     @State private var arranging = false
+    @State private var query = ""
 
     private var tiles: [Tile] {
         let d = store.data
@@ -129,10 +134,19 @@ struct BoardView: View {
         if let partner = store.partner {
             out.append(Tile(key: "together", title: "With \(partner.firstName)", figure: Num.grouped(d.divesTogether(me, partner.id).count), symbol: "person.2", route: .part(.scuba)))
         }
-        if let old = Numbers.onThisDay(d).first {
-            let p = d.part(old, me) ?? old.parts.first
-            let facts = [d.placeName(old), p.map { $0.maxDepth > 0 ? Num.text($0.maxDepth) + " m" : "" } ?? "", p.map { $0.minutes > 0 ? Num.minutes($0.minutes) : "" } ?? ""].filter { !$0.isEmpty }
-            out.append(Tile(key: "onThisDay", title: "On this day · \(Day.year(old.day))", line: facts.joined(separator: " · "), symbol: "calendar", wide: true, route: .dive(old.id)))
+        // 0.10: ALL the dives of this calendar day in earlier years ("3 dives · 1994, 2003, 2015"); a tap opens the list.
+        let earlier = Numbers.onThisDay(d)
+        if !earlier.isEmpty {
+            out.append(Tile(key: "onThisDay", title: "On this day", line: OnThisDayRules.line(earlier), symbol: "calendar", wide: true, route: .part(.scuba), custom: AnyView(Numbers010OnThisDayList())))
+        }
+        // 0.10: last year in review, on the board in January.
+        if let y = YearReviewRules.boardYear(), YearReviewRules.years(d, diverID: me).contains(y) {
+            out.append(Tile(key: "yearReview", title: "Your \(String(y)) in review", line: "Dives, hours, new places and more", symbol: "calendar.badge.clock", wide: true, route: .part(.numbers), custom: AnyView(Numbers010YearReviewScreen(diverID: me, year: y))))
+        }
+        // 0.10: walk through the dives with a best guess to check, one after another.
+        let toCheckDives = d.live(d.dives).filter { !$0.meta.toCheck.isEmpty }.count
+        if toCheckDives > 0 {
+            out.append(Tile(key: "checkWalk", title: "To check", figure: Num.grouped(toCheckDives), line: "Check one after another", symbol: "questionmark.circle", route: .part(.oldBooks), custom: AnyView(Numbers010CheckWalk())))
         }
         out.append(Tile(key: "free", title: "Freediving", figure: Num.grouped(d.liveSessions.count), line: d.liveSessions.count == 1 ? "session" : "sessions", symbol: Part.free.symbol, route: .part(.free)))
         let toCheck = BookRules.toCheckCount(d)
@@ -173,11 +187,14 @@ struct BoardView: View {
     var body: some View {
         Page {
             StorageNoticeView()
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6)], spacing: 6) {
-                ForEach(tiles) { t in tile(t) }
+            Numbers010SearchBox(query: $query)   // 0.10: one search box for everything (⌘F)
+            if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6)], spacing: 6) {
+                    ForEach(tiles) { t in tile(t) }
+                }
+                Text("To arrange the board: press and hold a tile, then drag it onto another tile.")
+                    .font(.footnote).foregroundStyle(Look.quiet)
             }
-            Text("To arrange the board: press and hold a tile, then drag it onto another tile.")
-                .font(.footnote).foregroundStyle(Look.quiet)
         }
         .navigationTitle("Dive Log")
         .safeAreaInset(edge: .bottom) {
@@ -233,14 +250,16 @@ struct BoardView: View {
         .background(Look.bg, in: RoundedRectangle(cornerRadius: 14))
         .contentShape(RoundedRectangle(cornerRadius: 14))
         Group {
-            if case .part(let p) = t.route, let open {
+            if let custom = t.custom {
+                NavigationLink { custom } label: { label }.buttonStyle(.plain)
+            } else if case .part(let p) = t.route, let open {
                 Button { open(p) } label: { label }.buttonStyle(.plain)
             } else {
                 NavigationLink(value: t.route) { label }.buttonStyle(.plain)
             }
         }
         .gridCellColumns(t.wide ? 2 : 1)
-        .accessibilityIdentifier("tile.\(t.key)")
+        .accessibilityIdentifier(t.key == "onThisDay" ? "board.onThisDay" : "tile.\(t.key)")
         .draggable(t.key)
         .dropDestination(for: String.self) { keys, _ in
             guard let moved = keys.first, moved != t.key else { return false }

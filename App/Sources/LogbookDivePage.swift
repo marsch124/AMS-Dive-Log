@@ -53,6 +53,7 @@ struct DivePage: View {
         Page {
             LogbookHero(dive: dive, place: place, dropping: dropping)
             headCard(dive, place: place)
+            Numbers010SurfaceInterval(dive: dive)   // 0.10 numbers lane: only when both times and the earlier dive's minutes are there
             if !dive.meta.toCheck.isEmpty { checkCard(dive) }
             if panels.contains(.basics) { basicsCard(dive) }
             if panels.contains(.gas) { gasCard(dive) }
@@ -73,6 +74,7 @@ struct DivePage: View {
             if panels.contains(.symptoms) { symptomsCard(dive) }
             let files = dive.parts.flatMap(\.computerFileIDs)
             if !files.isEmpty { Card { Heading("Dive computer", symbol: "waveform.path.ecg"); DiveProfileView(fileIDs: files) } }
+            else { Numbers010DrawnProfile(dive: dive) }   // 0.10 numbers lane: drawn from max depth and time, says so
             if panels.contains(.media) { mediaCard(dive) }
             if panels.contains(.scan) { scanCard(dive) }
             signaturesCard(dive)
