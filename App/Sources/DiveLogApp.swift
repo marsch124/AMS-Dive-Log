@@ -28,7 +28,7 @@ struct DiveLogApp: App {
                 .preferredColorScheme(.dark)
                 .onChange(of: phase) { _, p in
                     // Coming back to the app: fetch what another device saved. Leaving it: write at once.
-                    if p == .active { store.syncNow(); EmergencyLockScreen.refresh(store.data); if ShareFolder.isSet { ShareFolder.sync(store) } } else if p == .background { store.saveNow() }
+                    if p == .active { store.syncNow(); EmergencyLockScreen.refresh(store); if ShareFolder.isSet { ShareFolder.sync(store) } } else if p == .background { store.saveNow() }
                 }
                 #if os(macOS)
                 .frame(minWidth: 760, minHeight: 520)

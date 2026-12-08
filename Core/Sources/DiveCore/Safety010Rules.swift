@@ -119,7 +119,7 @@ public enum Buhlmann {
         var here = depth
         var total = 0.0
         let firstCeiling = ceilingDepth(t, gf: gfLow)
-        if firstCeiling <= 0 && ceilingDepth(t, gf: gfHigh) <= 0 {
+        if ceilingDepth(t, gf: gfHigh) <= 0 {
             return DecoPlan(depth: depth, bottomMinutes: bottomMinutes, o2: o2, he: he, gfLow: gfLow, gfHigh: gfHigh,
                             noStopMinutes: noStop, stops: [], ascentMinutes: depth / ascentRate)
         }

@@ -10,8 +10,11 @@ import WidgetKit
 enum EmergencyLockScreen {
     static let service = "amsdivelog.emergency"
 
-    @MainActor static func refresh(_ data: AppData) {
+    @MainActor static func refresh(_ store: Store) {
         #if os(iOS)
+        // Never while the logbook is still loading (offline on a trip): an empty list would wipe the card.
+        guard store.fileState == .ready else { return }
+        let data = store.data
         let trips = data.live(data.trips)
         let today = Day.today
         let trip = EmergencyRules.current(trips, today: today)
@@ -30,7 +33,7 @@ enum EmergencyLockScreen {
         if let data {
             var add = q
             add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             SecItemAdd(add as CFDictionary, nil)
         }
         WidgetCenter.shared.reloadTimelines(ofKind: "EmergencyCard")
@@ -45,7 +48,7 @@ struct EmergencyLockToggle: View {
         #if os(iOS)
         ToggleRow("Show on the Lock Screen during the trip", isOn: Binding(
             get: { store.data.settings.emergencyOnLockScreen },
-            set: { on in store.updateSettings { $0.emergencyOnLockScreen = on }; EmergencyLockScreen.refresh(store.data) }))
+            set: { on in store.updateSettings { $0.emergencyOnLockScreen = on }; EmergencyLockScreen.refresh(store) }))
             .accessibilityIdentifier("trip.emergency.lock")
         if store.data.settings.emergencyOnLockScreen {
             Text("Add the widget once: touch and hold the Lock Screen › Customise › Lock Screen › add “Emergency card” from AMS Dive Log.")

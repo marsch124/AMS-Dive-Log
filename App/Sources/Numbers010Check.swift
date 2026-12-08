@@ -84,7 +84,7 @@ struct Numbers010CheckWalk: View {
             }
         } else {
             // Removed or changed on another device meanwhile: go on to the next.
-            Color.clear.frame(height: 1).task { index += 1 }
+            Color.clear.frame(height: 1).task(id: index) { index += 1 }
         }
     }
 }

@@ -32,7 +32,7 @@ struct TripEmergencyCard: View {
         }
         .accessibilityIdentifier("trip.emergency")
         .sheet(isPresented: $editing) { TripEmergencyEditor(tripID: tripID) }
-        .onChange(of: e) { _, _ in EmergencyLockScreen.refresh(store.data) }
+        .onChange(of: e) { _, _ in EmergencyLockScreen.refresh(store) }
     }
 }
 

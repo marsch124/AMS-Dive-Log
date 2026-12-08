@@ -146,6 +146,16 @@ struct Imports010WeatherBatchCard: View {
         if list.isEmpty { report = "No dives need it: every dive with a place and a full day already has its temperatures."; return }
         let cache = Imports010Weather.Cache()
         var filled = 0, noData = 0, pending: [Dive] = []
+        // What was fetched, kept per dive; filled into the dive as it is AT SAVE TIME, so an edit made meanwhile stays.
+        var found: [(id: String, facts: WeatherFacts, fresh: Bool)] = []
+        func flush() {
+            let ready = found.compactMap { x -> Dive? in
+                guard var now = store.data.dive(x.id) else { return nil }
+                return WeatherRules.fill(x.facts, into: &now, freshWater: x.fresh).isEmpty ? nil : now
+            }
+            if !ready.isEmpty { store.putAll(ready, in: \.dives, action: "weather filled in") }
+            found = []
+        }
         var failure: String?
         for d in list {
             if stop { break }
@@ -154,13 +164,14 @@ struct Imports010WeatherBatchCard: View {
             do {
                 let f = try await Imports010Weather.facts(for: d, site: site, sea: !fresh && d.waterTemp == nil, cache: cache, pause: true)
                 var mine = store.data.dive(d.id) ?? d
-                if !WeatherRules.fill(f, into: &mine, freshWater: fresh).isEmpty { pending.append(mine); filled += 1 } else { noData += 1 }
+                if !WeatherRules.fill(f, into: &mine, freshWater: fresh).isEmpty { found.append((d.id, f, fresh)); filled += 1 } else { noData += 1 }
             } catch let e as Imports010Weather.Failure { failure = e.words; break
             } catch { failure = "Something went wrong."; break }
             done += 1
-            if pending.count >= 25 { store.putAll(pending, in: \.dives, action: "weather filled in"); pending = [] }
+            if found.count >= 25 { flush() }
         }
-        if !pending.isEmpty { store.putAll(pending, in: \.dives, action: "weather filled in") }
+        flush()
+        _ = pending
         var words = "Filled in \(Num.grouped(filled)) \(filled == 1 ? "dive" : "dives"), \(Num.grouped(noData)) had no data."
         if stop { words = "Stopped. " + words }
         if let failure { words = failure + " " + words }

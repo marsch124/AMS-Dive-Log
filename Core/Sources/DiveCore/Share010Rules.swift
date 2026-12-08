@@ -57,6 +57,8 @@ public enum ShareRules {
             if let mine = data.dives.first(where: { $0.id == theirs.id }) {
                 if mine.isRemoved { continue }
                 var next = mine
+                // Only a NEWER change from the other side is taken; an older copy never undoes an edit made here.
+                guard theirs.meta.modifiedAt > mine.meta.modifiedAt else { continue }
                 if amGuest {
                     // Everything from the host, except my own part.
                     next = theirs

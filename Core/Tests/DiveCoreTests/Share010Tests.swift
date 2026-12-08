@@ -25,6 +25,7 @@ final class Share010Tests: XCTestCase {
     func testHostTakesOnlyHerPartAndHerNewDives() {
         let (data, erik, maria, d) = make()
         var theirs = d
+        theirs.meta.modifiedAt = Date()
         theirs.day = "1999-01-01"                       // she may not change the dive's day on his side
         theirs.parts[1].maxDepth = 21.5                 // her own depth: taken
         theirs.parts[0].maxDepth = 99                   // his depth: never taken
@@ -39,11 +40,15 @@ final class Share010Tests: XCTestCase {
         // Reading the same again changes nothing: no ping-pong.
         var after = data; after.dives = m.dives + [data.dives[1]]
         XCTAssertTrue(ShareRules.merge(f, into: after, amGuest: false).isEmpty)
+        // An OLDER copy of her file never undoes a later edit of his.
+        var edited = data; edited.dives[0].meta.modifiedAt = theirs.meta.modifiedAt.addingTimeInterval(60)
+        XCTAssertEqual(ShareRules.merge(f, into: edited, amGuest: false).changed, 0)
     }
 
     func testGuestKeepsHerPartAndJoinsAsOwner() {
         let (data, erik, maria, d) = make()
-        let f = ShareRules.export(data, writerID: erik.id, guestID: maria.id)
+        var f = ShareRules.export(data, writerID: erik.id, guestID: maria.id)
+        f.dives[0].meta.modifiedAt = Date()
         var hers = AppData(); var mine = d; mine.parts[1].maxDepth = 18; mine.notes = "old"; hers.dives = [mine]
         let m = ShareRules.merge(f, into: hers, amGuest: true)
         XCTAssertEqual(m.dives.first?.parts.first { $0.diverID == maria.id }?.maxDepth, 18)
