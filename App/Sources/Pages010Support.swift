@@ -117,7 +117,7 @@ struct Pages010Thumbs: View {
                 .frame(width: 52, height: 70)
                 .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(n == page ? Tint.marigold.color : Look.line, lineWidth: n == page ? 3 : 1))
                 .overlay(alignment: .topTrailing) {
-                    if marked.contains(n) { Image(sign: "bookmark.fill").font(.caption).foregroundStyle(Tint.rose.color).padding(2) }
+                    if marked.contains(n) { Image(sign: "bookmark.fill").font(.caption).foregroundStyle(Tint.paper.color).padding(2) }
                 }
             Text(verbatim: "\(n)").font(.caption2.weight(n == page ? .bold : .regular)).foregroundStyle(n == page ? Tint.marigold.color : Look.quiet)
         }

@@ -96,7 +96,7 @@ struct Pages010Panel: View {
                 if let s = ref.mapScale(page) {
                     let m = kit.hasLine ? Pages010Measure.metres(kit: kit, look: look, scale: s) : nil
                     Label(m.map { "Line: \(MapScale.text($0))" } ?? "Drag a line on the map. It shows metres.", systemImage: "ruler")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Tint.rose.color)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Tint.orange.color)
                         .accessibilityIdentifier("pages.measure.result")
                     Text("This map is \(MapScale.text(s)) wide (the scale you set).").font(.footnote).foregroundStyle(Look.quiet)
                     HStack(spacing: 8) {
@@ -104,7 +104,7 @@ struct Pages010Panel: View {
                         Button("Done") { kit.clearLine(); kit.mode = .none }.accessibilityIdentifier("pages.measure.done")
                     }.buttonStyle(SmallButtonStyle())
                 } else {
-                    Label("Measure needs this map's scale first.", systemImage: "ruler").font(.subheadline.weight(.semibold)).foregroundStyle(Tint.rose.color)
+                    Label("Measure needs this map's scale first.", systemImage: "ruler").font(.subheadline.weight(.semibold)).foregroundStyle(Tint.orange.color)
                     Text("Draw a line along the map's scale bar and type how long it is. You do this once for each map.").font(.footnote).foregroundStyle(Look.quiet)
                     HStack(spacing: 8) {
                         Button { kit.clearLine(); kit.mode = .setScale } label: { Label("Set the scale", systemImage: "ruler") }.accessibilityIdentifier("pages.measure.setScale")
@@ -112,14 +112,14 @@ struct Pages010Panel: View {
                     }.buttonStyle(SmallButtonStyle())
                 }
             }
-            .padding(8).background(Tint.rose.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
+            .padding(8).background(Tint.orange.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
         case .setScale:
             VStack(alignment: .leading, spacing: 6) {
-                Label("Set the scale", systemImage: "ruler").font(.subheadline.weight(.semibold)).foregroundStyle(Tint.rose.color)
+                Label("Set the scale", systemImage: "ruler").font(.subheadline.weight(.semibold)).foregroundStyle(Tint.orange.color)
                 Text("Drag a line along the map's scale bar. Then you say how many metres it is.").font(.footnote).foregroundStyle(Look.quiet)
                 Button("Cancel") { kit.clearLine(); kit.mode = ref.mapScale(page) == nil ? .none : .measure }.buttonStyle(SmallButtonStyle())
             }
-            .padding(8).background(Tint.rose.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
+            .padding(8).background(Tint.orange.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
         case .draw:
             VStack(alignment: .leading, spacing: 6) {
                 Label("Write on the page", systemImage: "pencil.tip").font(.subheadline.weight(.semibold)).foregroundStyle(Tint.magenta.color)
@@ -178,7 +178,7 @@ struct Pages010BookmarksSheet: View {
                         HStack(spacing: 8) {
                             Button { page = b.page; dismiss() } label: {
                                 HStack(spacing: 8) {
-                                    Image(sign: "bookmark.fill").foregroundStyle(Tint.rose.color)
+                                    Image(sign: "bookmark.fill").foregroundStyle(Tint.paper.color)
                                     Text(verbatim: b.name.isEmpty ? "Page \(b.page)" : "Page \(b.page) · \(b.name)").font(.subheadline.weight(.semibold))
                                     Spacer(minLength: 0)
                                 }

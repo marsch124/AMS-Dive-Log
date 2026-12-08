@@ -105,16 +105,16 @@ struct Pages010Overlay: View {
             if let a = kit.lineA, let b = kit.lineB {
                 let pa = CGPoint(x: a.x * size.width, y: a.y * size.height), pb = CGPoint(x: b.x * size.width, y: b.y * size.height)
                 Path { p in p.move(to: pa); p.addLine(to: pb) }
-                    .stroke(Tint.rose.color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .stroke(Tint.orange.color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .allowsHitTesting(false)
                 ForEach([pa, pb].indices, id: \.self) { i in
-                    Circle().fill(.white).frame(width: 12, height: 12).overlay(Circle().strokeBorder(Tint.rose.color, lineWidth: 3))
+                    Circle().fill(.white).frame(width: 12, height: 12).overlay(Circle().strokeBorder(Tint.orange.color, lineWidth: 3))
                         .position([pa, pb][i]).allowsHitTesting(false)
                 }
                 if kit.mode == .measure, let text = metresText() {
                     Text(verbatim: text).font(.subheadline.weight(.bold)).foregroundStyle(.white)
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Tint.rose.color.opacity(0.9), in: Capsule())
+                        .background(Tint.orange.color.opacity(0.9), in: Capsule())
                         .position(x: (pa.x + pb.x) / 2, y: max(14, (pa.y + pb.y) / 2 - 18))
                         .allowsHitTesting(false)
                 }
