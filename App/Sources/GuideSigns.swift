@@ -93,8 +93,11 @@ struct GuideSigns: View {
             GuideSign(meaning: "A marigold frame round a small page picture: the page you are on. A tap on another picture jumps to that page.") {
                 RoundedRectangle(cornerRadius: 4).strokeBorder(Tint.marigold.color, lineWidth: 3).frame(width: 22, height: 28)
             }
-            GuideSign(meaning: "A rose bookmark on a page picture: a page you bookmarked.") {
-                Image(systemName: "bookmark.fill").foregroundStyle(Tint.rose.color)
+            GuideSign(meaning: "An orange line with two dots on a map: a line you are measuring; its metres are written on it.") {
+                Image(systemName: "ruler").foregroundStyle(Tint.orange.color)
+            }
+            GuideSign(meaning: "A paper-coloured bookmark on a page picture: a page you bookmarked.") {
+                Image(systemName: "bookmark.fill").foregroundStyle(Tint.paper.color)
             }
             GuideSign(meaning: "A scope (a circle with cross hairs) on the old-logbook desk: \"Follow the dive being typed\" finds the dive number on the scan and zooms to it.") {
                 Image(systemName: "scope")

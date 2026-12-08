@@ -213,7 +213,7 @@ Stored fields (all added, older copies keep them): `Dive.checklist` [ChecklistIt
 ### Books and maps (`Pages010*`, `Books010Scan`)
 - A (photos and image maps): they open in the same reader as a PDF, with the page tools; the look is `FileRef.pageLooks["1"]`. A map pin is converted with `PageLook.shownPoint`/`originalPoint`; a pin outside the cut is hidden on the map and stays in the list.
 - B "Same for all pages" (only with more than one page): dialog "All N pages", toast with Undo.
-- 1 Page pictures: a COLUMN beside the page on Mac and iPad, a ROW under it on iPhone. The current page has a marigold frame, a bookmarked page a rose bookmark mark; a tap jumps. Pictures are made lazily; the cache holds 500.
+- 1 Page pictures: a COLUMN beside the page on Mac and iPad, a ROW under it on iPhone. The current page has a marigold frame, a bookmarked page a paper-coloured bookmark mark; a tap jumps. Pictures are made lazily; the cache holds 500.
 - 2 Bookmarks: "Bookmark" (optional name by alert) / "Bookmarked" (a tap removes); "Bookmarks · n" list with jump and Remove. Stored in `FileRef.bookmarks`.
 - 3 "Find a word": up to 200 hits shown "Page 41 · ..."; a scan with no text: "This book has no readable text yet".
 - 4 "Measure": "Measure needs this map's scale first" + "Set the scale" (drag along the scale bar, type metres; `mapScales`); then "Line: 42 m" and "Change the scale". Only in the reader and the book box, not on a project's map card.
@@ -266,5 +266,5 @@ Stored fields (all added, older copies keep them): `Dive.checklist` [ChecklistIt
 - Help text on the Import card: "From Shearwater Cloud (Teric, Perdix, Petrel): open the dive log, select the dives, choose Export, then UDDF, XML or CSV, and add the file here. The database (.db) file is not read." New Shearwater XML reader (feet and °F, several dives). The CSV reader reads the two lines above the header and more column names. A date that could be month/day reads month first and says "Check the day." An unreadable file: "This file could not be read. Send it to the developer so the reader can learn it." None of this has been checked against a real file.
 
 ### Marks and texts
-- New marks: see "Maps, pages and plans" in Signs. Colours: bookmark and measure rose, notes magenta, page frame marigold.
+- New marks: see "Maps, pages and plans" in Signs. Colours: bookmark paper, measure orange (rose stays only for project map pins and the place-a-dive frame), notes magenta, page frame marigold.
 - Not done: "More maps" pictures have no look until opened; measure and notes are not on a project's map card.

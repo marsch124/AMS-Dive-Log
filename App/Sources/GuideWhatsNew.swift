@@ -9,7 +9,7 @@ enum WhatsNewList {
         WhatsNewVersion(number: "0.10", date: "8 December 2026", groups: [
             WhatsNewGroup(title: "New", lines: [
                 "Books and maps: a row or column of small page pictures sits beside or under the page of a scanned book, a photo or a map. The page you are on has a marigold frame. A tap on a picture jumps to that page. Before, you could only go page by page.",
-                "Books and maps: \"Bookmark\" marks a page, with a name if you like. Marked pages show a rose bookmark in the pictures, and \"Bookmarks · n\" lists them. A tap jumps there, \"Remove\" lets one go.",
+                "Books and maps: \"Bookmark\" marks a page, with a name if you like. Marked pages show a paper-coloured bookmark in the pictures, and \"Bookmarks · n\" lists them. A tap jumps there, \"Remove\" lets one go.",
                 "Books and maps: \"Find a word\" searches the words of a book (up to 200 hits, for example \"Page 41\"). A scanned book with no readable text says \"This book has no readable text yet\".",
                 "Books and maps: \"Measure\" gives the length of a line on a map. First \"Set the scale\": drag along the scale bar and type how many metres it is. Then a line shows, for example, \"Line: 42 m\".",
                 "Books and maps: \"Write notes\" (iPhone and iPad, finger or pencil) draws your own notes on a page. \"Show my notes\" and \"Hide my notes\" switch them, \"Clear my notes on this page\" wipes them. The Mac shows and clears them. The scan itself never changes.",
