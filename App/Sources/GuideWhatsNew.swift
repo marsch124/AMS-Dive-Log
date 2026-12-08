@@ -16,6 +16,7 @@ enum WhatsNewList {
             WhatsNewGroup(title: "How it works", lines: [
                 "Every guide picture now has numbered circles that match its lines.",
                 "The widget part has its own picture.",
+                "The \"More ways to log\" part lost its picture: it showed the logbook list instead. A real one comes later.",
             ]),
             WhatsNewGroup(title: "Your logbook (data, brought in with an import file)", lines: [
                 "133 joined dives got the partner's own logbook page.",

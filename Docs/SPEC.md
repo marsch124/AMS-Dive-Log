@@ -164,7 +164,7 @@ Command-N Log a Scuba Dive; Shift-Command-N Log a Freediving Session; Shift-Comm
 Small: one button. Medium: two buttons ("Log a dive", "Log freediving"). Lock screen: circular and rectangular. A tap opens `amsdivelog://log/scuba` or `.../free`.
 
 ## 15. How it works and What's new
-`GuideView` (parts in `GuideParts.swift`; a part's picture is the asset `guide-<key>`, shown only when it exists; numbered circles come from one table `GuideCircles.table`; "Signs in this app" in `GuideSigns.swift`) and `WhatsNewView` (`GuideWhatsNew.swift`, newest first). Every picture has numbered circles, one per line of its part. Picture keys: board, widget, logdive, logmore, scubalist, divepage, books, free, bests, highlights, sites, life, people, trips, certificates, career, equipment, planning, due, numbers, print, medical, import, settings.
+`GuideView` (parts in `GuideParts.swift`; a part's picture is the asset `guide-<key>`, shown only when it exists; numbered circles come from one table `GuideCircles.table`; "Signs in this app" in `GuideSigns.swift`) and `WhatsNewView` (`GuideWhatsNew.swift`, newest first). Every picture has numbered circles on the lines it can show (pointable lines first; the rest unnumbered below). "logmore" has no picture yet (the old one was a copy of the list). Picture keys: board, widget, logdive, logmore, scubalist, divepage, books, free, bests, highlights, sites, life, people, trips, certificates, career, equipment, planning, due, numbers, print, medical, import, settings.
 
 ## 16. NOT built yet (where the code does less than the owner's picks ask)
 1. No way to mark a hand-typed, hard-to-read value "to check" in the dive editor or on the old-books desk; "to check" is set only by wet-notes reading and by computer import.
