@@ -78,6 +78,10 @@ enum GuideParts {
             "Two big buttons at the bottom: Log a dive (royal blue) and Log freediving (pink).",
             "Behind the cards every page has a faint picture of deep water, with sunlight patterns, a shimmering surface and a few small bubbles; the cards stay solid, and the forms where you change something keep the plain deep blue.",
             "The \"Projects\" tile shows how many projects you have and how many of your dives are on their maps, and the project you dived last with its year (\"Last: Box Ek \u{00B7} 2016\"); a tap opens Highlights.",
+            "The search box at the top finds dives, sites, people and sea life, grouped (Command-F on the Mac).",
+            "\"To check\" counts the dives with a guess to look at; a tap starts \"Check one after another\".",
+            "\"On this day\" now says for example \"3 dives · 1994, 2003, 2015\"; a tap lists them.",
+            "In January \"Your 2026 in review\" shows; \"To check\", \"Year in review\" and \"On this day\" can be hidden in Settings.",
         ]),
         GuidePart(key: "logdive", title: "Logging a scuba dive", symbol: "square.and.pencil", lines: [
             "Press Log a dive (royal blue). A new dive starts from your last dive in the same water.",
@@ -90,6 +94,7 @@ enum GuideParts {
             "Pick a quick gas (Air, EAN32, EAN36, EAN40, EAN50, Oxygen, Tx 21/35, Tx 18/45, Tx 10/70) or type the mix.",
             "Calculated lines (MOD, pO2, END, air use, OTU) carry the mark \"calculated\".",
             "Only the air use can be typed over by hand.",
+            "\"Same as the last dive\" under \"The dive\" copies site, trip, water, buddies, gas, suit and weights; Undo takes it back.",
         ]),
         GuidePart(key: "logmore", title: "More ways to log", symbol: "camera", lines: [
             "Photo of wet notes: the phone reads the page and fills only empty fields; each is marked \"To check\".",
@@ -115,6 +120,11 @@ enum GuideParts {
             "Sea life: \"First seen on this dive\" lists what you saw here for the first time.",
             "A star explains itself: \"Why this dive has a star\".",
             "The completeness card says what is still missing, \"To check\" lists best guesses, and \"Let your buddy sign\" takes a signature or comment.",
+            "With no computer file, \"Drawn profile\" shows a blue shape and says \"Drawn from max depth and time – not measured\".",
+            "\"Surface interval\" says how long after the dive before; a tap opens that dive.",
+            "\"Photos from this day\" offers the photos of your library; \"Add\" or \"Add all\".",
+            "\"Tick the pre-dive check for this dive\" copies your list; a tap ticks a line (\"3 of 5 ticked\").",
+            "In Conditions, \"Fill in weather and water from Open-Meteo\" fills only empty fields and carries the calculated mark.",
         ]),
         GuidePart(key: "books", title: "Old logbooks", symbol: "books.vertical", lines: [
             "Add a scanned logbook: a PDF (on the Mac you can also drop the file on the page).",
@@ -125,6 +135,15 @@ enum GuideParts {
             "\"Mark page done\" ticks the page (Option-Command-Return); \"Next page not done\" jumps ahead (Option-Command-down arrow).",
             "Typing: the scanned page stands above the form (at the left on wide screens); a new dive on the next page keeps day, place, trip, ticks, buddies and gases, and its number goes on by one.",
             "To check lists the dives that still need a look.",
+            "A row of page pictures stands under the page (a column beside it on the Mac and iPad); the page you are on has a marigold frame; a tap jumps.",
+            "\"Bookmark\" marks a page (a rose mark); \"Bookmarks\" lists them.",
+            "\"Find a word\" searches the book text; a scan with no text says so.",
+            "\"Measure\" needs \"Set the scale\" once; then a line gives metres.",
+            "\"Write notes\" (iPhone and iPad) draws on the page; the scan never changes.",
+            "\"Clean scan\" brightens a faint scan; \"Side by side\" shows two pages.",
+            "\"Read from the scan\" suggests day and depth in amber; \"Use\" fills only empty fields.",
+            "\"Follow the dive being typed\" zooms to the dive number you type.",
+            "\"Check one after another\" walks through the dives to check: Checked, Next, Change this dive.",
         ]),
         GuidePart(key: "free", title: "Freediving", symbol: "figure.pool.swim", lines: [
             "Four buttons: Sessions, Personal bests, Competitions and Training plans.",
@@ -134,6 +153,7 @@ enum GuideParts {
             "Readiness holds four marks from 1 to 5 and a note.",
             "Each dive of a session has a discipline, a value, quick marks, the first contractions, an event and a note.",
             "\"Not clean\" marks a dive; a blackout or loss of motor control is a private fact and makes one calm reminder to look back, by default the next day.",
+            "Plans has \"Breath-hold tables (CO2 and O2)\": dry training only, lying down, with someone near; a clock says Breathe or Hold.",
         ]),
         GuidePart(key: "bests", title: "Personal bests and plans", symbol: "trophy", lines: [
             "Personal bests come in three lists: every dive, clean training and competition (only starts with a white card and a result above zero).",
@@ -141,6 +161,7 @@ enum GuideParts {
             "Clean training: the same, without the dives marked \"Not clean\".",
             "A training plan has weeks and days; each day has a Done chip.",
             "\"Log this session\" opens a session filled from the plan and marks the day done once saved; Cancel removes the draft.",
+            "\"Best over time\" is a step chart for each discipline.",
         ]),
         GuidePart(key: "highlights", title: "Highlights", symbol: "sparkles", lines: [
             "Highlights are the stories of your diving: a trip, a record, a course, an expedition.",
@@ -159,16 +180,25 @@ enum GuideParts {
             "Zoom with a pinch or with \"Zoom in\", \"Zoom out\" and \"Fit\"; drag to move around when zoomed.",
             "Drag the grip under the page box to make it taller or lower; this device remembers the height.",
             "The turn, the cut and the light are kept for each page and show on every device; the scanned file never changes, and \"Read it big\" shows the same.",
+            "\"Timeline\" lists the story oldest first: journal coral, dive royal, map sky, book paper.",
+            "\"Make a booklet\" makes an A4 PDF to share or save.",
+            "\"Survey\" gives total penetration, deepest and stations; \"Team\" lists people with roles.",
+            "\"Photo wall\" shows all photos of a site or trip; a tap opens one big.",
         ]),
         GuidePart(key: "sites", title: "Dive sites", symbol: "mappin.and.ellipse", lines: [
             "List or Map: on the map each pin has the colour of the water of that site.",
             "A site has a name, a country, a kind (shore, boat, pool, quarry, mine, cave, lake or wreck) and notes.",
             "A site's page shows your dives there and can be printed.",
+            "\"Months dived here\" and \"Water temperatures\" show the year of the site.",
+            "\"Take the position from a photo\" uses the GPS of photos from dives there.",
+            "\"Plan a dive here\" works out gas, no-stop time and stops; check it with your own computer or tables.",
         ]),
         GuidePart(key: "life", title: "Sea life", symbol: "fish", lines: [
             "A list of every species you have written down, with search and a sort.",
             "Groups: fish, rays and sharks, reptiles, mammals, invertebrates, corals and plants, other.",
             "A dive page says which species you saw there for the first time.",
+            "In a photo, \"Sea life\" tags species; they join the dive's sea life.",
+            "A species shows your first tagged photo and \"Photos of it\".",
         ]),
         GuidePart(key: "people", title: "People", symbol: "person.2", lines: [
             "Buddies, guides, instructors, students and centres in one list, grouped by role.",
@@ -178,6 +208,8 @@ enum GuideParts {
         GuidePart(key: "trips", title: "Trips", symbol: "airplane", lines: [
             "A trip has a first and a last day.",
             "\"Add the dives between these days\" puts your dives of those days into the trip.",
+            "\"Emergency card\" holds the local number, nearest chamber, DAN line and hospital; Call buttons on the iPhone.",
+            "A switch puts the card on the Lock Screen during the trip.",
         ]),
         GuidePart(key: "certificates", title: "Certificates", symbol: "rosette", lines: [
             "Papers are grouped in four ladders: Diver levels, Professional levels, Technical and Freediving.",
@@ -207,6 +239,7 @@ enum GuideParts {
             "\"Log this dive\" turns a plan into a dive.",
             "Gas need is air use times bar times minutes, with the ascent at 9 metres a minute and stops at their own pressure; no reserve is added.",
             "Change on the gas plan: \"Write the calculation into the note\" copies the figures into the plan.",
+            "\"Plan a dive here\" on a site page ends in \"Save as a plan\"; figures carry the calculated mark.",
         ]),
         GuidePart(key: "due", title: "Due soon", symbol: "bell", lines: [
             "Three groups: Overdue (before today), Next 60 days, Later.",
@@ -221,22 +254,29 @@ enum GuideParts {
             "Records: deepest, longest, coldest water, warmest water.",
             "Depth bands: 0 to 10, 10 to 20, 20 to 30, 30 to 40, 40 to 60, 60 and deeper (the lower end belongs to the band).",
             "Top lists are numbered 1, 2, 3: top 8 sites, top 6 countries, top 6 buddies.",
+            "\"World map\" shows a square per site, coloured by the decade of your first dive there.",
+            "\"Air use over the years\" and \"Hours under water\" (scuba and freediving apart).",
+            "\"Year in review\" sums up a year; pick the year with its chip.",
         ]),
         GuidePart(key: "print", title: "Print or share", symbol: "printer", lines: [
             "A dive, a highlight, a site, certificates and the instructor record each have a Print or share button.",
             "Two looks: \"Logbook page\" and \"Plain\".",
             "The paper is A4 with dark ink on white.",
             "Share makes a PDF; Print sends it to a printer.",
+            "\"Classic page for this dive\" has a framed Signature box with your buddy's drawn signature.",
         ]),
         GuidePart(key: "medical", title: "Medical and emergency", symbol: "cross.case", lines: [
             "The emergency card is always open: numbers you can call with one tap.",
             "The medical notes are locked with the device's own unlock (face, finger or code); they lock again when the app leaves the front, and a device without any lock opens them with a note saying so.",
+            "The Lock Screen widget \"Emergency card\" shows the trip's numbers on trip days only.",
         ]),
         GuidePart(key: "import", title: "Import", symbol: "square.and.arrow.down", lines: [
             "Files to import: record files in the app's own format, from the Import folder or chosen by you; each record is new, updated, the same, kept (you changed it here) or skipped.",
             "Dive computer files (UDDF and Shearwater CSV) are matched to a dive by day and start time within 30 minutes.",
             "AMS Apnea sessions come in as static sessions with their holds; a second import adds nothing.",
             "Earlier imports lists every import that was done.",
+            "Shearwater Cloud: export UDDF, XML or CSV and add the file; the .db file is not read.",
+            "A date that could be month or day reads month first and says \"Check the day.\".",
         ]),
         GuidePart(key: "settings", title: "Settings and safety copies", symbol: "gearshape", lines: [
             "The two divers: who you are, and who the other diver is.",
@@ -247,6 +287,10 @@ enum GuideParts {
             "The change log lists who changed what and when.",
             "The board: hide the tiles you do not use.",
             "Bring in and help: Import, How it works (from here it opens at the top), What's new and the version number. \"How it works\" at the top of every part opens this guide at that part.",
+            "\"The board\" can also hide \"To check\", \"Year in review\" and \"On this day\".",
+            "\"Share with <partner>\": a shared iCloud folder; her dives come in, yours go out; \"Share now\"; \"Stop sharing here\".",
+            "\"Remind me once a month to make a copy\" reminds 30 days after the last copy.",
+            "\"Fill in weather for older dives\" fills weather and water for old dives; it never overwrites.",
         ]),
         GuidePart(key: "keys", title: "The keys on the Mac", symbol: "command", lines: [
             "Command-N: log a scuba dive. Shift-Command-N: log a freediving session.",
@@ -261,6 +305,7 @@ enum GuideParts {
             "Small: one button. Medium: two buttons, Log a dive and Log freediving.",
             "The lock screen has a round and a wide version.",
             "A tap opens the form for a new dive at once.",
+            "The Lock Screen also has the widget \"Emergency card\" (touch and hold the Lock Screen to add it).",
         ]),
     ]
 }

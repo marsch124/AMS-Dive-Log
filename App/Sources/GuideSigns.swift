@@ -81,6 +81,43 @@ struct GuideSigns: View {
             }
         }
         Card {
+            TintedHeading(title: "Maps, pages and plans", symbol: "map.fill", tint: .sky)
+            GuideSign(meaning: "A coloured square on the world map in Numbers: a site with a position. The colour is the decade of your first dive there: 1970s marigold, 1980s amber, 1990s coral, 2000s magenta, 2010s violet, 2020s royal.") {
+                HStack(spacing: 3) {
+                    ForEach([Tint.marigold, .amber, .coral, .magenta, .violet, .royal], id: \.self) { RoundedRectangle(cornerRadius: 2).fill($0.color).frame(width: 12, height: 12) }
+                }
+            }
+            GuideSign(meaning: "A filled blue shape with the words \"Drawn from max depth and time \u{2013} not measured\": a profile the app drew because there is no computer file. It is not a measurement.") {
+                RoundedRectangle(cornerRadius: 4).fill(Tint.royal.color.opacity(0.55)).overlay(RoundedRectangle(cornerRadius: 4).stroke(Tint.royal.color, lineWidth: 1.5)).frame(width: 40, height: 22)
+            }
+            GuideSign(meaning: "A marigold frame round a small page picture: the page you are on. A tap on another picture jumps to that page.") {
+                RoundedRectangle(cornerRadius: 4).strokeBorder(Tint.marigold.color, lineWidth: 3).frame(width: 22, height: 28)
+            }
+            GuideSign(meaning: "A rose bookmark on a page picture: a page you bookmarked.") {
+                Image(systemName: "bookmark.fill").foregroundStyle(Tint.rose.color)
+            }
+            GuideSign(meaning: "A scope (a circle with cross hairs) on the old-logbook desk: \"Follow the dive being typed\" finds the dive number on the scan and zooms to it.") {
+                Image(systemName: "scope")
+            }
+            GuideSign(meaning: "\"Read from the scan\" in amber: a guess from the scan that you still have to look at. \"Use\" fills only empty fields.") {
+                ToCheckMark()
+            }
+            GuideSign(meaning: "The calculated mark beside a planned gas, a no-stop time or fetched weather: the app worked it out or fetched it; check it with your own computer or tables.") {
+                CalculatedMark()
+            }
+            GuideSign(meaning: "A cross on the emergency card (trip page and Lock Screen widget): the numbers to call, filled in before you need them.") {
+                Image(systemName: "cross.case.fill")
+            }
+            GuideSign(meaning: "Ticked and empty squares on the pre-dive check: ticked is done, empty is not yet (the same as every checklist).") {
+                HStack(spacing: 6) { Image(systemName: "checkmark.square.fill"); Image(systemName: "square") }
+            }
+            GuideSign(meaning: "Timeline of a project: journal coral, dive royal, map sky, book paper. Each kind has its own colour, oldest first.") {
+                HStack(spacing: 3) {
+                    ForEach([Tint.coral, .royal, .sky, .paper], id: \.self) { Circle().fill($0.color).frame(width: 12, height: 12) }
+                }
+            }
+        }
+        Card {
             TintedHeading(title: "Buttons and handles", symbol: "hand.tap.fill", tint: .pink)
             GuideSign(meaning: "The full-colour button is the main thing to do on a page, in the colour of its part.") {
                 Button("Save") {}.buttonStyle(MainButtonStyle()).frame(width: 100)

@@ -195,7 +195,7 @@ How it works button (0.5.2): every part screen except Settings has `GuideButton`
 `GuideView` (parts in `GuideParts.swift`; a part's picture is the asset `guide-<key>`, shown only when it exists; numbered circles come from one table `GuideCircles.table`; "Signs in this app" in `GuideSigns.swift`) and `WhatsNewView` (`GuideWhatsNew.swift`, newest first). Every line of a part with a picture has its own numbered circle (table check: number of circles = number of lines). When one picture cannot show every line, a second asset `guide-<key>-2` stands beside the first (`GuideImages.shots`, `GuidePictures`); its circles sit in the table under "<key>-2" and number on from the first picture. A tap on a picture opens that picture bigger (`GuideViewer`). Second pictures: logdive, divepage, books, free, bests, equipment, planning, due, numbers, settings. "logmore" shows the Photos and sketches card and the Star and more card of the Change dive form. Pictures are taken with sample data (invented values) through `-uiTesting -sample -open:<part> -show:<key>`; circles sit beside the thing they point at, never on its words. The board part has eight lines (the eighth, 0.7: the Projects tile), the highlights part sixteen lines (0.6; its pin line was reworded in 0.7; 0.9 added six lines about the book tools AFTER the numbered ones, so the circles 1 to 10 stay right; the six new lines have no circle). The dive page part says "first three photos" since 0.9. Since 0.7 all guide pictures show the faint water background (0.6 only the Highlights ones). Picture keys (second pictures add "-2"): board, widget, logdive, logmore, scubalist, divepage, books, free, bests, highlights, sites, life, people, trips, certificates, career, equipment, planning, due, numbers, print, medical, import, settings.
 
 ## 16. NOT built yet (where the code does less than the owner's picks ask)
-1. No way to mark a hand-typed, hard-to-read value "to check" in the dive editor or on the old-books desk; "to check" is set only by wet-notes reading and by computer import.
+1. (0.10: "Read from the scan" adds guesses on the old-books desk, but a hand-typed value still cannot be marked.) No way to mark a hand-typed, hard-to-read value "to check" in the dive editor or on the old-books desk; "to check" is set only by wet-notes reading and by computer import.
 2. Printing a whole year or the whole logbook as a book has rules (`PrintPlan.year`, `.logbook`) but no button opens them. Freediving sessions cannot be printed.
 3. Only air use can be typed over by hand. MOD, pO2, END, OTU and equipment next days are calculated only. Competition points can be changed by hand.
 4. The emergency card is reachable from a dive page only inside the "Unwell after the dive" card, not on every dive page.
@@ -205,3 +205,66 @@ How it works button (0.5.2): every part screen except Settings has `GuideButton`
 8. The medical lock covers the notes only; the setting `lockMedical` in the model is unused.
 9. The All keys window text says Command with the arrows for scan pages; the code uses Option-Command. The free list also binds Command-N to "Log a session", which clashes with the menu's Command-N.
 10. The widget is embedded for iPhone and iPad.
+11. 0.10: the booklet PDF and the Shearwater readers have not been checked on real files. The drawn profile, weather and plan figures are calculated or fetched, never measured. Photos do not travel in sharing. Tile hiding does not cover the other tiles. Marking a hand-typed value "to check" (item 1 above) is still missing; "Read from the scan" only marks its own guesses.
+
+## 17. Version 0.10
+Stored fields (all added, older copies keep them): `Dive.checklist` [ChecklistItem], `Dive.fetched` [String]; `Highlight.survey` [SurveyStation], `Highlight.team` [TeamMember]; `Trip.emergency` (TripEmergency); `FileRef.bookmarks` [page: name], `FileRef.pageNotes` [page: drawing file id], `FileRef.mapScales` [page: metres across the full unturned page width], `FileRef.speciesIDs`, `FileRef.pageLooks["1"]` (the look of a photo or image map); `AppSettings.copyReminderOff`, `AppSettings.emergencyOnLockScreen`. The file `format` is raised for them.
+
+### Books and maps (`Pages010*`, `Books010Scan`)
+- A (photos and image maps): they open in the same reader as a PDF, with the page tools; the look is `FileRef.pageLooks["1"]`. A map pin is converted with `PageLook.shownPoint`/`originalPoint`; a pin outside the cut is hidden on the map and stays in the list.
+- B "Same for all pages" (only with more than one page): dialog "All N pages", toast with Undo.
+- 1 Page pictures: a COLUMN beside the page on Mac and iPad, a ROW under it on iPhone. The current page has a marigold frame, a bookmarked page a rose bookmark mark; a tap jumps. Pictures are made lazily; the cache holds 500.
+- 2 Bookmarks: "Bookmark" (optional name by alert) / "Bookmarked" (a tap removes); "Bookmarks · n" list with jump and Remove. Stored in `FileRef.bookmarks`.
+- 3 "Find a word": up to 200 hits shown "Page 41 · ..."; a scan with no text: "This book has no readable text yet".
+- 4 "Measure": "Measure needs this map's scale first" + "Set the scale" (drag along the scale bar, type metres; `mapScales`); then "Line: 42 m" and "Change the scale". Only in the reader and the book box, not on a project's map card.
+- 5 Notes: "Write notes" (PencilKit, iPhone and iPad: Pen, Eraser, Clear, Cancel, Save notes), "Show my notes" / "Hide my notes", "Clear my notes on this page". The Mac shows and clears only. Stored as a drawing file (`pageNotes`); the scan is never changed. Colour magenta.
+- 6 "Clean scan": brightness 0, contrast 2.3 in the page look.
+- 7 "Side by side": two panes, each with its own file, page and zoom; stacked on the iPhone.
+- 42 "Follow the dive being typed" (switch on the old-logbook desk): reads the scan on the device, finds the typed dive number and zooms to it; says when it cannot read it.
+- 43 "Read from the scan": for example "13 Jun 1994 · 32.5 m", amber (a guess); "Use" fills only empty fields.
+- 44 "Check one after another" ("n to check", in Old logbooks and on the board tile "To check"): "12 of 327", the dive, its scan page and the buttons Checked, Next, Change this dive. Id `Numbers010CheckWalk`.
+
+### Dives (`Numbers010Dive`, `Story010DayPhotos`, `Safety010`, `Imports010Weather`)
+- 8 Drawn profile: a card when the dive has no computer file; filled blue shape with a solid outline; words "Drawn from max depth and time – not measured"; deeper than 10 m a 3 minute stop at 5 m is drawn and the note says so. Nothing is stored.
+- 10 "Same as the last dive" (new-dive form, under "The dive"): site, trip, water, buddies, gas (end pressure empty), suit, weights; Undo.
+- 11 Surface interval: dive page "Surface interval 1 h 12 min after dive 1 203" (a tap opens it); list row "1 h 12 min since dive 1 203". Only for dives with a full day; partial days give no line.
+- 16 "Photos from this day: N in your library" (and "near the dive time" within 3 hours); "Add", "Add all N". The first button "Look for photos from this day" asks Photos access; if refused, the card is hidden. A taken photo is a `FileRef` named `photos:<id>` (that is how it is not added twice). Photos added from Photos keep their GPS position and day (0.10 change; before, `Pictures.jpeg(from:)` dropped them).
+- 37 "Pre-dive check": "Tick the pre-dive check for this dive" copies the "On site before" list of the plan (or 5 standard lines) into `Dive.checklist`; a tap ticks; "3 of 5 ticked".
+- 48 Print: the single-dive look "Classic page for this dive" with a framed Signature box; the buddy's signature is drawn in.
+- 14 Weather and water: on a dive with a full day and a site with a position, the Conditions button "Fill in weather and water from Open-Meteo" fills ONLY empty water temperature, air temperature and weather words ("Partly cloudy, wind 4 m/s"). Air, weather and wind come from the archive (since 1940) at the dive hour or midday; sea temperature from the marine API (ERA5-Ocean, since 1940). Lakes and the like: "No water temperature for lakes." The filled fields are listed in `Dive.fetched`; a line under Conditions carries the calculated mark and "water, air, weather from Open-Meteo". Editing a field removes it from `fetched`. Settings card "Weather for older dives" with "Fill in weather for older dives": "212 of 1 136", Stop, end line "Filled in 812 dives, 324 had no data"; about 1 request a second; never overwrites. The Mac app has the network entitlement for this.
+
+### Numbers and board (`Numbers010*`)
+- 9 Board tile "On this day": "3 dives · 1994, 2003, 2015" (full dates only; partial days are left out); a tap lists them. Before: "On this day · 1994" for one dive.
+- 12 "Air use over the years": one dot per year, the median.
+- 19 "World map" (and full screen): a square per site with a position; colour by decade of the first dive there: 1970s marigold, 1980s amber, 1990s coral, 2000s magenta, 2010s violet, 2020s royal; legend "1990s · 12 sites"; a tap gives name and count, then opens the site.
+- 20 Site: "Months dived here" (12 bars) and "Water temperatures" (low to high per month).
+- 29 Personal bests "Best over time": a step chart per discipline from the clean training bests.
+- 38 "Year in review": year chips; dives, hours, deepest, longest, new sites, countries, buddies, sea life firsts, sessions, best photo. In January the board tile "Your 2026 in review".
+- 40 "Hours under water": scuba and freediving apart; total and per decade; dry sessions left out.
+- 46 Search box at the top of the board (Command-F, board only); grouped results; a sea life hit opens the Sea life list.
+- Board tiles "To check" (`checkWalk`), "Year in review" (`yearReview`) and "On this day" (`onThisDay`) can be hidden in Settings › The board (with Projects).
+
+### Sites, trips, sea life, projects (`Story010*`)
+- 17 "Photo wall · N photos" on site and trip pages; a tap opens big.
+- 18 Photo viewer "Sea life (n)" opens "Sea life on this photo" (Cancel/Save, chips, add a new name); the names are added to the dive's sea life with the toast "Added to the dive's sea life: ...". `FileRef.speciesIDs`. The life list shows the first tagged photo and "Photos of it · n".
+- 21 Site "Position" card "Take the position from a photo" (photos of dives there with GPS) with Undo; also in the site form.
+- 22 "Timeline" on a project: oldest first; journal coral, dive royal, map sky, book paper.
+- 23 "Booklet": "Make a booklet" → "Share or save the booklet": A4 PDF, "Ready: N pages"; cover, story, map, photos (2 a page, the first 40), dives table, journal. On every highlight. Not yet looked at as a printed result.
+- 24 "Survey": total penetration, deepest, stations, table with running totals; "Add the survey" / "Change the survey"; drag to arrange. `Highlight.survey`.
+- 25 "Team": a contact or typed name plus a role (Lead, Surveyor, Support diver, Safety diver, Photographer, Video, Boat, Land support, or own). `Highlight.team`. Colours: survey orange, team violet, booklet marigold.
+
+### Freediving, safety and planning
+- 30 Freediving › Plans "Breath-hold tables (CO2 and O2)". Text: "Dry training only — Lying down, on land, with someone near. Never in water." CO2: hold = half the best static, rests 2:00 down to 0:15. O2: rest 2:00, hold 40 % up to 80 %. Timer "Breathe"/"Hold", "I breathed", "Start the hold now", Stop; at the end "Save as a dry training session".
+- 35 Site "Plan a dive here": depth, bottom time, O2 and He %, gradient factors (30/70, 40/85, 50/80, 100/100), air use, cylinder; gives the gas name, "Maximum depth of the gas" (at 1.4 and 1.6), no-stop time, way up, stops, litres and bar. Amber warning when deeper than the MOD. Calculated mark + "Bühlmann ZH-L16C ... Check it with your own computer or tables." "Save as a plan" makes a planned dive in Planning.
+- 36 Trip "Emergency card" (Fill in / Change): local emergency number, nearest chamber and phone, DAN line, hospital, notes (`Trip.emergency`); Call buttons on the iPhone. Switch "Show on the Lock Screen during the trip" (`emergencyOnLockScreen`). Widget "Emergency card" (accessoryRectangular) shows only on trip days, otherwise "No trip today"; a tap opens the trip; the data goes through the app's keychain group.
+- 49 Settings › Safety copies: "Last copy 3 Dec 2026 (5 days ago)"; switch "Remind me once a month to make a copy" (on by default; `copyReminderOff`); a notice 30 days after the last copy at 10:00; permission is asked only when the switch is turned on; an amber line when over a month.
+
+### Sharing (28, `Share010`)
+- Settings card "Share with <partner>": make a folder in iCloud Drive, share it (Share › Collaborate, can make changes), "Choose the shared folder". On the partner's iPhone the welcome page has "Join a shared logbook". Her parts of shared dives and her own dives come in; his side goes out. It happens each time the app is opened and with "Share now". Photos do not travel; removals never travel. "Stop sharing here" ends it on this device.
+
+### Import (15)
+- Help text on the Import card: "From Shearwater Cloud (Teric, Perdix, Petrel): open the dive log, select the dives, choose Export, then UDDF, XML or CSV, and add the file here. The database (.db) file is not read." New Shearwater XML reader (feet and °F, several dives). The CSV reader reads the two lines above the header and more column names. A date that could be month/day reads month first and says "Check the day." An unreadable file: "This file could not be read. Send it to the developer so the reader can learn it." None of this has been checked against a real file.
+
+### Marks and texts
+- New marks: see "Maps, pages and plans" in Signs. Colours: bookmark and measure rose, notes magenta, page frame marigold.
+- Not done: "More maps" pictures have no look until opened; measure and notes are not on a project's map card.
