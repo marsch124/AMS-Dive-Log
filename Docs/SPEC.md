@@ -268,3 +268,7 @@ Stored fields (all added, older copies keep them): `Dive.checklist` [ChecklistIt
 ### Marks and texts
 - New marks: see "Maps, pages and plans" in Signs. Colours: bookmark paper, measure orange (rose stays only for project map pins and the place-a-dive frame), notes magenta, page frame marigold.
 - Not done: "More maps" pictures have no look until opened; measure and notes are not on a project's map card.
+
+## 18. Version 0.10.1 (9 Dec 2026): the All keys window fits every screen
+- AMS-Keys 1.1.3 (revision 74875a1): the page measures its room. 656 points or more = two columns as on the Mac; 440 up to 656 = two columns only if every line fits whole, else one; under 440 (every iPhone) = one column that scrolls when tall. Before (1.1.2) an iPhone showed it cut left and right. The Mac window is unchanged (iOS-only code in the package).
+- How it works › Keys line says two columns or one. No new mark or colour meaning, no new data rule, so no new test. Looked at on iPhone 17 Pro and iPad Pro 11, day and night. Data format unchanged (3).

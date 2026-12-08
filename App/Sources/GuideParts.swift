@@ -298,7 +298,7 @@ enum GuideParts {
             "Command-E: change this dive. Command-Return: save. Escape: cancel.",
             "Command-S: save in the form beside a scanned page.",
             "Option-Command with arrows and Return: move through the pages of an old logbook.",
-            "Shift-Command-?: the window with all keys.",
+            "Shift-Command-?: the window with all keys, in two columns when there is room and one under the other when there is not.",
         ]),
         GuidePart(key: "widget", title: "The Log a dive button", symbol: "rectangle.on.rectangle", lines: [
             "Add the Log a dive widget to the home screen of the iPhone.",
