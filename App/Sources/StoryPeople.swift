@@ -37,7 +37,7 @@ struct PersonBadge: View {
             if !contact.photoFileID.isEmpty {
                 FileThumb(id: contact.photoFileID, side: size).clipShape(Circle())
             } else if isPlace || contact.name.isEmpty {
-                Image(systemName: look.symbol).font(.system(size: size * 0.46, weight: .semibold)).foregroundStyle(look.tint.ink)
+                Image(sign: look.symbol).font(.system(size: size * 0.46, weight: .semibold)).foregroundStyle(look.tint.ink)
                     .frame(width: size, height: size).background(look.tint.color, in: Circle())
             } else {
                 Text(verbatim: PersonLook.initials(contact.name)).font(.system(size: size * 0.4, weight: .bold, design: .rounded)).foregroundStyle(look.tint.ink)

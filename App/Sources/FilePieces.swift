@@ -91,7 +91,7 @@ struct FileThumb: View {
             if let image {
                 if wholeCard { Image(decorative: image, scale: 1).resizable().scaledToFit() } else { Image(decorative: image, scale: 1).resizable().scaledToFill() }
             } else {
-                Image(systemName: symbol).font(.title3).foregroundStyle(Look.quiet)
+                Image(sign: symbol).font(.title3).foregroundStyle(Look.quiet)
             }
         }
         .frame(width: side, height: wholeCard ? side * 54 / 86 : side)
@@ -197,7 +197,7 @@ struct FileStrip: View {
         #endif
     }
     private func addLabel(_ word: String, _ symbol: String) -> some View {
-        VStack(spacing: 4) { Image(systemName: symbol); Text(word).font(.footnote) }
+        VStack(spacing: 4) { Image(sign: symbol); Text(word).font(.footnote) }
             .foregroundStyle(Look.text)
             .frame(width: 72, height: 72)
             .background(RoundedRectangle(cornerRadius: 8).stroke(Look.line, style: StrokeStyle(lineWidth: 1, dash: [4])))

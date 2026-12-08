@@ -17,7 +17,7 @@ struct WaterBadge: View {
     var size: CGFloat = 38
     var body: some View {
         let w = Water.of(water)
-        Image(systemName: FilledSymbol.of(w?.symbol ?? "mappin.and.ellipse"))
+        Image(sign: FilledSymbol.of(w?.symbol ?? "mappin.and.ellipse"))
             .font(.system(size: size * 0.54, weight: .semibold))
             .foregroundStyle(w == .deep ? Color.white : Look.bg)
             .frame(width: size, height: size)

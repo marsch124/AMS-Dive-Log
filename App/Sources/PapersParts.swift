@@ -79,7 +79,7 @@ struct PapersDrawnCard: View {
         let tint = PapersPalette.tint(cert)
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
-                Image(systemName: PaperKind(rawValue: cert.kind).map { FilledSymbol.of($0.symbol) } ?? "doc.text.fill")
+                Image(sign: PaperKind(rawValue: cert.kind).map { FilledSymbol.of($0.symbol) } ?? "doc.text.fill")
                 Text(cert.agency.isEmpty ? "Agency not said" : cert.agency).font(.footnote.weight(.semibold))
             }
             Text(Papers.shownTitle(cert)).font(.headline).lineLimit(3).multilineTextAlignment(.leading)

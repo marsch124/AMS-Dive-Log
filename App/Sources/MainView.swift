@@ -198,7 +198,7 @@ struct BoardView: View {
             HStack(spacing: 6) {
                 Image(systemName: "plus.circle.fill").font(.title2.weight(.bold))
                 Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-                Image(systemName: FilledSymbol.of(symbol)).font(.title3.weight(.semibold))
+                Image(sign: FilledSymbol.of(symbol)).font(.title3.weight(.semibold))
             }
             .foregroundStyle(tint.ink)
             .frame(maxWidth: .infinity, minHeight: 48)
@@ -214,7 +214,7 @@ struct BoardView: View {
         let tint = t.tint
         let label = VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .center, spacing: 6) {
-                Image(systemName: FilledSymbol.of(t.symbol)).font(.system(size: 30, weight: .semibold)).frame(height: 36)
+                Image(sign: FilledSymbol.of(t.symbol)).font(.system(size: 30, weight: .semibold)).frame(height: 36)
                 Spacer(minLength: 0)
                 if !t.figure.isEmpty { Text(verbatim: t.figure).font(.title.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6) }
             }

@@ -142,7 +142,7 @@ struct StoryMapCard: View {
     }
     private func arrow(_ symbol: String, label: String, on: Bool, go: @escaping () -> Void) -> some View {
         Button { withAnimation { go() } } label: {
-            Image(systemName: symbol).font(.caption.weight(.bold)).foregroundStyle(.white)
+            Image(sign: symbol).font(.caption.weight(.bold)).foregroundStyle(.white)
                 .frame(width: 22, height: 22).background(.black.opacity(0.55), in: Circle())
         }
         .buttonStyle(.plain)

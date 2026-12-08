@@ -59,6 +59,9 @@ extension MacLookHooks {
     /// Picture runs only: a photo on the project's pinned dive, so a tapped pin shows one (`-peekPhoto:<path>`).
     /// Its own step: the map may already be there from an earlier run, and the photo must still come.
     @MainActor static func givePeekPhoto(_ store: Store) {
+        giveBook(store)
+        // "-photos:3": invented photos on the sample dive, for the dive page picture.
+        if RunMode.isUITest, let n = RunMode.value("photos").flatMap(Int.init) { givePhotos(store, count: n) }
         guard RunMode.isUITest, let h = store.data.highlights.first(where: { $0.id == "hl_cave" }) else { return }
         // Several photos may be given, split by "|", so the pin panel can page through them ("1 of 3").
         if let list = RunMode.value("peekPhoto"),
@@ -70,6 +73,15 @@ extension MacLookHooks {
             }
             if !d.photoFileIDs.isEmpty { store.put(d, in: \.dives, action: "picture run") }
         }
+    }
+    /// Picture runs only: an invented PDF (a sideways map) as the book of the sample book highlight (`-bookFile:<path>`).
+    @MainActor static func giveBook(_ store: Store) {
+        guard RunMode.isUITest, let path = RunMode.value("bookFile"), let raw = FileManager.default.contents(atPath: path),
+              var h = store.data.highlights.first(where: { $0.id == "hl_book" }),
+              !h.fileIDs.contains(where: { store.data.file($0)?.kind == "book" }),
+              let id = store.addFile(raw, ext: "pdf", kind: "book", day: h.day) else { return }
+        h.fileIDs.append(id)
+        store.put(h, in: \.highlights, action: "picture run")
     }
     /// Picture runs only: puts invented pictures (the app's own guide pictures) on the sample dive.
     @MainActor static func givePhotos(_ store: Store, count: Int) {

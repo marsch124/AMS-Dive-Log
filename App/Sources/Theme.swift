@@ -66,7 +66,7 @@ struct IconBadge: View {
     let tint: Tint
     var size: CGFloat = 34
     var body: some View {
-        Image(systemName: symbol)
+        Image(sign: symbol)
             .font(.system(size: size * 0.54, weight: .semibold))
             .foregroundStyle(tint.ink)
             .frame(width: size, height: size)
@@ -168,7 +168,7 @@ struct CompletenessMark: View {
     let level: Completeness
     var word = true
     var body: some View {
-        HStack(spacing: 4) { Image(systemName: level.symbol); if word { Text(level.title) } }
+        HStack(spacing: 4) { Image(sign: level.symbol); if word { Text(level.title) } }
             .font(.footnote).foregroundStyle(Look.quiet).accessibilityLabel("Completeness: \(level.title)")
     }
 }
@@ -221,5 +221,13 @@ enum RunMode {
         #else
         return false
         #endif
+    }
+}
+
+extension Image {
+    /// A sign by name: names starting "ams." are the app's own drawn symbols (Equipment: tank, light and
+    /// computer — Apple has no dive gear), everything else is one of Apple's SF Symbols.
+    init(sign: String) {
+        if sign.hasPrefix("ams.") { self.init(sign) } else { self.init(systemName: sign) }
     }
 }

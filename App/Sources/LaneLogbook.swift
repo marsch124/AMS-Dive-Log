@@ -50,7 +50,7 @@ struct LogbookWaterMark: View {
     var size: CGFloat = 38
     var body: some View {
         if let w = Water.of(water) {
-            Image(systemName: FilledSymbol.of(w.symbol))
+            Image(sign: FilledSymbol.of(w.symbol))
                 .font(.system(size: size * 0.54, weight: .semibold))
                 .foregroundStyle(LogbookLook.ink(w))
                 .frame(width: size, height: size)
@@ -75,7 +75,7 @@ struct LogbookTickBadge: View {
     var body: some View {
         let tint = tick.map(LogbookLook.tint) ?? .periwinkle
         HStack(spacing: 3) {
-            Image(systemName: FilledSymbol.of(tick?.symbol ?? "tag")).font(.caption.weight(.bold))
+            Image(sign: FilledSymbol.of(tick?.symbol ?? "tag")).font(.caption.weight(.bold))
             Text(tick?.title ?? raw).font(.caption.weight(.semibold))
         }
         .foregroundStyle(tint.ink)
@@ -93,7 +93,7 @@ struct LogbookWaterChip: View {
         let c = Look.water(water)
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: on ? "checkmark" : FilledSymbol.of(water.symbol)).font(.footnote.weight(.bold))
+                Image(sign: on ? "checkmark" : FilledSymbol.of(water.symbol)).font(.footnote.weight(.bold))
                 Text(water.title).font(.subheadline.weight(on ? .semibold : .regular))
             }
             .padding(.horizontal, 8).frame(minHeight: 34)
@@ -137,7 +137,7 @@ struct LogbookRowLook: View {
                 if !caption.isEmpty { Text(caption).font(.caption.weight(.medium)).foregroundStyle(tint.color) }
             }
             Spacer(minLength: 0)
-            if let trailing { Image(systemName: trailing).font(.footnote.weight(.bold)).foregroundStyle(tint.color) }
+            if let trailing { Image(sign: trailing).font(.footnote.weight(.bold)).foregroundStyle(tint.color) }
         }
         .padding(4)
         .frame(maxWidth: .infinity, alignment: .leading)

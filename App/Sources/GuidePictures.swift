@@ -37,9 +37,9 @@ enum GuideImages {
     }
     /// The picture of a part, or nil when the asset is not there (then the guide shows no gap).
     static func image(_ part: GuidePart) -> Image? { image(named: part.pictureName) }
-    /// The pictures of a part that exist: the first, then the second ("-2"). Their circles number on across both.
+    /// The pictures of a part that exist: the first, then the second ("-2") and a third ("-3"). Their circles number on across both.
     static func shots(_ part: GuidePart) -> [GuideShot] {
-        [part.key, part.key + "-2"].compactMap { k in
+        [part.key, part.key + "-2", part.key + "-3"].compactMap { k in
             PlatformImage(named: "guide-\(k)") == nil ? nil : GuideShot(key: k, circles: GuideCircles.table[k] ?? [])
         }
     }

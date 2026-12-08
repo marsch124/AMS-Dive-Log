@@ -13,11 +13,11 @@ final class DiveMediaTests: XCTestCase {
         var d = Dive(); d.photoFileIDs = ["v1", "p1", "p2", "v2", "p3"]
         XCTAssertEqual(DiveMedia.pictures(d, in: a), ["p1", "p2", "p3"])
         XCTAssertEqual(DiveMedia.videos(d, in: a), ["v1", "v2"])
-        XCTAssertEqual(DiveMedia.signature(d, in: a), ["p1", "p2"])
+        XCTAssertEqual(DiveMedia.signature(d, in: a), ["p1", "p2", "p3"])
 
         let moved = DiveMedia.makingSignature("p3", of: d)
         XCTAssertEqual(moved.photoFileIDs, ["p3", "v1", "p1", "p2", "v2"])
-        XCTAssertEqual(DiveMedia.signature(moved, in: a), ["p3", "p1"])
+        XCTAssertEqual(DiveMedia.signature(moved, in: a), ["p3", "p1", "p2"])
         XCTAssertEqual(DiveMedia.makingSignature("p3", of: moved).photoFileIDs, moved.photoFileIDs)
     }
 }

@@ -198,7 +198,7 @@ struct StatBlock: View {
     init(_ name: String, _ value: String, symbol: String, tint: Tint) { self.name = name; self.value = value; self.symbol = symbol; self.tint = tint }
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 20, weight: .bold)).foregroundStyle(tint.ink)
+            Image(sign: symbol).font(.system(size: 20, weight: .bold)).foregroundStyle(tint.ink)
                 .frame(width: 38, height: 38).background(tint.ink.opacity(0.16), in: RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(name).font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)

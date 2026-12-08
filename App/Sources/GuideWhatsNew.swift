@@ -6,6 +6,24 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.9", date: "8 December 2026", groups: [
+            WhatsNewGroup(title: "New", lines: [
+                "Equipment has a new sign: a drawn picture of a dive tank, a dive light and a dive computer. Before, it was a pressure gauge, which looked like a car speedometer. Service keeps the wrench.",
+                "A \"Book to read\" on a Highlight (a PDF book or a map, for example a scanned cave map) has new tools under its page. \"Turn left\" and \"Turn right\" turn the page a quarter.",
+                "\"Adjust\" opens a page with Cancel and Save. Drag the corners of a frame to crop the page, which cuts away the edges.",
+                "On the same page, two sliders: \"Brighter\" and \"Contrast\". They make faint pencil lines stand out. \"Back to the original\" puts the page back as it was.",
+                "Zoom with a pinch, or with the buttons \"Zoom in\", \"Zoom out\" and \"Fit\". When zoomed, drag the page to move around.",
+                "The page box can be made taller or lower: drag the grip under it. The height is remembered on that device. Before, the box had one fixed height.",
+                "The turn, the crop and the light are kept for each page, and they show on every device. The scanned file itself never changes. \"Read it big\" shows the page with the same turn, crop and light, full screen.",
+                "A dive's page now has three signature pictures at the top, made from the first three photos. Before, there were two. On the iPhone they show as a row of small squares under the place name. On the Mac and iPad they sit beside it, and each empty one is a dashed box \"Drag photos here\".",
+            ]),
+            WhatsNewGroup(title: "How it works", lines: [
+                "Highlights: six new lines about the book tools (turn, adjust and crop, brighter and contrast, zoom, taller box, kept per page). They stand after the numbered lines.",
+                "A dive's page: the first line now says three photos, not two.",
+                "Equipment: the line now names the new sign (tank, light and computer).",
+                "Signs in this app: the gauge line is now the tank, light and computer sign = Equipment.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.8", date: "8 December 2026", groups: [
             WhatsNewGroup(title: "New", lines: [
                 "The \"Projects\" tile on the board now also names the project you dived last. Under the line \"28 of 33 dives on the map\" it says, for example, \"Last: Box Ek \u{00B7} 2016\": the project's name and the year of its newest dive. Before, the tile had only the one line.",

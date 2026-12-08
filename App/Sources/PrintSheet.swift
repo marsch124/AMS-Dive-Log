@@ -74,7 +74,7 @@ struct PrintSheet: View {
                                             Text(l.about).font(.footnote).foregroundStyle(Look.quiet)
                                         }
                                         Spacer(minLength: 0)
-                                        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(l.tint.color)
+                                        Image(sign: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(l.tint.color)
                                     }
                                     .padding(.horizontal, 6).padding(.vertical, 2)
                                     .frame(minHeight: 40).contentShape(Rectangle())

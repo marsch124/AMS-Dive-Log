@@ -79,7 +79,7 @@ private struct FreeSwitchButton: View {
             HStack(spacing: 6) {
                 if on {
                     // chosen: the whole button is the colour, the symbol sits in a square of its ink
-                    Image(systemName: section.symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(t.color)
+                    Image(sign: section.symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(t.color)
                         .frame(width: 34, height: 34).background(t.ink, in: RoundedRectangle(cornerRadius: 10)).accessibilityHidden(true)
                 } else {
                     IconBadge(symbol: section.symbol, tint: t, size: 34)

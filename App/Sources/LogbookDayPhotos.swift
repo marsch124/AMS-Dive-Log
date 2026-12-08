@@ -75,7 +75,7 @@ struct LogbookDayPhotos: View {
                         Button { if on { chosen.remove(a.localIdentifier) } else { chosen.insert(a.localIdentifier) } } label: {
                             AssetThumb(asset: a)
                                 .overlay(alignment: .topTrailing) {
-                                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).padding(4)
+                                    Image(sign: on ? "checkmark.circle.fill" : "circle").font(.title3).padding(4)
                                         .foregroundStyle(on ? Tint.lime.color : Color.white).shadow(radius: 2)
                                 }
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? Tint.lime.color : Color.clear, lineWidth: 3))

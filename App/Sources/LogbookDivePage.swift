@@ -403,7 +403,7 @@ struct DivePage: View {
 
     private func equipmentCard(_ dive: Dive) -> some View {
         Card {
-            Heading("Equipment", symbol: "gauge.open.with.lines.needle.33percent")
+            Heading("Equipment", symbol: "ams.equipment")
             LogbookSides(parts: dive.parts, names: store.name(of:)) { p in
                 let items = p.equipmentIDs.compactMap { store.data.gearItem($0) }
                 if items.isEmpty { Text("None written.").font(.subheadline).foregroundStyle(Look.quiet) }
@@ -494,9 +494,9 @@ struct DivePage: View {
             }
             if pictures.count > 2 {
                 #if os(macOS)
-                Text("The first two photos are the signature pictures at the top. Right-click a photo to make it one.").font(.footnote).foregroundStyle(Look.quiet)
+                Text("The first three photos are the signature pictures at the top. Right-click a photo to make it one.").font(.footnote).foregroundStyle(Look.quiet)
                 #else
-                Text("The first two photos are the signature pictures at the top. Press and hold a photo to make it one.").font(.footnote).foregroundStyle(Look.quiet)
+                Text("The first three photos are the signature pictures at the top. Press and hold a photo to make it one.").font(.footnote).foregroundStyle(Look.quiet)
                 #endif
             }
             #if os(macOS)
@@ -622,8 +622,8 @@ struct DivePage: View {
     }
 }
 
-/// The top band: the place in big letters on the water's colour, and on the right the dive's two signature
-/// pictures (its first two photos). On the Mac and iPad an empty place says photos can be dropped there.
+/// The top band: the place in big letters on the water's colour, and on the right the dive's three signature
+/// pictures (its first three photos). On the Mac and iPad an empty place says photos can be dropped there.
 struct LogbookHero: View {
     @EnvironmentObject var store: Store
     @Environment(\.horizontalSizeClass) private var width
@@ -642,15 +642,17 @@ struct LogbookHero: View {
         #else
         let roomy = width == .regular
         #endif
-        let side: CGFloat = roomy ? 124 : 84
-        HStack(alignment: .center, spacing: 8) {
-            Image(systemName: FilledSymbol.of(w?.symbol ?? "water.waves")).font(.system(size: 46, weight: .semibold)).foregroundStyle(ink)
+        let side: CGFloat = roomy ? 124 : 72
+        let heading = HStack(alignment: .center, spacing: 8) {
+            Image(sign: FilledSymbol.of(w?.symbol ?? "water.waves")).font(.system(size: roomy ? 46 : 36, weight: .semibold)).foregroundStyle(ink)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.title2.weight(.bold)).foregroundStyle(ink).lineLimit(3)
                 Text(w?.title ?? "Water not said").font(.subheadline.weight(.semibold)).foregroundStyle(ink.opacity(0.85))
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
+        }
+        let tiles = HStack(spacing: 8) {
             ForEach(signature, id: \.self) { id in
                 Button { viewing = ViewedFile(id: id) } label: { SignatureTile(id: id, side: side) }
                     .buttonStyle(.plain)
@@ -658,8 +660,8 @@ struct LogbookHero: View {
                     .accessibilityIdentifier("dive.signature")
             }
             // Where a picture can still go: only where photos can be dragged in (Mac, iPad).
-            if roomy, signature.count < 2 {
-                ForEach(signature.count..<2, id: \.self) { _ in
+            if roomy, signature.count < DiveMedia.signatureCount {
+                ForEach(signature.count..<DiveMedia.signatureCount, id: \.self) { _ in
                     RoundedRectangle(cornerRadius: 10).strokeBorder(ink.opacity(dropping ? 0.95 : 0.45), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
                         .frame(width: side, height: side)
                         .overlay {
@@ -670,6 +672,18 @@ struct LogbookHero: View {
                             .foregroundStyle(ink.opacity(0.85)).padding(4)
                         }
                         .accessibilityIdentifier("dive.signature.empty")
+                }
+            }
+        }
+        // Mac and iPad: the three pictures on the right of the place. iPhone: the place on top, the three
+        // pictures as a row of small squares under it, so the place keeps its whole width.
+        Group {
+            if roomy {
+                HStack(alignment: .center, spacing: 8) { heading; tiles }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    heading
+                    if !signature.isEmpty { tiles }
                 }
             }
         }
@@ -691,7 +705,7 @@ struct SignatureTile: View {
         ZStack {
             RoundedRectangle(cornerRadius: 10).fill(.black.opacity(0.25))
             if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() }
-            else { Image(systemName: waiting ? "icloud.and.arrow.down" : "photo").font(.title2).foregroundStyle(.white.opacity(0.8)) }
+            else { Image(sign: waiting ? "icloud.and.arrow.down" : "photo").font(.title2).foregroundStyle(.white.opacity(0.8)) }
         }
         .frame(width: side, height: side)
         .clipShape(RoundedRectangle(cornerRadius: 10))

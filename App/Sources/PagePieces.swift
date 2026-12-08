@@ -145,7 +145,7 @@ struct Chip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: on ? "checkmark" : (symbol ?? "plus")).font(.footnote.weight(.bold))
+                Image(sign: on ? "checkmark" : (symbol ?? "plus")).font(.footnote.weight(.bold))
                 Text(title).font(.subheadline.weight(on ? .semibold : .regular))
             }
             .padding(.horizontal, 9).frame(minHeight: 30)
@@ -515,7 +515,7 @@ struct MarkRow: View {
             Text(name).font(.subheadline.weight(.medium)).foregroundStyle(icon.tint.color).frame(minWidth: 70, alignment: .leading)
             ForEach(1...5, id: \.self) { n in
                 Button { value = value == n ? 0 : n } label: {
-                    Image(systemName: n <= value ? "diamond.fill" : "diamond").font(.title3).foregroundStyle(n <= value ? icon.tint.color : icon.tint.color.opacity(0.5))
+                    Image(sign: n <= value ? "diamond.fill" : "diamond").font(.title3).foregroundStyle(n <= value ? icon.tint.color : icon.tint.color.opacity(0.5))
                         .frame(width: 30, height: 32).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("\(name) \(n) of 5")
             }
@@ -598,7 +598,7 @@ struct StorageNoticeView: View {
         }
     }
     private func notice(_ text: String, symbol: String) -> some View {
-        Card { HStack(alignment: .top, spacing: 8) { Image(systemName: symbol).foregroundStyle(Look.quiet); Text(text).font(.footnote) } }
+        Card { HStack(alignment: .top, spacing: 8) { Image(sign: symbol).foregroundStyle(Look.quiet); Text(text).font(.footnote) } }
             .accessibilityIdentifier("storage.notice")
     }
 }

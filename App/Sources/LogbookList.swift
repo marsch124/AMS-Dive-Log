@@ -48,7 +48,7 @@ struct ScubaLogScreen: View {
                 HStack(spacing: 6) {
                     Image(systemName: "plus.circle.fill").font(.title2.weight(.bold))
                     Text("Log a dive")
-                    Image(systemName: FilledSymbol.of(Part.scuba.symbol)).font(.title3.weight(.semibold))
+                    Image(sign: FilledSymbol.of(Part.scuba.symbol)).font(.title3.weight(.semibold))
                 }
             }
             .buttonStyle(MainButtonStyle())

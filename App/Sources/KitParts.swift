@@ -141,7 +141,7 @@ struct KitTick: View {
     let done: Bool
     @Environment(\.partTint) private var tint
     var body: some View {
-        Image(systemName: done ? "checkmark.circle.fill" : "circle")
+        Image(sign: done ? "checkmark.circle.fill" : "circle")
             .font(.title)
             .foregroundStyle(done ? Tint.green.color : tint.color)
             .frame(width: 34, height: 34)

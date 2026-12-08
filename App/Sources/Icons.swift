@@ -242,7 +242,7 @@ struct FieldIcon {
 /// The filled twin of an outline symbol ("map" → "map.fill"), when Apple has one: in a full-colour square the filled one reads better.
 enum FilledSymbol {
     static func of(_ symbol: String) -> String {
-        if symbol.hasSuffix(".fill") || symbol.contains(".fill.") { return symbol }
+        if symbol.hasPrefix("ams.") || symbol.hasSuffix(".fill") || symbol.contains(".fill.") { return symbol }
         let filled = symbol + ".fill"
         #if os(macOS)
         return NSImage(systemSymbolName: filled, accessibilityDescription: nil) != nil ? filled : symbol

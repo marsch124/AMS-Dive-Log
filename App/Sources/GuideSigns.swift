@@ -94,7 +94,7 @@ struct GuideSigns: View {
             GuideSign(meaning: "A question mark in a circle at the top of a part: How it works, opened at that part. On the Mac it says \"How it works\".") {
                 Image(systemName: "questionmark.circle")
             }
-            GuideSign(meaning: "A pressure gauge: Equipment. (The wrench stays for Service.)") { Image(systemName: "gauge.open.with.lines.needle.33percent") }
+            GuideSign(meaning: "A tank, a light and a computer: Equipment. (The wrench stays for Service.)") { Image(sign: "ams.equipment") }
             GuideSign(meaning: "A dashed box on a dive's top band: a place for a signature picture. Drag a photo onto the page to fill it.") {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])).frame(width: 28, height: 28)
             }

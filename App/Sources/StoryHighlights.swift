@@ -136,7 +136,7 @@ struct HighlightCard: View {
                 } else {
                     ZStack {
                         LinearGradient(colors: [look.tint.color, look.tint.color.opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        Image(systemName: look.symbol).font(.system(size: 52, weight: .semibold)).foregroundStyle(look.tint.ink)
+                        Image(sign: look.symbol).font(.system(size: 52, weight: .semibold)).foregroundStyle(look.tint.ink)
                     }
                     .frame(height: 84)
                 }
@@ -224,7 +224,7 @@ struct HighlightPage: View {
             }
             // The band says the kind of story; the title is already in the bar above.
             HStack(spacing: 8) {
-                Image(systemName: look.symbol).font(.system(size: 40, weight: .semibold))
+                Image(sign: look.symbol).font(.system(size: 40, weight: .semibold))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: kind?.title ?? "Highlight").font(.headline)
                     if !h.subtitle.isEmpty { Text(verbatim: h.subtitle).font(.subheadline) }
@@ -325,33 +325,72 @@ struct HighlightPage: View {
     }
 }
 
-/// A PDF book, page by page, with its own page buttons and "Read big".
+/// A PDF book (or a scanned map), page by page: turn, adjust (cut, brighter, contrast), zoom, a box that can be
+/// made taller by its grip, and "Read it big". How a page is shown is kept on the file, the scan never changes.
 struct StoryBookReader: View {
     @EnvironmentObject var store: Store
     let fileID: String
     let onBig: () -> Void
     @State private var page = 1
+    @State private var zoom: CGFloat = 1
+    @State private var adjusting = false
+    @State private var big = false
+    @State private var startHeight: Double?
+    @State private var hoveringGrip = false
+    /// The box's height, remembered on this device.
+    @AppStorage("bookBoxHeight") private var boxHeight: Double = 440
     var body: some View {
         Card {
             Heading("Book to read", symbol: "book")
             if let url = store.fileURL(fileID), !store.files.isWaitingForCloud(store.data.file(fileID)?.fileName ?? "") {
                 let count = max(1, PDFPageView.pageCount(url))
-                PDFPageView(url: url, page: $page, singlePage: true)
-                    .frame(height: 440)
+                let look = store.data.file(fileID)?.pageLook(page) ?? PageLook()
+                LookedPage(url: url, page: page, look: look, zoom: $zoom)
+                    .frame(height: boxHeight)
+                    .background(.black.opacity(0.35))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
-                HStack(spacing: 8) {
-                    Button { page = max(1, page - 1) } label: { Label("Previous page", systemImage: "chevron.left") }
-                        .buttonStyle(SmallButtonStyle()).disabled(page <= 1).accessibilityIdentifier("book.previous")
-                    Text("Page \(page) of \(count)").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
-                    Button { page = min(count, page + 1) } label: { Label("Next page", systemImage: "chevron.right").labelStyle(.titleAndIcon) }
-                        .buttonStyle(SmallButtonStyle()).disabled(page >= count).accessibilityIdentifier("book.next")
-                }
-                Button("Read it big") { onBig() }.buttonStyle(SmallButtonStyle())
+                grip
+                BookPageRow(page: $page, count: count)
+                BookPageTools(fileID: fileID, page: page, zoom: $zoom, onAdjust: { adjusting = true }, onBig: { big = true })
+                    .sheet(isPresented: $adjusting) { PageAdjustSheet(url: url, fileID: fileID, page: page) }
+                    .sheet(isPresented: $big) { BookBigView(fileID: fileID, page: $page) }
             } else {
                 Label("Still coming from iCloud", systemImage: "icloud.and.arrow.down.fill").font(.subheadline).foregroundStyle(Tint.sky.color)
             }
         }
+        .onChange(of: page) { zoom = 1 }
+        .onChange(of: store.data.file(fileID)?.pageLook(page).turn) { zoom = 1 }
         .accessibilityIdentifier("highlight.book")
+    }
+
+    /// Drag it down for a taller box, up for a lower one.
+    private var grip: some View {
+        HStack(spacing: 6) {
+            Capsule().fill(Look.quiet).frame(width: 48, height: 5)
+            Text("Drag to make the box taller or lower").font(.caption).foregroundStyle(Look.quiet)
+            Capsule().fill(Look.quiet).frame(width: 48, height: 5)
+        }
+        .frame(maxWidth: .infinity, minHeight: 22)
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 1)
+            .onChanged { v in
+                if startHeight == nil { startHeight = boxHeight }
+                boxHeight = min(1600, max(260, (startHeight ?? 440) + v.translation.height))
+            }
+            .onEnded { _ in startHeight = nil })
+        #if os(macOS)
+        // Push and pop in pairs only, and pop when the grip goes away while the pointer is on it.
+        .onHover { inside in
+            if inside, !hoveringGrip { NSCursor.resizeUpDown.push(); hoveringGrip = true }
+            if !inside, hoveringGrip { NSCursor.pop(); hoveringGrip = false }
+        }
+        .onDisappear { if hoveringGrip { NSCursor.pop(); hoveringGrip = false } }
+        #endif
+        .accessibilityElement()
+        .accessibilityLabel("Box height")
+        .accessibilityValue("\(Int(boxHeight)) points")
+        .accessibilityAdjustableAction { d in boxHeight = min(1600, max(260, boxHeight + (d == .increment ? 80 : -80))) }
+        .accessibilityIdentifier("book.grip")
     }
 }
 

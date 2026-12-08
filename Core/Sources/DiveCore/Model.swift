@@ -744,6 +744,8 @@ public struct FileRef: Record {
     @D public var sha: String = ""
     /// For a sketch: the id of the PencilKit drawing file it was rendered from, so it can be drawn on again.
     @D public var drawingFileID: String = ""
+    /// For a PDF: how each page is shown (turned, cut, brighter, contrast), key = page number. The file itself never changes.
+    @D public var pageLooks: [String: PageLook] = [:]
     public init() {}
     public var fileName: String { ext.isEmpty ? id : id + "." + ext }
 }
