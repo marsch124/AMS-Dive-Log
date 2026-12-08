@@ -14,7 +14,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     # The version lives here only; the Info.plist reads it from these two.
-    MARKETING_VERSION: "0.9"
+    MARKETING_VERSION: "0.10"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   DiveCore:
@@ -22,7 +22,7 @@ packages:
   # The shared All keys window (⇧⌘?), the same in every AMS app; pinned to one commit.
   AMSKeys:
     url: https://github.com/marsch124/AMS-Keys
-    revision: 9bbb982df069d26b6475975205c8dc9305683685
+    revision: d638c7b25dedabc5e3786a5d6316324b617a94ec
 targets:
   AMSDiveLog:
     type: application

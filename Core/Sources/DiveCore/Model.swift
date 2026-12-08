@@ -239,6 +239,11 @@ public struct Dive: Record {
     @D public var starred: Bool = false
     /// Any other detail, by its name ("Tide": "rising") — the escape hatch for "all properties imaginable".
     @D public var details: [String: String] = [:]
+    /// 0.10: the pre-dive checklist as ticked for this dive (a copy, so later list changes leave it alone).
+    @D public var checklist: [ChecklistItem] = []
+    /// 0.10: names of the fields the app filled in from a weather service ("waterTemp", "airTemp", "weather").
+    /// They show the calculated mark until the diver changes them.
+    @D public var fetched: [String] = []
     public init() {}
 }
 
@@ -478,6 +483,30 @@ public struct Highlight: Record {
     @D public var order: Int = 0
     /// The project journal: dated entries, text exactly as written.
     @D public var journal: [JournalEntry] = []
+    /// 0.10: the cave survey table, in the order surveyed.
+    @D public var survey: [SurveyStation] = []
+    /// 0.10: the project team with each one's role.
+    @D public var team: [TeamMember] = []
+    public init() {}
+}
+
+/// One survey station of a cave project (0.10). Distance is from the station before; compass in degrees.
+public struct SurveyStation: Codable, Equatable, Identifiable {
+    @D public var id: String = newID("st")
+    @D public var name: String = ""
+    @D public var depth: Double = 0
+    @D public var distance: Double = 0
+    @D public var compass: Double = 0
+    @D public var note: String = ""
+    public init() {}
+}
+
+/// One person on a project team (0.10): a People contact or just a written name, and a role ("Surveyor").
+public struct TeamMember: Codable, Equatable, Identifiable {
+    @D public var id: String = newID("tm")
+    @D public var contactID: String = ""
+    @D public var name: String = ""
+    @D public var role: String = ""
     public init() {}
 }
 
@@ -545,7 +574,21 @@ public struct Trip: Record {
     @D public var text: String = ""
     @D public var coverFileID: String = ""
     @D public var fileIDs: [String] = []
+    /// 0.10: the emergency card for this trip (nearest chamber, DAN number, local emergency number).
+    @D public var emergency: TripEmergency = TripEmergency()
     public init() {}
+}
+
+/// What to call in an emergency on one trip (0.10). Shown on the trip page and, if wished, on the Lock Screen.
+public struct TripEmergency: Codable, Equatable {
+    @D public var chamber: String = ""
+    @D public var chamberPhone: String = ""
+    @D public var danPhone: String = ""
+    @D public var localEmergency: String = ""
+    @D public var hospital: String = ""
+    @D public var notes: String = ""
+    public init() {}
+    public var isEmpty: Bool { self == TripEmergency() }
 }
 
 /// One kind of sea life on the life list. Its first sighting is worked out from the dives.
@@ -746,6 +789,15 @@ public struct FileRef: Record {
     @D public var drawingFileID: String = ""
     /// For a PDF: how each page is shown (turned, cut, brighter, contrast), key = page number. The file itself never changes.
     @D public var pageLooks: [String: PageLook] = [:]
+    /// 0.10: bookmarks, key = page number, value = the bookmark's name ("" = unnamed).
+    @D public var bookmarks: [String: String] = [:]
+    /// 0.10: pencil notes drawn over a page, key = page number, value = id of the PencilKit drawing file.
+    /// The scan itself never changes.
+    @D public var pageNotes: [String: String] = [:]
+    /// 0.10: a map's scale, key = page number, value = metres across the full width of the UNTURNED page.
+    @D public var mapScales: [String: Double] = [:]
+    /// 0.10: sea life seen on this photo (ids of `Species`).
+    @D public var speciesIDs: [String] = []
     public init() {}
     public var fileName: String { ext.isEmpty ? id : id + "." + ext }
 }
@@ -761,6 +813,10 @@ public struct AppSettings: Codable, Equatable {
     @D public var notionImportedDay: String = ""
     /// Medical notes ask for Face ID / the device code before they show.
     @D public var lockMedical: Bool = false
+    /// 0.10: no monthly "make a safety copy" reminder (stored as the opposite so the reminder is on by default).
+    @D public var copyReminderOff: Bool = false
+    /// 0.10: the emergency card of a trip is shown on the Lock Screen during its days (see `EmergencyRules`).
+    @D public var emergencyOnLockScreen: Bool = false
     public init() {}
 }
 
@@ -771,4 +827,5 @@ extension DivePlan: Fallback { public static var fallback: DivePlan { DivePlan()
 extension NearMiss: Fallback { public static var fallback: NearMiss { NearMiss() } }
 extension Symptoms: Fallback { public static var fallback: Symptoms { Symptoms() } }
 extension ScanRef: Fallback { public static var fallback: ScanRef { ScanRef() } }
+extension TripEmergency: Fallback { public static var fallback: TripEmergency { TripEmergency() } }
 extension Readiness: Fallback { public static var fallback: Readiness { Readiness() } }
