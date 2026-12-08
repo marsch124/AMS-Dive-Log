@@ -156,6 +156,7 @@ struct SettingsCopiesCard: View {
                     .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("settings.prove")
             }
             if let message { Text(message).font(.footnote) }
+            CopyReminderRow()
             let shown = showAll ? store.safetyCopies : Array(store.safetyCopies.prefix(8))
             if shown.isEmpty { Text("No copy yet. Make one with the button above.").font(.subheadline).foregroundStyle(Look.quiet) }
             ForEach(shown, id: \.path) { url in

@@ -10,6 +10,13 @@ struct BookPage: View {
     @State private var started = false
     @State private var editingID: String?
     @State private var tab = 0   // 0 typing, 1 to check
+    // 0.10 (42, 43): the scan follows the number being typed; date and depth read there are offered.
+    @AppStorage("bookFollow") private var follow = true
+    @State private var typedNumber = ""
+    @State private var focus: [Double]?
+    @State private var found: ScanSuggestion?
+    @State private var handOver: ScanSuggestion?
+    @State private var followStatus = ""
 
     private var book: ScanBook? { store.data.books.first { $0.id == bookID && !$0.isRemoved } }
 
@@ -57,10 +64,14 @@ struct BookPage: View {
     @ViewBuilder private func scan(_ book: ScanBook) -> some View {
         if let url = store.fileURL(book.fileID), FileManager.default.fileExists(atPath: url.path) {
             // One PDF view stays alive for the whole book, so the zoom is kept when a dive is saved.
-            PDFPageView(url: url, page: $page)
+            VStack(alignment: .leading, spacing: 4) {
+                BookFollowBar(follow: $follow, status: followStatus, suggestion: found) { handOver = found; found = nil }
+                FocusPDFView(url: url, page: $page, focus: follow ? focus : nil)
                 .background(Look.card, in: RoundedRectangle(cornerRadius: 12))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .accessibilityIdentifier("book.scan")
+            }
+            .task(id: "\(page)#\(typedNumber)#\(follow)") { await findDive(url: url, book: book) }
         } else {
             Card { Label("Still coming from iCloud. The page shows when the file has arrived.", systemImage: "icloud.and.arrow.down.fill").font(.subheadline).foregroundStyle(Tint.sky.color) }
         }
@@ -88,6 +99,25 @@ struct BookPage: View {
             Label("Keys: ⌥⌘← previous page, ⌥⌘→ next page, ⌥⌘↓ next page not done, ⌥⌘Return page done.", systemImage: "keyboard.fill").font(.footnote).foregroundStyle(Tint.paper.color)
             #endif
         }
+    }
+
+    /// Finds the typed number on the page; zooms to that dive and reads its date and depth. Says plainly when it cannot.
+    private func findDive(url: URL, book: ScanBook) async {
+        guard follow else { focus = nil; found = nil; followStatus = ""; return }
+        let n = typedNumber.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty else { focus = nil; found = nil; followStatus = "Type the dive number and the page zooms to it."; return }
+        followStatus = "Looking for dive \(n) on this page …"
+        let lines = await BookScanText.lines(url: url, page: page)
+        guard let band = BookScanRules.band(forNumber: n, in: lines) else {
+            focus = nil; found = nil
+            followStatus = lines.isEmpty ? "No handwriting could be read on this page: the whole page is shown." : "Dive \(n) is not readable on this page: the whole page is shown."
+            return
+        }
+        focus = band
+        followStatus = "Showing dive \(n). Pinch to see more."
+        let s = BookScanRules.suggest(from: BookScanRules.lines(in: band, of: lines), bookYear: Int(book.firstDay.prefix(4)))
+        let suggestion = ScanSuggestion(day: s.day, depth: s.depth, minutes: s.minutes)
+        found = suggestion.isEmpty ? nil : suggestion
     }
 
     private func go(_ p: Int, _ book: ScanBook) { page = min(max(p, 1), max(book.pages, 1)); editingID = nil }
@@ -146,10 +176,10 @@ struct BookPage: View {
             Card {
                 HStack { Heading("Change this dive", symbol: "pencil"); Spacer(); Button { editingID = nil } label: { Label("New dive instead", systemImage: "plus") }.buttonStyle(SmallButtonStyle()) }
             }
-            DiveEditor(diveID: id, embedded: true, onSaved: { saved(book, $0) }).id("edit-\(id)")
+            DiveEditor(diveID: id, embedded: true, onSaved: { saved(book, $0) }, typedNumber: $typedNumber, suggestion: $handOver).id("edit-\(id)")
         } else {
             // The editor stays when he steps to another page (typing survives); it saves the dive on the page shown at Save.
-            DiveEditor(scan: scanRef(book), forDiverID: book.diverID, embedded: true, onSaved: { saved(book, $0) }).id("new-\(book.id)")
+            DiveEditor(scan: scanRef(book), forDiverID: book.diverID, embedded: true, onSaved: { saved(book, $0) }, typedNumber: $typedNumber, suggestion: $handOver).id("new-\(book.id)")
         }
     }
 

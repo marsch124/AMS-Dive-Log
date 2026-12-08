@@ -16,6 +16,10 @@ struct DiveEditor: View {
     var forDiverID: String? = nil
     var embedded = false
     var onSaved: ((String) -> Void)? = nil
+    /// 0.10 (42): the dive number being typed, told to the old-logbook desk so its scan follows that dive.
+    var typedNumber: Binding<String>? = nil
+    /// 0.10 (43): date and depth read from the scan; the desk sets it when he presses "Use", the editor fills the empty fields.
+    var suggestion: Binding<ScanSuggestion?>? = nil
 
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -83,6 +87,14 @@ struct DiveEditor: View {
             LogbookDayPhotos(day: dive.day) { datas in
                 for d in datas { if let id = store.addFile(d, ext: "jpg", kind: "photo", day: dive.day) { dive.photoFileIDs.append(id) } }
             }
+        }
+        .onChange(of: dive.parts.first(where: { $0.diverID == primaryID })?.number ?? "", initial: true) { _, n in
+            if typedNumber?.wrappedValue != n { typedNumber?.wrappedValue = n }
+        }
+        .onChange(of: suggestion?.wrappedValue) { _, s in
+            guard let s else { return }
+            applySuggestion(s)
+            suggestion?.wrappedValue = nil
         }
         .onChange(of: wetPick) { _, items in
             guard let item = items.first else { return }
@@ -396,6 +408,15 @@ struct DiveEditor: View {
     }
 
     // MARK: Behaviour
+
+    /// Fills only fields still empty: a value he typed is never overwritten by a guess from the scan.
+    private func applySuggestion(_ s: ScanSuggestion) {
+        if !s.day.isEmpty && (dive.day.isEmpty || dive.day == Day.today) { dive.day = s.day }
+        var i = dive.parts.firstIndex { $0.diverID == primaryID }
+        if i == nil { var p = DiverPart(); p.diverID = primaryID; dive.parts.insert(p, at: 0); i = 0 }
+        if let d = s.depth, dive.parts[i!].maxDepth == 0 { dive.parts[i!].maxDepth = d }
+        if let m = s.minutes, dive.parts[i!].minutes == 0 { dive.parts[i!].minutes = m }
+    }
 
     private func prepare() {
         defer { ready = true }

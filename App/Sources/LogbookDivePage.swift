@@ -69,6 +69,7 @@ struct DivePage: View {
             if panels.contains(.teaching) { teachingCard(dive) }
             if panels.contains(.equipment) { equipmentCard(dive) }
             if panels.contains(.seaLife) { seaLifeCard(dive) }
+            DiveCheckCard(diveID: dive.id)
             if panels.contains(.notes) { notesCard(dive) }
             if panels.contains(.nearMiss) { nearMissCard(dive) }
             if panels.contains(.symptoms) { symptomsCard(dive) }

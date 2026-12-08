@@ -61,6 +61,13 @@ struct MainView: View {
         .onReceive(NotificationCenter.default.publisher(for: .showKeys)) { _ in if logging == nil { showKeys = true } }
         .onOpenURL { url in
             // amsdivelog://log/scuba and …/free: the "Log a dive" button on the iPhone's home screen.
+            // amsdivelog://emergency: the Lock Screen emergency card opens the trip under way.
+            if url.scheme == "amsdivelog", url.host == "emergency" {
+                if let t = EmergencyRules.current(store.data.live(store.data.trips)) {
+                    if width == .compact { path = [.part(.trips), .trip(t.id)] } else { selection = Part.trips.rawValue; path = [.trip(t.id)] }
+                }
+                return
+            }
             guard url.scheme == "amsdivelog", url.host == "log" else { return }
             logging = url.lastPathComponent == "free" ? .free : .scuba
         }

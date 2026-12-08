@@ -137,6 +137,7 @@ struct FreeLogScreen: View {
             case .plans:
                 Button { addingPlan = true } label: { Label("Add a training plan", systemImage: "plus") }
                     .buttonStyle(MainButtonStyle()).accessibilityIdentifier("free.addPlan")
+                BreathTablesButton()
                 FreePlansSection()
             }
         }
