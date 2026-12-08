@@ -152,7 +152,7 @@ struct WhatsNewView: View {
         if t.contains("freediving") { return ("lungs.fill", .pink) }
         if t.contains("stories") { return ("star.fill", .marigold) }
         if t.contains("papers") { return ("person.text.rectangle.fill", .lime) }
-        if t.contains("equipment") { return ("wrench.and.screwdriver.fill", .orange) }
+        if t.contains("equipment") { return ("gauge.open.with.lines.needle.33percent", .orange) }
         if t.contains("numbers") { return ("chart.bar.fill", .ice) }
         if t.contains("import") { return ("square.and.arrow.down.fill", .lime) }
         if t.contains("safety") { return ("externaldrive.fill", .green) }

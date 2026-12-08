@@ -316,7 +316,7 @@ struct DiveEditor: View {
     private var mediaCard: some View {
         Card {
             Heading("Photos and sketches", symbol: "photo.on.rectangle")
-            FileStrip(title: "Photos", ids: $dive.photoFileIDs, kind: "photo", day: dive.day)
+            FileStrip(title: "Photos and videos", ids: $dive.photoFileIDs, kind: "photo", day: dive.day, allowsVideo: true)
             Flow {
                 PhotosPicker(selection: $wetPick, maxSelectionCount: 1, matching: .images) { Label("Photo of wet notes", systemImage: "doc.text.viewfinder") }
                     .buttonStyle(SmallButtonStyle())

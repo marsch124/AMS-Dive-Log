@@ -12,7 +12,7 @@ struct KitEquipmentList: View {
         Page {
             KitTop(button: "Add equipment", id: "equipment.add") { adding = true }
             if groups.isEmpty {
-                EmptyInvite(symbol: "wrench.and.screwdriver", title: "Add your first piece of equipment, and the app keeps its service days and counts its dives.", button: "Add equipment") { adding = true }
+                EmptyInvite(symbol: "gauge.open.with.lines.needle.33percent", title: "Add your first piece of equipment, and the app keeps its service days and counts its dives.", button: "Add equipment") { adding = true }
             }
             ForEach(groups, id: \.title) { g in
                 let kind = g.retired ? nil : GearKind.allCases.first { $0.title == g.title }
@@ -76,7 +76,7 @@ struct KitGearPage: View {
     @State private var noteEditor: KitServiceTarget?
     var body: some View {
         if let g = store.data.gearItem(gearID) { page(g) } else {
-            Page { EmptyInvite(symbol: "wrench.and.screwdriver", title: "This equipment is no longer in the list.") }
+            Page { EmptyInvite(symbol: "gauge.open.with.lines.needle.33percent", title: "This equipment is no longer in the list.") }
         }
     }
 
@@ -204,7 +204,7 @@ struct KitGearEditor: View {
     var body: some View {
         FormSheet(title: gearID == nil ? "Add equipment" : "Change equipment", canSave: !g.name.trimmingCharacters(in: .whitespaces).isEmpty, onSave: { store.put(g, in: \.gear) }) {
             Card {
-                Heading("Equipment", symbol: "wrench.and.screwdriver")
+                Heading("Equipment", symbol: "gauge.open.with.lines.needle.33percent")
                 TextRow("Name", text: $g.name, prompt: "Regulator set 1").accessibilityIdentifier("gearEditor.name")
                 FieldGrid {
                     ChoiceRow("Kind", selection: $g.kind, options: GearKind.allCases.map { ($0.rawValue, $0.title) }, none: nil)

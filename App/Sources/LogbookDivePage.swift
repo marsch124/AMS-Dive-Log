@@ -1,5 +1,6 @@
 import SwiftUI
 import DiveCore
+import UniformTypeIdentifiers
 
 /// One dive. Its first photo on top, then everything the dive holds — a panel only when `Panel.shown(for:)` says so.
 struct DivePage: View {
@@ -7,6 +8,11 @@ struct DivePage: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var changing = false
+    @State private var dropping = false
+    @State private var adding = false
+    @State private var buddySigning = false
+    @State private var buddyWriting = false
+    @State private var buddyTyping = false
 
     var body: some View {
         Group {
@@ -31,6 +37,9 @@ struct DivePage: View {
             }
         }
         .sheet(isPresented: $changing) { DiveEditor(diveID: diveID) }
+        .sheet(isPresented: $buddySigning) { DrawingSheet(title: "Buddy signature", onDone: { png, raw in saveBuddyDrawing(png: png, raw: raw, caption: BuddyNote.signature) }) }
+        .sheet(isPresented: $buddyWriting) { DrawingSheet(title: "Buddy comment", onDone: { png, raw in saveBuddyDrawing(png: png, raw: raw, caption: BuddyNote.handwritten) }) }
+        .sheet(isPresented: $buddyTyping) { BuddyCommentSheet(diveID: diveID) }
         .onAppear { if RunMode.showKey == "diveChange" { changing = true } }
     }
 
@@ -42,7 +51,7 @@ struct DivePage: View {
         let place = data.placeName(dive)
         ScrollViewReader { proxy in
         Page {
-            LogbookHero(dive: dive, place: place)
+            LogbookHero(dive: dive, place: place, dropping: dropping)
             headCard(dive, place: place)
             if !dive.meta.toCheck.isEmpty { checkCard(dive) }
             if panels.contains(.basics) { basicsCard(dive) }
@@ -66,13 +75,68 @@ struct DivePage: View {
             if !files.isEmpty { Card { Heading("Dive computer", symbol: "waveform.path.ecg"); DiveProfileView(fileIDs: files) } }
             if panels.contains(.media) { mediaCard(dive) }
             if panels.contains(.scan) { scanCard(dive) }
-            if panels.contains(.signatures) { signaturesCard(dive) }
+            signaturesCard(dive)
             if panels.contains(.details) { detailsCard(dive) }
             starCard(dive)
             completenessCard(dive, place: place)
         }
         }
+        .onDrop(of: DroppedPicture.types, isTargeted: $dropping) { providers in addDropped(providers); return true }
+        .overlay {
+            if dropping || adding {
+                RoundedRectangle(cornerRadius: 14).strokeBorder(Tint.magenta.color, lineWidth: 4)
+                    .overlay(alignment: .top) {
+                        Label(adding ? "Adding …" : "Let go to add them to this dive", systemImage: "photo.badge.plus")
+                            .font(.headline).padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(Tint.magenta.color, in: Capsule()).foregroundStyle(.white).padding(.top, 10)
+                    }
+                    .allowsHitTesting(false)
+            }
+        }
         .accessibilityIdentifier("dive.page")
+    }
+
+    /// Photos dropped anywhere on the page join this dive: made into pictures like the Photos button does,
+    /// kept with the day they were taken (or the dive's day), added after the photos already there.
+    private func addDropped(_ providers: [NSItemProvider]) {
+        adding = true
+        Task { @MainActor in
+            var added: [String] = []
+            var videos = 0
+            let day = store.data.dive(diveID)?.day ?? ""
+            for p in providers {
+                guard let got = await DroppedPicture.bytes(p) else { continue }
+                let raw: Data
+                switch got {
+                case .video(let url, let ext, let temporary):
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    if let id = store.addFile(copying: url, ext: ext, kind: "video", name: url.lastPathComponent, day: day) { added.append(id); videos += 1 }
+                    if scoped { url.stopAccessingSecurityScopedResource() }
+                    if temporary { try? FileManager.default.removeItem(at: url) }
+                    continue
+                case .picture(let d): raw = d
+                }
+                guard let jpg = Pictures.jpeg(from: raw) else { continue }
+                let taken = Pictures.dayTaken(raw)
+                if let id = store.addFile(jpg, ext: "jpg", kind: "photo", day: taken.isEmpty ? day : taken) { added.append(id) }
+            }
+            adding = false
+            guard !added.isEmpty, var d = store.data.dive(diveID) else {
+                store.showToast("Nothing could be added. Only photos and videos can be dropped on a dive.")
+                return
+            }
+            d.photoFileIDs += added
+            store.put(d, in: \.dives, action: "photos added")
+            let photos = added.count - videos
+            let words = [photos > 0 ? Num.count(photos, "photo", "photos") : nil, videos > 0 ? Num.count(videos, "video", "videos") : nil].compactMap { $0 }.joined(separator: " and ")
+            store.showToast(words + " added to this dive.")
+        }
+    }
+
+    /// "Make it a signature picture": the photo moves to the front, so it shows in the top band.
+    private func makeSignature(_ id: String) {
+        guard let d = store.data.dive(diveID), d.photoFileIDs.first != id else { return }
+        store.put(DiveMedia.makingSignature(id, of: d), in: \.dives, action: "signature picture")
     }
 
     // MARK: Head
@@ -339,7 +403,7 @@ struct DivePage: View {
 
     private func equipmentCard(_ dive: Dive) -> some View {
         Card {
-            Heading("Equipment", symbol: "wrench.and.screwdriver")
+            Heading("Equipment", symbol: "gauge.open.with.lines.needle.33percent")
             LogbookSides(parts: dive.parts, names: store.name(of:)) { p in
                 let items = p.equipmentIDs.compactMap { store.data.gearItem($0) }
                 if items.isEmpty { Text("None written.").font(.subheadline).foregroundStyle(Look.quiet) }
@@ -419,9 +483,25 @@ struct DivePage: View {
 
     private func mediaCard(_ dive: Dive) -> some View {
         Card {
-            Heading("Photos and sketches", symbol: "photo.on.rectangle")
-            if dive.photoFileIDs.isEmpty && dive.sketchFileIDs.isEmpty { Text("No photos or sketches yet. Press Change to add them.").font(.subheadline).foregroundStyle(Look.quiet) }
-            if !dive.photoFileIDs.isEmpty { FileStrip(title: "Photos", ids: .constant(dive.photoFileIDs), editable: false) }
+            Heading("Photos, videos and sketches", symbol: "photo.on.rectangle")
+            let pictures = DiveMedia.pictures(dive, in: store.data)
+            let videos = DiveMedia.videos(dive, in: store.data)
+            if dive.photoFileIDs.isEmpty && dive.sketchFileIDs.isEmpty { Text("No photos, videos or sketches yet. Press Change to add them.").font(.subheadline).foregroundStyle(Look.quiet) }
+            if !pictures.isEmpty { FileStrip(title: "Photos", ids: .constant(pictures), editable: false, onSignature: { makeSignature($0) }) }
+            if !videos.isEmpty {
+                Text(videos.count == 1 ? "Video" : "Videos").font(.footnote).foregroundStyle(Look.quiet)
+                ForEach(videos, id: \.self) { StoryVideo(fileID: $0) }
+            }
+            if pictures.count > 2 {
+                #if os(macOS)
+                Text("The first two photos are the signature pictures at the top. Right-click a photo to make it one.").font(.footnote).foregroundStyle(Look.quiet)
+                #else
+                Text("The first two photos are the signature pictures at the top. Press and hold a photo to make it one.").font(.footnote).foregroundStyle(Look.quiet)
+                #endif
+            }
+            #if os(macOS)
+            Text("Drag photos or videos from the Photos app onto this page to add them to the dive.").font(.footnote).foregroundStyle(Look.quiet)
+            #endif
             if !dive.sketchFileIDs.isEmpty { FileStrip(title: "Sketches", ids: .constant(dive.sketchFileIDs), kind: "sketch", editable: false) }
         }
     }
@@ -453,24 +533,68 @@ struct DivePage: View {
         }
     }
 
+    /// Always on the page: the buddy (or instructor, or centre) signs right here, on the screen, after the dive,
+    /// and may leave a comment — written by hand (Apple Pencil, finger, mouse) or typed.
     private func signaturesCard(_ dive: Dive) -> some View {
         let own = dive.parts.filter { !$0.signatureFileID.isEmpty }
+        let handwritten = dive.signatureFileIDs.filter { store.data.file($0)?.caption == BuddyNote.handwritten }
+        let signed = dive.signatureFileIDs.filter { !handwritten.contains($0) }
+        let typed = dive.details[BuddyNote.typedKey] ?? ""
+        let buddies = dive.buddyIDs.compactMap { store.data.contact($0)?.name }.filter { !$0.isEmpty }
         return Card {
-            Heading("Signatures", symbol: "signature")
+            Heading("Buddy signature and comment", symbol: "signature")
+            if signed.isEmpty {
+                Text(buddies.isEmpty ? "No buddy has signed this dive yet." : "No signature yet from \(buddies.joined(separator: ", ")).").font(.subheadline).foregroundStyle(Look.quiet)
+            } else {
+                FileStrip(title: "Signed by your buddy, instructor or dive centre", ids: .constant(signed), kind: "signature", editable: false)
+            }
+            if !typed.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Comment from your buddy").font(.footnote).foregroundStyle(Look.quiet)
+                    Text(verbatim: typed).font(.body).textSelection(.enabled)
+                }
+                .accessibilityIdentifier("dive.buddyComment")
+            }
+            if !handwritten.isEmpty { FileStrip(title: "Comment written by hand", ids: .constant(handwritten), kind: "signature", editable: false) }
+            Button { buddySigning = true } label: {
+                Label(signed.isEmpty ? "Let your buddy sign" : "Add another signature", systemImage: "signature").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(MainButtonStyle()).environment(\.partTint, .violet)
+            .accessibilityIdentifier("dive.buddySign")
+            HStack(spacing: 8) {
+                Button { buddyWriting = true } label: { Label("Comment by hand", systemImage: "pencil.and.scribble").frame(maxWidth: .infinity) }
+                    .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("dive.buddyWrite")
+                Button { buddyTyping = true } label: { Label(typed.isEmpty ? "Type a comment" : "Change the comment", systemImage: "keyboard").frame(maxWidth: .infinity) }
+                    .buttonStyle(SmallButtonStyle()).accessibilityIdentifier("dive.buddyType")
+            }
+            .environment(\.partTint, .violet)
+            Text("Hand the device to your buddy: sign or write with the Apple Pencil or a finger, or type with the keyboard.").font(.footnote).foregroundStyle(Look.quiet)
             ForEach(own) { p in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(store.name(of: p.diverID)).font(.footnote).foregroundStyle(Look.quiet)
+                    Text("Signed by \(store.name(of: p.diverID))").font(.footnote).foregroundStyle(Look.quiet)
                     FileStrip(title: "", ids: .constant([p.signatureFileID]), kind: "signature", editable: false)
                 }
             }
-            if !dive.signatureFileIDs.isEmpty { FileStrip(title: "Buddy, instructor or centre", ids: .constant(dive.signatureFileIDs), kind: "signature", editable: false) }
         }
+        .accessibilityIdentifier("dive.signatures")
     }
 
-    private func detailsCard(_ dive: Dive) -> some View {
-        Card {
-            Heading("More details", symbol: "list.bullet")
-            FactGrid { ForEach(dive.details.keys.sorted().filter { !JoinedDiveRules.isWrittenBuddy($0) }, id: \.self) { k in Fact(k, dive.details[k] ?? "") } }
+    private func saveBuddyDrawing(png: Data, raw: Data?, caption: String) {
+        guard var d = store.data.dive(diveID) else { return }
+        let drawingID = raw.flatMap { store.addFile($0, ext: "drawing", kind: "drawing", day: d.day) } ?? ""
+        guard let id = store.addFile(png, ext: "png", kind: "signature", caption: caption, day: d.day, drawingFileID: drawingID) else { return }
+        d.signatureFileIDs.append(id)
+        store.put(d, in: \.dives, action: caption == BuddyNote.handwritten ? "buddy comment" : "buddy signature")
+        store.showToast(caption == BuddyNote.handwritten ? "The comment is kept with this dive." : "The signature is kept with this dive.")
+    }
+
+    @ViewBuilder private func detailsCard(_ dive: Dive) -> some View {
+        let keys = dive.details.keys.sorted().filter { !JoinedDiveRules.isWrittenBuddy($0) && $0 != BuddyNote.typedKey }
+        if !keys.isEmpty {
+            Card {
+                Heading("More details", symbol: "list.bullet")
+                FactGrid { ForEach(keys, id: \.self) { k in Fact(k, dive.details[k] ?? "") } }
+            }
         }
     }
 
@@ -498,51 +622,163 @@ struct DivePage: View {
     }
 }
 
-/// The top band: the first photo with the place written over it; with no photo, a full band in the water's colour
-/// with a large symbol and the place name.
+/// The top band: the place in big letters on the water's colour, and on the right the dive's two signature
+/// pictures (its first two photos). On the Mac and iPad an empty place says photos can be dropped there.
 struct LogbookHero: View {
     @EnvironmentObject var store: Store
+    @Environment(\.horizontalSizeClass) private var width
     let dive: Dive
     var place = ""
-    @State private var image: CGImage?
-    @State private var waiting = false
+    var dropping = false
+    @State private var viewing: ViewedFile?
 
     var body: some View {
         let w = Water.of(dive.water)
-        let hasPhoto = !dive.photoFileIDs.isEmpty
-        let onPhoto = hasPhoto && image != nil
-        let ink: Color = onPhoto ? .white : (w.map(LogbookLook.ink) ?? .white)
+        let ink: Color = w.map(LogbookLook.ink) ?? .white
         let title = place.isEmpty ? "Place not said" : place
-        Rectangle().fill(w.map { Look.water($0) } ?? Look.field)
-            .frame(maxWidth: .infinity)
-            .frame(height: hasPhoto ? 200 : 84)
-            .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
-            .overlay { if onPhoto { LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom) } }
-            .overlay(alignment: .bottomLeading) {
-                HStack(spacing: 8) {
-                    if onPhoto { LogbookWaterMark(water: dive.water, size: 38) }
-                    else { Image(systemName: FilledSymbol.of(w?.symbol ?? "water.waves")).font(.system(size: 46, weight: .semibold)).foregroundStyle(ink) }
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(title).font(.title2.weight(.bold)).foregroundStyle(ink).lineLimit(2)
-                        Text(w?.title ?? "Water not said").font(.subheadline.weight(.semibold)).foregroundStyle(ink.opacity(0.85))
-                        if waiting { Text("Photo still coming from iCloud").font(.footnote).foregroundStyle(ink.opacity(0.85)) }
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(8)
+        let signature = DiveMedia.signature(dive, in: store.data)
+        #if os(macOS)
+        let roomy = true
+        #else
+        let roomy = width == .regular
+        #endif
+        let side: CGFloat = roomy ? 124 : 84
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: FilledSymbol.of(w?.symbol ?? "water.waves")).font(.system(size: 46, weight: .semibold)).foregroundStyle(ink)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.title2.weight(.bold)).foregroundStyle(ink).lineLimit(3)
+                Text(w?.title ?? "Water not said").font(.subheadline.weight(.semibold)).foregroundStyle(ink.opacity(0.85))
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .task(id: dive.photoFileIDs.first ?? "") { await load() }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(dive.photoFileIDs.isEmpty ? "No photo. \(title). Water: \(w?.title ?? "not said")" : "First photo of the dive. \(title)")
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            ForEach(signature, id: \.self) { id in
+                Button { viewing = ViewedFile(id: id) } label: { SignatureTile(id: id, side: side) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Signature picture. Opens it big.")
+                    .accessibilityIdentifier("dive.signature")
+            }
+            // Where a picture can still go: only where photos can be dragged in (Mac, iPad).
+            if roomy, signature.count < 2 {
+                ForEach(signature.count..<2, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 10).strokeBorder(ink.opacity(dropping ? 0.95 : 0.45), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                        .frame(width: side, height: side)
+                        .overlay {
+                            VStack(spacing: 2) {
+                                Image(systemName: "photo.badge.plus").font(.title2)
+                                Text("Drag photos here").font(.caption.weight(.semibold)).multilineTextAlignment(.center)
+                            }
+                            .foregroundStyle(ink.opacity(0.85)).padding(4)
+                        }
+                        .accessibilityIdentifier("dive.signature.empty")
+                }
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, minHeight: 84)
+        .background(w.map { Look.water($0) } ?? Look.field, in: RoundedRectangle(cornerRadius: 12))
+        .sheet(item: $viewing) { v in FileViewer(id: v.id) }
     }
+}
 
+/// One signature picture in the top band: square, rounded, white edge.
+struct SignatureTile: View {
+    @EnvironmentObject var store: Store
+    let id: String
+    var side: CGFloat
+    @State private var image: CGImage?
+    @State private var waiting = false
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10).fill(.black.opacity(0.25))
+            if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() }
+            else { Image(systemName: waiting ? "icloud.and.arrow.down" : "photo").font(.title2).foregroundStyle(.white.opacity(0.8)) }
+        }
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.9), lineWidth: 2))
+        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+        .task(id: id) { await load() }
+    }
     private func load() async {
         image = nil; waiting = false
-        guard let id = dive.photoFileIDs.first, let ref = store.data.file(id) else { return }
-        let url = store.files.url(ref.fileName), ext = ref.ext
+        guard let ref = store.data.file(id) else { return }
+        let url = store.files.url(ref.fileName), ext = ref.ext, side = side
         if store.files.isWaitingForCloud(ref.fileName) { waiting = true; try? FileManager.default.startDownloadingUbiquitousItem(at: url); return }
-        image = await Task.detached(priority: .utility) { Pictures.thumbnail(url: url, ext: ext, side: 500) }.value
+        image = await Task.detached(priority: .utility) { Pictures.thumbnail(url: url, ext: ext, side: side) }.value
+    }
+}
+
+/// Where a buddy's words are kept: a typed comment in the dive's details, a handwritten one as a drawn picture
+/// beside the signatures (told apart by its caption). No new field, so older copies of the app keep them too.
+enum BuddyNote {
+    static let typedKey = "Buddy comment"
+    static let signature = "Buddy signature"
+    static let handwritten = "Buddy comment"
+}
+
+/// The buddy types a comment. Enter makes a new line; Save keeps it.
+struct BuddyCommentSheet: View {
+    let diveID: String
+    @EnvironmentObject var store: Store
+    @State private var text = ""
+    @State private var loaded = false
+    var body: some View {
+        FormSheet(title: "Buddy comment", saveWord: "Save", canSave: true, onSave: { save() }) {
+            Card {
+                Heading("What your buddy wants to say", symbol: "keyboard")
+                NoteRow("Comment", text: $text, minHeight: 160)
+                Text("Leave it empty and press Save to take the comment away.").font(.footnote).foregroundStyle(Look.quiet)
+            }
+        }
+        .task { if !loaded { loaded = true; text = store.data.dive(diveID)?.details[BuddyNote.typedKey] ?? "" } }
+    }
+    private func save() {
+        guard var d = store.data.dive(diveID) else { return }
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        d.details[BuddyNote.typedKey] = t.isEmpty ? nil : t
+        store.put(d, in: \.dives, action: "buddy comment")
+    }
+}
+
+/// Pictures dragged onto a dive (from the Photos app, the Finder, a browser): their bytes, whatever form they come in.
+enum DroppedPicture {
+    static let types: [UTType] = [.fileURL, .image, .movie]
+    enum Got { case picture(Data), video(URL, ext: String, temporary: Bool) }
+    /// A picture's bytes, or a video as a file on disk (never read into memory whole).
+    static func bytes(_ p: NSItemProvider) async -> Got? {
+        if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            let url: URL? = await withCheckedContinuation { c in _ = p.loadObject(ofClass: URL.self) { u, _ in c.resume(returning: u) } }
+            if let url {
+                let ext = url.pathExtension.lowercased()
+                if Pictures.videoExts.contains(ext) { return .video(url, ext: ext, temporary: false) }
+                if let d = try? Data(contentsOf: url) { return .picture(d) }
+            }
+        }
+        for t in [UTType.quickTimeMovie, .mpeg4Movie, .movie] where p.hasItemConformingToTypeIdentifier(t.identifier) {
+            // The promised file is removed when the handler ends: it is copied to a place of our own first.
+            let copy: URL? = await withCheckedContinuation { c in
+                _ = p.loadFileRepresentation(forTypeIdentifier: t.identifier) { url, _ in
+                    guard let url else { c.resume(returning: nil); return }
+                    let to = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(url.pathExtension.isEmpty ? "mov" : url.pathExtension.lowercased())
+                    c.resume(returning: (try? FileManager.default.copyItem(at: url, to: to)) != nil ? to : nil)
+                }
+            }
+            if let copy { return .video(copy, ext: copy.pathExtension, temporary: true) }
+        }
+        if let d = await picture(p) { return .picture(d) }
+        return nil
+    }
+    private static func picture(_ p: NSItemProvider) async -> Data? {
+        for t in [UTType.heic, .jpeg, .png, .tiff, .image] where p.hasItemConformingToTypeIdentifier(t.identifier) {
+            // The Photos app hands over a file it writes on request (a "promise"); read it before it is cleared away.
+            let fromFile: Data? = await withCheckedContinuation { c in
+                _ = p.loadFileRepresentation(forTypeIdentifier: t.identifier) { url, _ in c.resume(returning: url.flatMap { try? Data(contentsOf: $0) }) }
+            }
+            if let fromFile { return fromFile }
+            let raw: Data? = await withCheckedContinuation { c in _ = p.loadDataRepresentation(forTypeIdentifier: t.identifier) { d, _ in c.resume(returning: d) } }
+            if let raw { return raw }
+        }
+        return nil
     }
 }
 

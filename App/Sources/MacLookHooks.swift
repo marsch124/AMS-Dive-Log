@@ -32,9 +32,31 @@ private struct MacLookHooks: ViewModifier {
                 case "macImport": NavigationStack { ImportScreen() }.frame(minWidth: 700, minHeight: 600)
                 case "macGuide": NavigationStack { GuideView() }.frame(minWidth: 700, minHeight: 600)
                 case "macNames": SettingsNamesSheet()
+                case "macDive", "macDiveOne": NavigationStack { DivePage(diveID: "dive_2380") }
+                    #if os(macOS)
+                    .frame(minWidth: 900, minHeight: 640)
+                    #endif
+                    .task { MacLookHooks.givePhotos(store, count: key == "macDive" ? 3 : 1) }
                 default: Text("No such picture key")
                 }
             }
+    }
+}
+extension MacLookHooks {
+    /// Picture runs only: puts invented pictures (the app's own guide pictures) on the sample dive.
+    @MainActor static func givePhotos(_ store: Store, count: Int) {
+        guard var d = store.data.dive("dive_2380"), d.photoFileIDs.isEmpty else { return }
+        for name in ["guide-sites", "guide-life", "guide-trips"].prefix(count) {
+            #if os(macOS)
+            let raw = NSImage(named: name)?.tiffRepresentation
+            #else
+            let raw = UIImage(named: name)?.pngData()
+            #endif
+            guard let raw, let jpg = Pictures.jpeg(from: raw),
+                  let id = store.addFile(jpg, ext: "jpg", kind: "photo", day: d.day) else { continue }
+            d.photoFileIDs.append(id)
+        }
+        store.put(d, in: \.dives, action: "picture run")
     }
 }
 extension View { func macLookHooks() -> some View { modifier(MacLookHooks()) } }

@@ -6,6 +6,42 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.5.3", date: "8 December 2026", groups: [
+            WhatsNewGroup(title: "New", lines: [
+                "Signature pictures: the top band of a dive now shows the place on the water's colour, with the first two photos as two square pictures on the right. A tap on one shows it bigger. Before, the first photo filled the whole band behind the place name (200 high) and there was no second picture.",
+                "On the Mac and iPad, a place without a picture shows a dashed box \"Drag photos here\".",
+                "In the Photos card, right-click a photo (Mac) or press and hold it (iPhone and iPad) and choose \"Make it a signature picture\": it moves to the front. Videos are never signature pictures.",
+                "Drag and drop: on an open dive (Mac and iPad) drag photos or videos from the Photos app or the Finder onto the page. A magenta frame says \"Let go to add them to this dive\". They are added after the photos already there, each photo keeps the day it was taken, and a message says how many were added.",
+                "Videos: Change > \"Photos and videos\" now picks videos too, and dropped videos work too. The card on a dive's page is now called \"Photos, videos and sketches\" (before: \"Photos and sketches\") and has a player for each video. A video's small picture shows its first moment. Videos are kept in the same list as photos, with no new field, so older versions of the app keep them.",
+                "Buddy signature and comment: a panel is now always on a dive's page. Before, the Signatures panel showed only once a signature existed, and signing was only possible inside Change after adding the panel.",
+                "The panel has the violet main button \"Let your buddy sign\", then \"Comment by hand\" (Apple Pencil or finger) and \"Type a comment\" (keyboard; save it empty to remove it).",
+                "A typed comment shows under \"Comment from your buddy\"; a handwritten one under \"Comment written by hand\".",
+            ]),
+            WhatsNewGroup(title: "Changed", lines: [
+                "Equipment's sign is now a pressure gauge. Before, it was a wrench and a screwdriver, which looked like tools. Service keeps the wrench.",
+            ]),
+            WhatsNewGroup(title: "Fixed", lines: [
+                "The Mac app went slow, and for a while did not answer clicks, after \"Make a copy\" or after an import. Settings showed \"Reading …\" beside the safety copies for a long time. This is fixed.",
+                "Cause 1: every message from iCloud about your logbook file (progress of an upload, then \"uploaded\"; each one arrived twice) made the app read the whole logbook again (about 1,400 dives) and redraw every screen, even when nothing had changed, and also after the app's own saves.",
+                "Now the app reads the logbook again only when the file really changed, which means another device saved it. Before, it read it on every message.",
+                "Now the app waits until a burst of iCloud messages is over (0.7 seconds after the last one) and then looks once. Before, a burst meant many reads, one after the other.",
+                "Now a screen is redrawn only when something really changed. Before, it was redrawn after every read, even when the logbook was the same.",
+                "Cause 2: the Safety copies list in Settings read every copy again each time the list changed. Each copy is a whole logbook, and there were 47 copies.",
+                "Now the list reads only the copies it shows: 8 at first, all 47 after \"Show all\". Before, it read all 47 at once.",
+                "Now each copy is read only once while the app is open; when you look again, the answer is already there. Before, every look read it again.",
+                "Nothing about your data changed: no dive, copy or file was touched, and the safety copies are the same.",
+            ]),
+            WhatsNewGroup(title: "New in your logbook (data, brought in with an import file)", lines: [
+                "The first highlight is in: \"Box Ek cave map\", the underwater cave map you made with Anna in 2013.",
+                "Its page holds the map to zoom into, the book, and the project journal.",
+                "You find it on the board under Highlights.",
+            ]),
+            WhatsNewGroup(title: "How it works", lines: [
+                "Settings: the line about daily copies now says the list shows 8 copies, with what each holds (dives, dive sites) beside it.",
+                "A dive's page: the first line now tells about the signature pictures and dragging; the last line mentions \"Let your buddy sign\". Equipment's line names the pressure gauge.",
+                "Signs in this app: four new signs (pressure gauge, dashed box, magenta frame, violet signature button).",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.5.2", date: "8 December 2026", groups: [
             WhatsNewGroup(title: "New", lines: [
                 "Every part now has a \"How it works\" button in its top bar (a question mark in a circle; on the Mac with the words). It opens the guide right at that part, for example Old logbooks opens at \"Old logbooks\". Before, the guide was only in Settings and always started at the top.",

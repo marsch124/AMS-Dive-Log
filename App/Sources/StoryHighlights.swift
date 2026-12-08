@@ -329,11 +329,13 @@ struct StoryBookReader: View {
 struct StoryVideo: View {
     @EnvironmentObject var store: Store
     let fileID: String
+    /// nil = as tall as there is room (the big viewer).
+    var height: CGFloat? = 220
     @State private var player: AVPlayer?
     var body: some View {
         Group {
             if let player {
-                VideoPlayer(player: player).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 8))
+                VideoPlayer(player: player).frame(height: height).frame(maxHeight: height == nil ? .infinity : nil).clipShape(RoundedRectangle(cornerRadius: 8))
             } else {
                 Label("Still coming from iCloud", systemImage: "icloud.and.arrow.down.fill").font(.subheadline).foregroundStyle(Tint.sky.color).frame(maxWidth: .infinity, minHeight: 40)
             }

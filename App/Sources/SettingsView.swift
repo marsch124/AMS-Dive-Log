@@ -170,7 +170,7 @@ struct SettingsCopiesCard: View {
             }
         }
         .accessibilityIdentifier("settings.copies")
-        .task(id: store.safetyCopies.map(\.path)) { await read() }
+        .task(id: (showAll ? store.safetyCopies : Array(store.safetyCopies.prefix(8))).map(\.path)) { await read() }
         .onAppear { store.refreshCopies() }
         .confirmationDialog("Put the logbook back as it was in this copy?", isPresented: Binding(get: { putBack != nil }, set: { if !$0 { putBack = nil } }), titleVisibility: .visible) {
             Button("Put back") { if let u = putBack { _ = store.restore(from: u) }; putBack = nil }
@@ -180,14 +180,22 @@ struct SettingsCopiesCard: View {
         }
     }
 
+    /// What each copy holds, read once per copy for as long as the app runs (a copy never changes;
+    /// each one is a whole logbook, so reading all of them again on every visit kept the Mac busy).
+    static var known: [String: String] = [:]
+
     private func read() async {
-        let urls = store.safetyCopies
-        for u in urls where contents[u.path] == nil {
-            let text: String = await Task.detached {
+        let shown = showAll ? store.safetyCopies : Array(store.safetyCopies.prefix(8))
+        for u in shown where contents[u.path] == nil {
+            let key = u.path + "|" + (Store.signature(u) ?? "")
+            if let text = Self.known[key] { contents[u.path] = text; continue }
+            if Task.isCancelled { return }
+            let text: String = await Task.detached(priority: .utility) {
                 guard let d = (try? Data(contentsOf: u)).flatMap({ try? JSONDecoder.app.decode(AppData.self, from: $0) }) else { return "Could not be read" }
                 let c = d.counts
                 return "\(Num.count(c["dives"] ?? 0, "dive", "dives")), \(Num.count(c["sites"] ?? 0, "dive site", "dive sites"))"
             }.value
+            Self.known[key] = text
             contents[u.path] = text
         }
     }

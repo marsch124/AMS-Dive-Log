@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import PDFKit
+import AVKit
 import ImageIO
 import UniformTypeIdentifiers
 import DiveCore
@@ -14,11 +15,33 @@ typealias PlatformImage = NSImage
 typealias PlatformImage = UIImage
 #endif
 
+/// A video picked in Photos, handed over as a file (copied to a place of our own before the picker clears it).
+struct PickedMovie: Transferable {
+    let url: URL
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .movie) { received in
+            let ext = received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
+            try FileManager.default.copyItem(at: received.file, to: copy)
+            return PickedMovie(url: copy)
+        }
+    }
+}
+
 enum Pictures {
+    static let videoExts = DiveMedia.videoEndings
+    static func isVideo(_ ref: FileRef?) -> Bool { DiveMedia.isVideo(ref) }
     /// A small picture of a file: an image scaled down, or the first page of a PDF. Nil when it is not a picture
     /// or not on this device yet.
     static func thumbnail(url: URL, ext: String, side: CGFloat) -> CGImage? {
         let px = side * 3
+        if Pictures.videoExts.contains(ext.lowercased()) {
+            // A video: its first moment as a still.
+            let g = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            g.appliesPreferredTrackTransform = true
+            g.maximumSize = CGSize(width: px, height: px)
+            return try? g.copyCGImage(at: .zero, actualTime: nil)
+        }
         if ext == "pdf" {
             guard let doc = PDFDocument(url: url), let page = doc.page(at: 0) else { return nil }
             return cg(page.thumbnail(of: CGSize(width: px, height: px), for: .mediaBox))
@@ -98,6 +121,10 @@ struct FileStrip: View {
     var editable = true
     /// The day of the dive, to keep with the files.
     var day = ""
+    /// A dive's photos: "Make it a signature picture" in the picture's menu (it moves to the front).
+    var onSignature: ((String) -> Void)? = nil
+    /// A dive's photos may also be videos (kept in the same list, as files of kind "video").
+    var allowsVideo = false
     @State private var picked: [PhotosPickerItem] = []
     @State private var importing = false
     @State private var taking = false
@@ -110,10 +137,13 @@ struct FileStrip: View {
                     ForEach(ids, id: \.self) { id in
                         Button { viewing = ViewedFile(id: id) } label: { FileThumb(id: id) }
                             .buttonStyle(.plain)
-                            .contextMenu { if editable { Button("Remove from here", role: .destructive) { ids.removeAll { $0 == id } } } }
+                            .contextMenu {
+                                if let onSignature, !Pictures.isVideo(store.data.file(id)) { Button { onSignature(id) } label: { Label("Make it a signature picture", systemImage: "star.square.on.square") } }
+                                if editable { Button("Remove from here", role: .destructive) { ids.removeAll { $0 == id } } }
+                            }
                     }
                     if editable {
-                        PhotosPicker(selection: $picked, matching: .images) { addLabel("Photos", "photo.on.rectangle") }.buttonStyle(.plain)
+                        PhotosPicker(selection: $picked, matching: allowsVideo ? .any(of: [.images, .videos]) : .images) { addLabel(allowsVideo ? "Photos and videos" : "Photos", "photo.on.rectangle") }.buttonStyle(.plain)
                         Button { importing = true } label: { addLabel("Files", "folder") }.buttonStyle(.plain)
                         #if os(iOS)
                         if CameraPicker.isAvailable { Button { taking = true } label: { addLabel("Take a photo", "camera") }.buttonStyle(.plain) }
@@ -127,6 +157,14 @@ struct FileStrip: View {
             guard !items.isEmpty else { return }
             Task {
                 for item in items {
+                    if allowsVideo, item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+                        // Handed over as a file and copied in: a long video never sits in memory whole.
+                        guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { continue }
+                        defer { try? FileManager.default.removeItem(at: movie.url) }
+                        let ext = movie.url.pathExtension.isEmpty ? "mov" : movie.url.pathExtension.lowercased()
+                        if let id = store.addFile(copying: movie.url, ext: ext, kind: "video", day: day) { ids.append(id) }
+                        continue
+                    }
                     guard let raw = try? await item.loadTransferable(type: Data.self), let jpg = Pictures.jpeg(from: raw) else { continue }
                     let taken = Pictures.dayTaken(raw)
                     if let id = store.addFile(jpg, ext: "jpg", kind: kind, day: taken.isEmpty ? day : taken) { ids.append(id) }
@@ -139,9 +177,13 @@ struct FileStrip: View {
             for url in urls {
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                guard let bytes = try? Data(contentsOf: url) else { continue }
                 let ext = url.pathExtension.lowercased()
-                let k = ext == "pdf" ? (kind == "photo" ? "pdf" : kind) : kind
+                if kind == "photo" && Pictures.videoExts.contains(ext) {
+                    if let id = store.addFile(copying: url, ext: ext, kind: "video", name: url.lastPathComponent, day: day) { ids.append(id) }
+                    continue
+                }
+                guard let bytes = try? Data(contentsOf: url) else { continue }
+                let k = ext == "pdf" ? (kind == "photo" ? "pdf" : kind) : (kind == "photo" && Pictures.videoExts.contains(ext) ? "video" : kind)
                 if let id = store.addFile(bytes, ext: ext, kind: k, name: url.lastPathComponent, day: day) { ids.append(id) }
             }
         }
@@ -205,6 +247,8 @@ struct FileViewer: View {
                             .onAppear { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
                     } else if ref.ext == "pdf" {
                         PDFPageView(url: url, page: $page, singlePage: false)
+                    } else if Pictures.isVideo(ref) {
+                        StoryVideo(fileID: id, height: nil)
                     } else if let img = PlatformImage(contentsOfFile: url.path), let cg = Pictures.cg(img) {
                         ScrollView([.horizontal, .vertical]) {
                             Image(decorative: cg, scale: 1).resizable().scaledToFit()

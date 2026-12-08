@@ -104,13 +104,13 @@ enum GuideParts {
             "Where the number you wrote and the count by date differ, both show: \"412 (410 by date)\".",
         ]),
         GuidePart(key: "divepage", title: "A dive's page", symbol: "doc.text", lines: [
-            "A photo stands on top; without one, a band in the colour of the water.",
+            "The place stands on the water's colour with your first two photos beside it; a tap shows one bigger, and photos or videos dragged onto the page (Mac, iPad) are added.",
             "The head card holds the date, the place, depth and time.",
             "Each diver has a side; the plan stands beside what happened. In Team, a tap on a name under \"Dived together\" jumps to that diver's side.",
             "Change (Command-E), Print or share, and Remove (with Undo for a moment) sit in the top bar.",
             "Sea life: \"First seen on this dive\" lists what you saw here for the first time.",
             "A star explains itself: \"Why this dive has a star\".",
-            "The completeness card says what is still missing; a card \"To check\" lists best guesses, and Checked clears them.",
+            "The completeness card says what is still missing, \"To check\" lists best guesses, and \"Let your buddy sign\" takes a signature or comment.",
         ]),
         GuidePart(key: "books", title: "Old logbooks", symbol: "books.vertical", lines: [
             "Add a scanned logbook: a PDF (on the Mac you can also drop the file on the page).",
@@ -177,8 +177,8 @@ enum GuideParts {
             "Every line is typed by you; nothing is added by itself.",
             "Print career makes the instructor record as a page.",
         ]),
-        GuidePart(key: "equipment", title: "Equipment", symbol: "wrench.and.screwdriver", lines: [
-            "Gear is grouped by kind; each piece shows its use and its next day.",
+        GuidePart(key: "equipment", title: "Equipment", symbol: "gauge.open.with.lines.needle.33percent", lines: [
+            "Gear (marked with a pressure gauge) is grouped by kind; each piece shows its use and its next day.",
             "The next service, visual or hydro day is the last note of that kind (or the day bought) plus the months you set.",
             "Service and tests: a note holds a cost and papers.",
             "Retire a piece when you stop using it; it stays in your records.",
@@ -226,7 +226,7 @@ enum GuideParts {
             "The two divers: who you are, and who the other diver is.",
             "Sync and storage: the data lives in iCloud; every device keeps its own full copy as well. A device whose app is older than the data stays read-only: \"Update this device first.\"",
             "Make a copy writes a safety copy; \"Prove a copy\" reads one back byte for byte.",
-            "A copy is also made once a day; the last 60 daily copies are kept.",
+            "A copy is also made once a day; the last 60 daily copies are kept, and the list shows 8 of them with what each holds (dives, dive sites) beside it.",
             "Put back from this copy: first a copy of today is made, then the old state returns.",
             "The change log lists who changed what and when.",
             "The board: hide the tiles you do not use.",

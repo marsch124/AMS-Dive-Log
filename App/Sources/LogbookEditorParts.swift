@@ -192,7 +192,7 @@ struct LogbookPartEditor: View {
         let items = store.data.live(store.data.gear).filter { !$0.retired && ($0.ownerID == part.diverID || $0.ownerID.isEmpty) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         return Card {
-            Heading(title("Equipment used"), symbol: "wrench.and.screwdriver")
+            Heading(title("Equipment used"), symbol: "gauge.open.with.lines.needle.33percent")
             FieldGrid(minimum: 160) {
                 ForEach(items) { g in
                     let on = part.equipmentIDs.contains(g.id)

@@ -47,7 +47,7 @@ public enum Panel: String, CaseIterable, Identifiable {
         case .basics: "Dive"; case .conditions: "Conditions"; case .team: "Team"; case .gas: "Gas"; case .plan: "Plan and what happened"
         case .deco: "Stops"; case .wreck: "Wreck"; case .cave: "Cave or mine"; case .ice: "Ice"; case .altitude: "Altitude"
         case .teaching: "Teaching"; case .pulse: "Pulse and oxygen"; case .equipment: "Equipment"; case .seaLife: "Sea life"
-        case .notes: "Notes"; case .media: "Photos and sketches"; case .scan: "Logbook page"; case .signatures: "Signatures"
+        case .notes: "Notes"; case .media: "Photos, videos and sketches"; case .scan: "Logbook page"; case .signatures: "Signatures"
         case .nearMiss: "Near miss"; case .symptoms: "Unwell after the dive"; case .details: "More details"
         }
     }

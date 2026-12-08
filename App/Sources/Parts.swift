@@ -17,7 +17,7 @@ enum Part: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .scuba: "water.waves"; case .free: "lungs"; case .oldBooks: "books.vertical"; case .highlights: "star"
         case .sites: "map"; case .life: "fish"; case .people: "person.2"; case .trips: "airplane"; case .certificates: "person.text.rectangle"
-        case .career: "graduationcap"; case .equipment: "wrench.and.screwdriver"; case .planning: "checklist"; case .due: "bell"
+        case .career: "graduationcap"; case .equipment: "gauge.open.with.lines.needle.33percent"; case .planning: "checklist"; case .due: "bell"
         case .numbers: "chart.bar"; case .medical: "cross.case"; case .settings: "gearshape"
         }
     }

@@ -87,6 +87,11 @@ Hero photo (or a band in the water colour), head card, a "To check" card with th
 - Sketch: PencilKit (finger or Pencil on iOS, mouse on the Mac), stored as a file.
 - Day photos: pick photos of the day, then "Keep N".
 - Wet notes: a photo is read with Vision on the device; `WetNotesRules` finds day, time, pressures, temperature, depth and minutes. Values go only into EMPTY fields and are marked to check.
+- Media (`DiveMedia`): a dive's `photoFileIDs` holds photos AND videos (no new field, so older versions keep them). A video is a file of kind "video" or with ending mov, mp4 or m4v. `pictures` and `videos` split the list; `signature` = the first two pictures (a video first is skipped, never a signature). `makingSignature(id)` moves one photo to index 0 (nothing happens if it is already first or missing).
+- Top band (`LogbookHero`): the place on the water's colour (a band of at least 84 high; before 0.5.3 the first photo filled a 200-high band) with the signature pictures as square tiles on the right; a tap opens the picture bigger. On Mac/iPad an empty spot shows a dashed box "Drag photos here". In the Photos card, right-click (Mac) or press and hold (iPhone/iPad) a photo: "Make it a signature picture" (not offered for videos).
+- Drop (`addDropped`, `DroppedPicture`): the open dive accepts file URLs, images and movies. While held over the page, or while adding, a magenta frame (4 pt) says "Let go to add them to this dive" ("Adding …" while working). Dropped pictures are made like the Photos button makes them (JPEG, 3000 points); each keeps the day it was taken (else the dive's day); everything is added after the photos already there; a message says how many came in. Change > "Photos and videos" picks videos too; the card is "Photos, videos and sketches" with a player per video and a video's thumbnail is its first moment.
+- Buddy panel (`signaturesCard`, "Buddy signature and comment"): always on the dive page. Main violet button "Let your buddy sign" ("Add another signature" once signed); small buttons "Comment by hand" (drawn; stored as a signature file whose caption is `BuddyNote.handwritten`) and "Type a comment" ("Change the comment" when one exists) which opens `BuddyCommentSheet` (Save empty removes it; text kept in `details[BuddyNote.typedKey]`). A typed comment shows under "Comment from your buddy", a handwritten one under "Comment written by hand"; each diver's own signature shows "Signed by <name>".
+- Equipment's sign is a pressure gauge (`gauge.open.with.lines.needle.33percent`); Service keeps the wrench. New signs in "Signs in this app": gauge, dashed box, magenta frame, violet signature button.
 - Photos are re-encoded to JPEG, at most 3000 points on the long side. Removing a photo shows a toast with Undo.
 
 ## 4. Old logbooks (`LaneBooks`, `BooksDesk`)
@@ -108,6 +113,7 @@ Hero photo (or a band in the water colour), head card, a "To check" card with th
 
 ## 6. Highlights, sites, sea life, people, trips
 - Highlights: cards, a "Stars" list, a story page (map, PDF book, journal, photos and video, dives, sessions, people, links, places). Add: Option-Command-N.
+- Highlights can come in through an import file: the highlight with its journal entries (`journal`) and `files` entries; the bytes sit in the "<name> files" folder beside the file. A file of kind "map" is the map to zoom into, kind "book" a PDF book (`StoryRules.fileKind`); other files are media or video. The first one: "Box Ek cave map" (0.5.3).
 - Sites: List or Map (pins in the water colour). Kinds: shore, boat, pool, quarry, mine, cave, lake, wreck. A site page shows its dives and can be printed.
 - Sea life: search and sort. Groups: Fish, Rays and sharks, Reptiles, Mammals, Invertebrates, Corals and plants, Other.
 - People: grouped by role; roles are chips (a person may have several).
@@ -154,6 +160,10 @@ Hero photo (or a band in the water colour), head card, a "To check" card with th
 - Daily safety copy "Daily yyyy-MM-dd.json" (60 kept), each read back and counted. Named copies ("Before putting back", "Proof...", "Copy...") are all kept.
 - Put back: first a "Before putting back" copy; then every restored record is stamped "now", and what exists now but not in the copy is tombstoned.
 - Proof: writes a copy, reads it back byte for byte, decodes and counts it; sets `lastRestoreProofAt`.
+- Re-reading the shared file: the app keeps a signature (size + modified date) of the shared file as last read or written here. It reads `divelog.json` again only when the signature differs, or iCloud conflict copies exist, or changes here wait to be shared. Its own save updates the signature, so it does not read its own save back.
+- iCloud signals (upload progress, "uploaded"; each arrives twice) are coalesced: the app looks once, 0.7 s after the last signal of a burst.
+- Published values (the logbook, status lines, lists) are set only when they differ from the current value, so a read that finds nothing new redraws nothing.
+- Safety copies list (Settings): reads only the copies shown (8, or all after "Show all"). What a copy holds (counts of dives, dive sites) is cached per path + size + modified date for the app's run, so each copy is read at most once while the app is open. Until read, the line shows "Reading …".
 - iCloud conflict copies are merged in. A changed iCloud account sets the old local copy aside.
 - Change log: who, when, what, before, after; actions: new, changed, removed, put back, imported, checked.
 

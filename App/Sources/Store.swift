@@ -87,7 +87,7 @@ final class Store: ObservableObject {
         files = FilesFolder(folder: home.appendingPathComponent("Files"))
         // Live updates: another device's save shows up here by itself. (Not for tests and not for a given root.)
         if !isTestRun && root == nil {
-            watcher = FileWatcher(url: dataURL) { [weak self] in Task { @MainActor in self?.load() } }
+            watcher = FileWatcher(url: dataURL) { [weak self] in Task { @MainActor in self?.loadSoon() } }
         }
         // 1. What this device itself last knew — also everything typed while iCloud was off or out of reach.
         //    Only for the SAME Apple account: after a change of account the old copy is set aside, never merged
@@ -168,49 +168,85 @@ final class Store: ObservableObject {
         // There, but iCloud still has to fetch the content: come back when it has (the watcher calls load again).
         guard sharedIsLocal else { return .unreadable }
         var found = Found.unreadable
+        var seen: String?
         var err: NSError?
         coordinator.coordinate(readingItemAt: dataURL, options: [.withoutChanges], error: &err) { url in
             guard let raw = try? Data(contentsOf: url) else { return }
             if raw.isEmpty { found = .absent; return }
-            if let d = try? JSONDecoder.app.decode(AppData.self, from: raw) { found = .read(d) } else { found = .damaged(raw) }
+            if let d = try? JSONDecoder.app.decode(AppData.self, from: raw) { found = .read(d); seen = Store.signature(url) } else { found = .damaged(raw) }
         }
+        if err == nil, case .read = found { lastSeen = seen }
         return err == nil ? found : .unreadable
     }
 
+    /// iCloud's signals come in bursts (upload progress, then "uploaded", each twice): one look for the whole burst.
+    private var loadWork: Task<Void, Never>?
+    func loadSoon() {
+        loadWork?.cancel()
+        loadWork = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            self?.load()
+        }
+    }
+
+    /// Size + date of the shared file as last read or written here. The same again = nothing new to read.
+    private var lastSeen: String?
+    nonisolated static func signature(_ url: URL) -> String? {
+        // Asked of the disk each time (a URL keeps old answers about its file).
+        guard let a = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let size = a[.size] as? Int, let date = a[.modificationDate] as? Date else { return nil }
+        return "\(size)-\(date.timeIntervalSinceReferenceDate)"
+    }
+    /// Sets a published value only when it really changes: every published change redraws every screen,
+    /// and with 1,400 dives a redraw is what made the Mac stop answering.
+    private func set<T: Equatable>(_ path: ReferenceWritableKeyPath<Store, T>, _ value: T) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
+    }
+
     func load() {
+        // Nothing new since the last read or write here (e.g. iCloud reporting on our own upload): no re-read,
+        // no redraw. Conflict copies are still looked at.
+        if sharedLoaded, fileState == .ready, !waitingToShare, let seen = lastSeen, Store.signature(dataURL) == seen,
+           NSFileVersion.unresolvedConflictVersionsOfItem(at: dataURL)?.isEmpty ?? true {
+            refreshCloudState()
+            return
+        }
         switch readShared() {
         case .read(let shared):
             // Merge, never a blind replace: anything this device changed that is not saved yet stays.
-            data = AppData.merged(data, shared)
-            lastSynced = Date()
+            let merged = AppData.merged(data, shared)
+            let changed = merged != data
+            if changed { data = merged }
+            if changed || lastSynced.map({ Date().timeIntervalSince($0) > 60 }) ?? true { lastSynced = Date() }
             let first = !sharedLoaded
             sharedLoaded = true
-            fileState = .ready
+            set(\.fileState, .ready)
             if first || waitingToShare { scheduleSave() }
         case .damaged(let raw):
             // Never written over blind: its bytes are parked (once per content), and a person decides.
             park(raw)
-            if !sharedLoaded { fileState = .damaged }
+            if !sharedLoaded { set(\.fileState, .damaged) }
         case .unreadable:
-            if !sharedLoaded { fileState = .waiting }
+            if !sharedLoaded { set(\.fileState, .waiting) }
         case .absent:
             if sharedLoaded { break }
             if !inCloud || isTestRun {
-                sharedLoaded = true; fileState = .ready
+                sharedLoaded = true; set(\.fileState, .ready)
             } else if data.holdsNothing {
                 // A device with nothing on it: "there is no file" is never decided by a timer or by iCloud's first
                 // (often empty) answer. It stays "looking" until the file shows up — or the person says there is none.
-                fileState = .looking
+                set(\.fileState, .looking)
             } else if watcher?.cloudListIsKnown == true || Date().timeIntervalSince(startedLooking) > 45 {
                 // This device HOLDS records and iCloud lists no file: writing them cannot destroy anything.
-                sharedLoaded = true; fileState = .ready
+                sharedLoaded = true; set(\.fileState, .ready)
                 scheduleSave()
             } else {
-                fileState = .looking
+                set(\.fileState, .looking)
             }
         }
         mergeConflictCopies()
-        syncPlace = inCloud ? "iCloud" : "This device"
+        set(\.syncPlace, inCloud ? "iCloud" : "This device")
         tidy()
         refreshCopies()
         refreshCloudState()
@@ -261,17 +297,20 @@ final class Store: ObservableObject {
     var inCloud: Bool { dataURL.path.contains("Mobile Documents") }
 
     func refreshCloudState() {
-        guard inCloud else { cloudState = "Not in iCloud — turn on iCloud Drive for the app on every device"; return }
+        guard inCloud else { set(\.cloudState, "Not in iCloud — turn on iCloud Drive for the app on every device"); return }
         let keys: Set<URLResourceKey> = [.ubiquitousItemDownloadingStatusKey, .ubiquitousItemIsDownloadingKey, .ubiquitousItemIsUploadingKey,
                                          .ubiquitousItemIsUploadedKey, .ubiquitousItemDownloadingErrorKey, .ubiquitousItemUploadingErrorKey]
-        guard let v = try? dataURL.resourceValues(forKeys: keys) else { cloudState = "No shared file yet"; return }
-        if let e = v.ubiquitousItemUploadingError { cloudState = "The upload failed: \(e.localizedDescription)"; return }
-        if let e = v.ubiquitousItemDownloadingError { cloudState = "The download failed: \(e.localizedDescription)"; return }
-        if v.ubiquitousItemIsDownloading == true { cloudState = "Downloading…"; return }
-        if v.ubiquitousItemIsUploading == true { cloudState = "Uploading…"; return }
-        if let s = v.ubiquitousItemDownloadingStatus, s != .current { cloudState = "A newer version is waiting in iCloud"; return }
-        if v.ubiquitousItemIsUploaded == false { cloudState = "Waiting to upload"; return }
-        cloudState = "Up to date"
+        set(\.cloudState, Store.cloudWords(try? dataURL.resourceValues(forKeys: keys)))
+    }
+    private static func cloudWords(_ v: URLResourceValues?) -> String {
+        guard let v else { return "No shared file yet" }
+        if let e = v.ubiquitousItemUploadingError { return "The upload failed: \(e.localizedDescription)" }
+        if let e = v.ubiquitousItemDownloadingError { return "The download failed: \(e.localizedDescription)" }
+        if v.ubiquitousItemIsDownloading == true { return "Downloading…" }
+        if v.ubiquitousItemIsUploading == true { return "Uploading…" }
+        if let s = v.ubiquitousItemDownloadingStatus, s != .current { return "A newer version is waiting in iCloud" }
+        if v.ubiquitousItemIsUploaded == false { return "Waiting to upload" }
+        return "Up to date"
     }
 
     private var hasNewestVersion: Bool {
@@ -350,6 +389,7 @@ final class Store: ObservableObject {
         var problem: String?
         var held = false
         var blocked = false
+        var written: String?
         let fm = FileManager.default
         coordinator.coordinate(writingItemAt: dataURL, options: .forMerging, error: &err) { url in
             if fm.fileExists(atPath: url.path) {
@@ -364,8 +404,9 @@ final class Store: ObservableObject {
             }
             // A file a newer version saved is never written by this older one.
             guard toWrite.format <= AppData.currentFormat else { held = true; return }
-            do { try JSONEncoder.app.encode(toWrite).write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen]) } catch { problem = error.localizedDescription }
+            do { try JSONEncoder.app.encode(toWrite).write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen]); written = Store.signature(url) } catch { problem = error.localizedDescription }
         }
+        if problem == nil, err == nil, let written { lastSeen = written }
         if let err { problem = err.localizedDescription }
         if blocked {
             // Not a failure to alarm anyone about: the change IS stored on this device.
@@ -375,7 +416,7 @@ final class Store: ObservableObject {
             return
         }
         if held { data = toWrite; refreshCloudState(); return }
-        if problem == nil { data = toWrite; waitingToShare = false; writeLocal(); setAsideOfflineFile() } else { waitingToShare = true; retrySoon() }
+        if problem == nil { if toWrite != data { data = toWrite }; set(\.waitingToShare, false); writeLocal(); setAsideOfflineFile() } else { waitingToShare = true; retrySoon() }
         noteSave(problem)
         dailySafetyCopy()
         refreshCloudState()
@@ -447,9 +488,9 @@ final class Store: ObservableObject {
     }
 
     func refreshCopies() {
-        safetyCopies = ((try? FileManager.default.contentsOfDirectory(at: copiesURL, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+        set(\.safetyCopies, ((try? FileManager.default.contentsOfDirectory(at: copiesURL, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
             .filter { $0.pathExtension == "json" }
-            .sorted { (mod($0) ?? .distantPast) > (mod($1) ?? .distantPast) }
+            .sorted { (mod($0) ?? .distantPast) > (mod($1) ?? .distantPast) })
     }
     func mod(_ u: URL) -> Date? { (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
 
@@ -590,6 +631,21 @@ final class Store: ObservableObject {
 
     /// Keeps the bytes as a file beside the records and returns the new file's id (nil when it could not be written).
     @discardableResult
+    /// A video (or any big file) added from a file on disk: copied, its fingerprint read piece by piece.
+    func addFile(copying source: URL, ext: String, kind: String, name: String = "", day: String = "") -> String? {
+        guard !needsUpdate else { showToast("Update this device first."); return nil }
+        guard let handle = try? FileHandle(forReadingFrom: source) else { return nil }
+        defer { try? handle.close() }
+        var hasher = SHA256(), size = 0
+        while let chunk = try? handle.read(upToCount: 4 << 20), !chunk.isEmpty { hasher.update(data: chunk); size += chunk.count }
+        var ref = FileRef()
+        ref.meta = Meta(now: Date())
+        ref.kind = kind; ref.ext = ext.lowercased(); ref.name = name; ref.day = day
+        ref.bytes = size; ref.sha = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        guard files.copy(from: source, to: ref.fileName) else { showToast("The file could not be kept."); return nil }
+        put(ref, in: \.files)
+        return ref.id
+    }
     func addFile(_ bytes: Data, ext: String, kind: String, name: String = "", caption: String = "", day: String = "", drawingFileID: String = "") -> String? {
         guard !needsUpdate else { showToast("Update this device first."); return nil }
         var ref = FileRef()
@@ -750,6 +806,16 @@ final class FilesFolder {
     }
     func url(_ fileName: String) -> URL { folder.appendingPathComponent(fileName) }
 
+    /// A big file (a video) copied in from disk, never held in memory whole.
+    func copy(from source: URL, to fileName: String) -> Bool {
+        var ok = false
+        var err: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: url(fileName), options: .forReplacing, error: &err) { u in
+            try? FileManager.default.removeItem(at: u)
+            ok = (try? FileManager.default.copyItem(at: source, to: u)) != nil
+        }
+        return ok && err == nil
+    }
     func write(_ bytes: Data, to fileName: String) -> Bool {
         var ok = false
         var err: NSError?

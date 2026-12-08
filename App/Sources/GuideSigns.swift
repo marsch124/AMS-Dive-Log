@@ -94,6 +94,16 @@ struct GuideSigns: View {
             GuideSign(meaning: "A question mark in a circle at the top of a part: How it works, opened at that part. On the Mac it says \"How it works\".") {
                 Image(systemName: "questionmark.circle")
             }
+            GuideSign(meaning: "A pressure gauge: Equipment. (The wrench stays for Service.)") { Image(systemName: "gauge.open.with.lines.needle.33percent") }
+            GuideSign(meaning: "A dashed box on a dive's top band: a place for a signature picture. Drag a photo onto the page to fill it.") {
+                RoundedRectangle(cornerRadius: 6).strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])).frame(width: 28, height: 28)
+            }
+            GuideSign(meaning: "A magenta frame over a dive: let go and the photos or videos you hold are added to this dive.") {
+                RoundedRectangle(cornerRadius: 6).strokeBorder(Tint.magenta.color, lineWidth: 3).frame(width: 28, height: 28)
+            }
+            GuideSign(meaning: "A violet button \"Let your buddy sign\": hand the device to your buddy to sign.") {
+                Image(systemName: "signature").foregroundStyle(Tint.violet.color)
+            }
             GuideSign(meaning: "Three lines: press and hold, then drag, to put things in your order.") { Image(systemName: "line.3.horizontal") }
             GuideSign(meaning: "Coloured bars in Numbers: counts. Each chart picks its own colours; only \"By water\" uses the water's.") {
                 HStack(spacing: 3) {
