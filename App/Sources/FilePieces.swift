@@ -64,7 +64,14 @@ enum Pictures {
         guard let img = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
         let out = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(dest, img, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        // Keep where and when it was taken (GPS and the day), so a site can take its position from the photo.
+        // The orientation is left out: the picture is already turned upright.
+        var props: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.85]
+        if let src = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] {
+            if let gps = src[kCGImagePropertyGPSDictionary] { props[kCGImagePropertyGPSDictionary] = gps }
+            if let exif = src[kCGImagePropertyExifDictionary] { props[kCGImagePropertyExifDictionary] = exif }
+        }
+        CGImageDestinationAddImage(dest, img, props as CFDictionary)
         return CGImageDestinationFinalize(dest) ? out as Data : nil
     }
     /// The day a photo was taken ("2026-08-14"), read from the picture itself; "" when it does not say.
