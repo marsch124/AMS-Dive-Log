@@ -317,6 +317,7 @@ struct DivePage: View {
                 if !dive.weather.isEmpty { Fact("Weather", dive.weather) }
                 if !dive.entry.isEmpty { Fact("Entry", dive.entry) }
             }
+            Imports010WeatherFill(dive: dive)
         }
     }
 

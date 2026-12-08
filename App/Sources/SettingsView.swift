@@ -16,6 +16,7 @@ struct SettingsView: View {
             SettingsSyncCard()
             SettingsCopiesCard()
             SettingsLogCard()
+            Imports010WeatherBatchCard()
             boardCard
             Card {
                 Heading("Bring in and help", symbol: "questionmark.circle")

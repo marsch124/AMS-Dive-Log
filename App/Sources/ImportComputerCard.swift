@@ -35,10 +35,12 @@ struct ImportComputerCard: View {
     var body: some View {
         Card {
             Heading("Dive computer files", symbol: "applewatch")
-            Text("Add UDDF files or a Shearwater Cloud CSV. Each computer dive is matched to your logbook dive by day and time; you confirm below. The file is kept with the dive, and only empty fields are filled.")
+            Text("Add UDDF files, Shearwater XML files or a Shearwater Cloud CSV. Each computer dive is matched to your logbook dive by day and time; you confirm below. The file is kept with the dive, and only empty fields are filled.")
                 .font(.footnote).foregroundStyle(Look.quiet)
+            Text("From Shearwater Cloud (Teric, Perdix, Petrel): open the dive log, select the dives, choose Export, then UDDF, XML or CSV, and add the file here. The database (.db) file is not read.")
+                .font(.footnote).foregroundStyle(Look.quiet).accessibilityIdentifier("import.shearwaterHelp")
             if let summary { Text(summary).font(.subheadline).accessibilityIdentifier("import.computer.summary") }
-            ForEach(unreadable, id: \.self) { Text("\($0): no dives could be read from it.").font(.subheadline).foregroundStyle(Look.quiet) }
+            ForEach(unreadable, id: \.self) { Text("\($0): This file could not be read. Send it to the developer so the reader can learn it.").font(.subheadline).foregroundStyle(Look.quiet) }
             if let partner = store.partner, let me = store.me {
                 Picker("Whose dives", selection: $diverID) { Text(me.firstName).tag(me.id); Text(partner.firstName).tag(partner.id) }
                     .pickerStyle(.segmented).accessibilityIdentifier("import.computer.diver")
@@ -74,6 +76,7 @@ struct ImportComputerCard: View {
         IconBadge(symbol: "applewatch", tint: .periwinkle, size: 36)
         VStack(alignment: .leading, spacing: 4) {
             Text(ComputerFill.line(p.dive)).font(.subheadline.weight(.semibold)).foregroundStyle(Tint.periwinkle.color)
+            if p.dive.dateGuessed { Text("The file writes the date with numbers only; it was read as month/day. Check the day.").font(.footnote).foregroundStyle(Look.quiet) }
             if p.joinedAlready {
                 Text("Already joined to a dive.").font(.footnote).foregroundStyle(Look.quiet)
             } else {
@@ -172,7 +175,8 @@ struct ImportComputerCard: View {
         for (fi, f) in files.enumerated() {
             let chosen = proposals.filter { $0.file == fi && active($0) }
             guard !chosen.isEmpty else { continue }
-            let ext = f.bytes.first(where: { $0 > 0x20 }) == UInt8(ascii: "<") ? "uddf" : "csv"
+            let isXML = f.bytes.first(where: { $0 > 0x20 && $0 != 0xEF && $0 != 0xBB && $0 != 0xBF }) == UInt8(ascii: "<") || f.bytes.starts(with: [0xFF, 0xFE])
+            let ext = !isXML ? "csv" : (String(decoding: f.bytes.prefix(200_000), as: UTF8.self).contains("<diveLog") ? "xml" : "uddf")
             let known = store.data.files.first { $0.kind == "computer" && $0.sha == f.sha && !$0.isRemoved }?.id
             guard let fileID = known ?? store.addFile(f.bytes, ext: ext, kind: "computer", name: f.name, day: f.dives.first?.day ?? "") else { failed += chosen.count; continue }
             for p in chosen {
