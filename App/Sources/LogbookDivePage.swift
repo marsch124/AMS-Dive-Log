@@ -261,8 +261,11 @@ struct DivePage: View {
         return Card {
             Heading("Team", symbol: "person.2")
             let written = JoinedDiveRules.writtenBuddies(dive)
-            if buddies.isEmpty && guide == nil && centre == nil && dive.boat.isEmpty && written.isEmpty { Text("Nobody written.").font(.subheadline).foregroundStyle(Look.quiet) }
+            // Both divers logged this dive: they were each other's buddy, even when no buddy name was written.
+            let together = buddies.isEmpty && written.isEmpty ? JoinedDiveRules.divedTogether(dive).map { store.name(of: $0) }.filter { !$0.isEmpty } : []
+            if buddies.isEmpty && guide == nil && centre == nil && dive.boat.isEmpty && written.isEmpty && together.count < 2 { Text("Nobody written.").font(.subheadline).foregroundStyle(Look.quiet) }
             if !written.isEmpty { FactGrid { ForEach(written, id: \.label) { w in Fact(w.label, w.names) } } }
+            if together.count >= 2 { FactGrid { Fact("Dived together", together.joined(separator: " and ")) } }
             FieldGrid(minimum: 170) {
                 ForEach(buddies) { c in contactRow(c, role: "Buddy", symbol: "person.2", tint: .violet) }
                 if let g = guide { contactRow(g, role: "Guide", symbol: "figure.wave", tint: .lime) }

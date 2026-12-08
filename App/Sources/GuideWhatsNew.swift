@@ -6,6 +6,22 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.5.1", date: "8 December 2026", groups: [
+            WhatsNewGroup(title: "Fixed", lines: [
+                "A dive that both you and your partner logged, with no buddy written, said \"Nobody written.\" under Team. It now says \"Dived together\" with both first names.",
+            ]),
+            WhatsNewGroup(title: "How it works", lines: [
+                "Every line of every part now has its own numbered circle on a picture. Before, 14 parts with a picture had lines without a number, and \"More ways to log\" had no picture at all.",
+                "Parts that one picture could not cover now show a second picture beside the first: A dive's page, Old logbooks, Freediving, Personal bests and plans, Equipment, Planning, Due soon, Numbers, Settings and Logging a scuba dive. The numbers go on from the first picture to the second.",
+                "A tap on either picture shows that picture bigger.",
+                "26 circles that sat on top of words or buttons now sit beside them, so you can read what they point at (for example the Save button in Logging a scuba dive, the Wall button in Certificates, the date in Trips).",
+                "\"More ways to log\" has a real picture again: the Photos and sketches card and the Star and more card of a dive, with five numbered circles.",
+                "Lines that belonged together are now one line, so the guide is shorter: for example Old logbooks went from 9 lines to 8, Personal bests from 8 to 5, Medical from 4 to 2, Import from 10 to 4.",
+                "Certificates: the line about grouping now matches the screen: four ladders (Diver levels, Professional levels, Technical, Freediving). The old line named three groups that the screen does not use.",
+                "Old logbooks: the circles moved beside the words instead of on top of them; the Mac keys now say which key does what.",
+                "The detailed import rules (the files folder, Join or Make new dive, only empty fields, a file that says a dive is gone, a changed file read again) moved to the written spec.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.5", date: "8 December 2026", groups: [
             WhatsNewGroup(title: "Dives with both divers", lines: [
                 "A dive that holds both your and your partner's logbook entries now shows both old logbook pages, one under the other. Before, only the first diver's page showed.",

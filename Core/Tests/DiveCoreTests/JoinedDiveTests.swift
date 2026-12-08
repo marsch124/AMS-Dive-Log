@@ -20,4 +20,10 @@ final class JoinedDiveTests: XCTestCase {
         XCTAssertEqual(w.map(\.names), ["Lena", "Sam, Jo"])
         XCTAssertFalse(JoinedDiveRules.isWrittenBuddy("Place"))
     }
+    func testTwoDiversOnOneDiveDivedTogether() {
+        var d = Dive(); d.parts = [DiverPart(diverID: "erik"), DiverPart(diverID: "lena"), DiverPart(diverID: "erik")]
+        XCTAssertEqual(JoinedDiveRules.divedTogether(d), ["erik", "lena"])
+        d.parts = [DiverPart(diverID: "erik"), DiverPart(diverID: "")]
+        XCTAssertEqual(JoinedDiveRules.divedTogether(d), [])
+    }
 }

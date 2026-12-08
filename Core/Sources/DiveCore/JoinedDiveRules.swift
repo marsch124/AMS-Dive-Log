@@ -22,4 +22,12 @@ public enum JoinedDiveRules {
             return (k == "Buddy" ? "Buddy as written" : "Buddy as written " + k.dropFirst("Buddy ".count), v)
         }
     }
+
+    /// The divers of a dive that holds the parts of two or more different divers, in the order of the parts;
+    /// empty for a dive of one diver. The Team panel shows them as "Dived together" when no buddy is written.
+    public static func divedTogether(_ d: Dive) -> [String] {
+        var out: [String] = []
+        for p in d.parts where !p.diverID.isEmpty && !out.contains(p.diverID) { out.append(p.diverID) }
+        return out.count >= 2 ? out : []
+    }
 }
