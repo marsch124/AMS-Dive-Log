@@ -39,7 +39,7 @@ struct ScubaLogScreen: View {
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Look.bg)
+        .background(PageBackdrop())
         .foregroundStyle(Look.text)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {

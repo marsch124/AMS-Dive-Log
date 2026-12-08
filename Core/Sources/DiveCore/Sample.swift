@@ -123,6 +123,7 @@ public enum Sample {
                       parts: [part(erik, number: "1451", depth: 24, minutes: 95, avg: 15, gases: [gas(32, litres: 24, start: 210, end: 80)]), part(maria, number: "171", depth: 24, minutes: 95, gases: [gas(32, litres: 24, start: 210, end: 95)])],
                       temp: 25, vis: 60, notes: "Survey dive, stations 14 to 31.")
         d7.buddyIDs = ["person_olle"]
+        d7.details = [MapSpots.spotKey: "0.6200, 0.4000", MapSpots.placeKey: "Blue Hall"]
         var d8 = Dive(); d8.id = "dive_first"; d8.meta = meta("logbook"); d8.day = "1991"; d8.siteName = ""; d8.water = Water.home.rawValue
         d8.parts = [part(erik, number: "1", depth: 0, minutes: 0)]; d8.meta.toCheck = ["day"]
         var d9 = dive("dive_1998", "1998-07-11", "", site: "site_harbour", water: .home, parts: [part(erik, number: "310", depth: 15, minutes: 38), part(maria, number: "1", depth: 12, minutes: 30)])

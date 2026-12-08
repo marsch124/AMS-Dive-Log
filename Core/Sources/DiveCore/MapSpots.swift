@@ -1,0 +1,65 @@
+import Foundation
+
+/// Where a project's dive sits on the project's map. Kept in the dive's own details (two lines the dive page does not
+/// show), so older copies of the app keep it when they save. "Map spot" is "x, y": fractions of the map picture, from
+/// its top-left corner (0.5, 0.5 is the middle); "Map place" is the name written on the map there, if any.
+public enum MapSpots {
+    public static let spotKey = "Map spot"
+    public static let placeKey = "Map place"
+    public static let keys: Set<String> = [spotKey, placeKey]
+
+    public static func spot(_ d: Dive) -> (x: Double, y: Double)? {
+        guard let raw = d.details[spotKey] else { return nil }
+        let parts = raw.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard parts.count == 2, (0...1).contains(parts[0]), (0...1).contains(parts[1]) else { return nil }
+        return (parts[0], parts[1])
+    }
+
+    /// Puts the dive at (x, y), kept inside the map. A new spot drops an old place name unless one is given.
+    public static func set(_ d: inout Dive, x: Double, y: Double, place: String? = nil) {
+        let cx = min(1, max(0, x)), cy = min(1, max(0, y))
+        d.details[spotKey] = String(format: "%.4f, %.4f", cx, cy)
+        if let place { d.details[placeKey] = place.isEmpty ? nil : place } else { d.details[placeKey] = nil }
+    }
+
+    /// A pin nudged less than this (a fraction of the map) still sits at the same named place.
+    public static let nudge = 0.05
+    public static func keepsPlace(_ d: Dive, x: Double, y: Double) -> Bool {
+        guard let old = spot(d) else { return false }
+        return abs(old.x - x) < nudge && abs(old.y - y) < nudge
+    }
+
+    public static func clear(_ d: inout Dive) {
+        d.details[spotKey] = nil
+        d.details[placeKey] = nil
+    }
+
+    /// One pin on the map: all the dives at (nearly) the same spot share it. Pins are numbered 1, 2, 3 … in the order
+    /// of their first dive, so the numbers on the map and in the list below it match.
+    public struct Pin: Identifiable, Equatable {
+        public let number: Int
+        public let x: Double
+        public let y: Double
+        public let place: String
+        public let diveIDs: [String]
+        public var id: Int { number }
+    }
+
+    /// Dives closer together than this (a fraction of the map) share one pin.
+    public static let together = 0.01
+
+    public static func pins(_ dives: [Dive]) -> [Pin] {
+        let placed = dives.compactMap { d -> (Dive, Double, Double)? in spot(d).map { (d, $0.x, $0.y) } }
+            .sorted { DiveOrder.key($0.0) < DiveOrder.key($1.0) }
+        var groups: [(x: Double, y: Double, place: String, ids: [String])] = []
+        for (d, x, y) in placed {
+            if let i = groups.firstIndex(where: { abs($0.x - x) < together && abs($0.y - y) < together }) {
+                groups[i].ids.append(d.id)
+                if groups[i].place.isEmpty { groups[i].place = d.details[placeKey] ?? "" }
+            } else {
+                groups.append((x, y, d.details[placeKey] ?? "", [d.id]))
+            }
+        }
+        return groups.enumerated().map { Pin(number: $0.offset + 1, x: $0.element.x, y: $0.element.y, place: $0.element.place, diveIDs: $0.element.ids) }
+    }
+}

@@ -16,7 +16,7 @@ struct Page<Content: View>: View {
                 .frame(maxWidth: 900, alignment: .leading)
                 .frame(maxWidth: .infinity)
         }
-        .background(Look.bg)
+        .background(PageBackdrop())
         .foregroundStyle(Look.text)
         .scrollDismissesKeyboard(.interactively)
         #if os(iOS)

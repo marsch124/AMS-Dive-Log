@@ -20,22 +20,23 @@ struct HighlightsScreen: View {
             if stories.isEmpty && stars.isEmpty {
                 EmptyInvite(symbol: "star", title: "Keep the stories of your diving here: a project, a book, a record, a first.")
             }
-            if !stories.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 6)], spacing: 6) {
-                    ForEach(stories) { h in
-                        NavigationLink(value: Route.highlight(h.id)) { HighlightCard(highlight: h) }
-                            .buttonStyle(.plain)
-                            .draggable(h.id)
-                            .dropDestination(for: String.self) { ids, _ in
-                                guard let moved = ids.first else { return false }
-                                return move(moved, onto: h.id, in: stories)
-                            }
-                            .accessibilityIdentifier("highlights.card.\(h.id)")
-                    }
+            // The projects shelf: every exploration with its map, side by side, before the other stories.
+            let projects = stories.filter { $0.kind == HighlightKind.exploration.rawValue }
+            let others = stories.filter { $0.kind != HighlightKind.exploration.rawValue }
+            if !projects.isEmpty {
+                Label("Projects · \(projects.count)", systemImage: "map.fill")
+                    .font(.headline).foregroundStyle(Tint.sky.color).padding(.top, 2)
+                    .accessibilityIdentifier("highlights.projects")
+                storyGrid(projects, all: stories)
+            }
+            if !others.isEmpty {
+                if !projects.isEmpty {
+                    Label("Stories · \(others.count)", systemImage: "star.fill").font(.headline).foregroundStyle(Tint.marigold.color).padding(.top, 2)
                 }
-                if stories.count > 1 {
-                    Label("To arrange the stories: press and hold a card, then drag it onto another card.", systemImage: "hand.draw.fill").font(.footnote).foregroundStyle(Tint.marigold.color)
-                }
+                storyGrid(others, all: stories)
+            }
+            if stories.count > 1 {
+                Label("To arrange the stories: press and hold a card, then drag it onto another card.", systemImage: "hand.draw.fill").font(.footnote).foregroundStyle(Tint.marigold.color)
             }
             if !stars.isEmpty {
                 Card {
@@ -49,6 +50,21 @@ struct HighlightsScreen: View {
             }
         }
         .sheet(item: $editing) { h in HighlightEditor(initial: h, isNew: true) }
+    }
+
+    private func storyGrid(_ list: [Highlight], all: [Highlight]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 6)], spacing: 6) {
+            ForEach(list) { h in
+                NavigationLink(value: Route.highlight(h.id)) { HighlightCard(highlight: h) }
+                    .buttonStyle(.plain)
+                    .draggable(h.id)
+                    .dropDestination(for: String.self) { ids, _ in
+                        guard let moved = ids.first else { return false }
+                        return move(moved, onto: h.id, in: all)
+                    }
+                    .accessibilityIdentifier("highlights.card.\(h.id)")
+            }
+        }
     }
 
     private func starRow(_ r: StarReason, _ d: Dive) -> some View {
@@ -108,6 +124,7 @@ extension HighlightKind {
 
 /// A story as a large card: a full-colour band on top (the cover photo, or a large symbol for its kind), then the title, the year and the kind.
 struct HighlightCard: View {
+    @EnvironmentObject var store: Store
     let highlight: Highlight
     var body: some View {
         let kind = HighlightKind(rawValue: highlight.kind)
@@ -132,8 +149,18 @@ struct HighlightCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: highlight.title.isEmpty ? "Untitled" : highlight.title).font(.headline).multilineTextAlignment(.leading)
                 if !highlight.subtitle.isEmpty { Text(verbatim: highlight.subtitle).font(.subheadline).foregroundStyle(Look.quiet).multilineTextAlignment(.leading) }
-                if !highlight.day.isEmpty {
-                    Label(Day.year(highlight.day), systemImage: "calendar").font(.footnote.weight(.semibold)).foregroundStyle(look.tint.color)
+                HStack(spacing: 10) {
+                    if !highlight.day.isEmpty {
+                        Label(Day.year(highlight.day), systemImage: "calendar").font(.footnote.weight(.semibold)).foregroundStyle(look.tint.color)
+                    }
+                    // A project says what it holds: its dives, and how many of them are on its map.
+                    if kind == .exploration && !highlight.diveIDs.isEmpty {
+                        Label(StoryRules.diveWord(highlight.diveIDs.count), systemImage: "water.waves").font(.footnote.weight(.semibold)).foregroundStyle(look.tint.color)
+                        let pinned = highlight.diveIDs.compactMap { store.data.dive($0) }.filter { MapSpots.spot($0) != nil }.count
+                        if pinned > 0 {
+                            Label("\(pinned) on the map", systemImage: "mappin.and.ellipse").font(.footnote.weight(.semibold)).foregroundStyle(Tint.rose.color)
+                        }
+                    }
                 }
             }
             .padding(8)
@@ -225,19 +252,21 @@ struct HighlightPage: View {
                 }
                 .accessibilityIdentifier("highlight.story")
             }
-            if !maps.isEmpty {
+            // The first map carries the project's dives as pins; any further maps are shown plain.
+            if let first = maps.first {
+                StoryMapCard(map: first, dives: dives, onBig: { viewing = ViewedFile(id: first.id) })
+            }
+            if maps.count > 1 {
                 Card {
-                    Heading("Map to zoom into", symbol: "map")
-                    ForEach(maps) { m in
+                    Heading("More maps", symbol: "map")
+                    ForEach(maps.dropFirst()) { m in
                         Button { viewing = ViewedFile(id: m.id) } label: {
                             StoryPicture(id: m.id, height: 280, fit: true).clipShape(RoundedRectangle(cornerRadius: 8))
                         }
                         .buttonStyle(.plain).accessibilityLabel("Map. Opens it big to zoom into.")
                         if !m.caption.isEmpty { Text(verbatim: m.caption).font(.footnote).foregroundStyle(Look.quiet) }
                     }
-                    Label("Tap the map to open it big, then pinch, drag or double-tap to zoom.", systemImage: "hand.tap.fill").font(.footnote).foregroundStyle(Tint.marigold.color)
                 }
-                .accessibilityIdentifier("highlight.map")
             }
             ForEach(books) { b in
                 StoryBookReader(fileID: b.id, onBig: { viewing = ViewedFile(id: b.id) })
@@ -265,7 +294,8 @@ struct HighlightPage: View {
                 }
                 .accessibilityIdentifier("highlight.media")
             }
-            if !dives.isEmpty { StoryDiveList(title: "The project's dives · \(StoryRules.diveWord(dives.count))", symbol: "water.waves", dives: dives, identifier: "highlight.dives") }
+            // With a map, every dive is already listed under it (on a pin or "Not on the map yet").
+            if !dives.isEmpty && maps.isEmpty { StoryDiveList(title: "The project's dives · \(StoryRules.diveWord(dives.count))", symbol: "water.waves", dives: dives, identifier: "highlight.dives") }
             if !sessions.isEmpty {
                 Card {
                     Heading("Freediving sessions", symbol: "lungs")

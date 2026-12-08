@@ -365,7 +365,8 @@ struct DiveEditor: View {
     private var detailsCard: some View {
         Card {
             Heading("More details", symbol: "list.bullet")
-            ForEach(dive.details.keys.sorted(), id: \.self) { k in
+            // Where the dive sits on a project map is set on the map itself, not typed here.
+            ForEach(dive.details.keys.sorted().filter { !MapSpots.keys.contains($0) }, id: \.self) { k in
                 TextRow(k, text: Binding(get: { dive.details[k] ?? "" }, set: { dive.details[k] = $0 }))
             }
             DetailAdder { name, value in dive.details[name] = value }

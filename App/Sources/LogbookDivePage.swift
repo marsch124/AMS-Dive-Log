@@ -589,7 +589,7 @@ struct DivePage: View {
     }
 
     @ViewBuilder private func detailsCard(_ dive: Dive) -> some View {
-        let keys = dive.details.keys.sorted().filter { !JoinedDiveRules.isWrittenBuddy($0) && $0 != BuddyNote.typedKey }
+        let keys = dive.details.keys.sorted().filter { !JoinedDiveRules.isWrittenBuddy($0) && $0 != BuddyNote.typedKey && !MapSpots.keys.contains($0) }
         if !keys.isEmpty {
             Card {
                 Heading("More details", symbol: "list.bullet")

@@ -80,7 +80,7 @@ public enum Panel: String, CaseIterable, Identifiable {
         if !d.signatureFileIDs.isEmpty || d.parts.contains(where: { !$0.signatureFileID.isEmpty }) { on.insert(.signatures) }
         if d.parts.contains(where: { !$0.nearMiss.isEmpty }) { on.insert(.nearMiss) }
         if d.parts.contains(where: { !$0.symptoms.isEmpty }) { on.insert(.symptoms) }
-        if d.details.keys.contains(where: { !JoinedDiveRules.isWrittenBuddy($0) }) { on.insert(.details) }
+        if d.details.keys.contains(where: { !JoinedDiveRules.isWrittenBuddy($0) && !MapSpots.keys.contains($0) }) { on.insert(.details) }
         return Panel.allCases.filter { on.contains($0) }
     }
     /// The panels that can be added by hand to this dive ("Add a panel").

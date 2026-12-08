@@ -6,6 +6,34 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.6", date: "8 December 2026", groups: [
+            WhatsNewGroup(title: "New", lines: [
+                "A water background: every page now has a faint picture of deep water behind the cards. It shows soft light patterns from the sun on the water, the surface shimmering at the top, and a few small bubbles. Before, the page was plain deep blue.",
+                "The cards stay solid on top, so everything reads as before. The side list on the Mac and iPad has the same background. The forms where you change something keep the plain deep blue.",
+                "Highlights has a \"Projects\" shelf. Every exploration stands first, under the heading \"Projects · 3\" (the number of projects). The other stories follow under \"Stories · 5\". Before, all stories stood in one grid.",
+                "A project's card now also says how many dives it has (\"14 dives\") and how many of them are on its map (\"12 on the map\", with a rose pin mark).",
+                "A project's page: the first map now shows the project's dives as numbered rose pins. Dives at the same spot share one pin. The pins are numbered in the order of their first dive.",
+                "Below the map, \"Dives on the map\" lists each pin: its number, the place name written on the map, and how many dives it holds, with the dives under it.",
+                "\"Not on the map yet\" lists the dives that have no pin.",
+                "Tap a pin: it grows and gets a yellow ring, and its dives stand out in the list below. Tap it again to let go.",
+                "Every dive in the list has a button: \"Move\" when it is on the map, \"Place\" when it is not. A bar then says \"Tap the map where this dive was\" with \"Take off the map\" and \"Cancel\", and the map gets a rose frame. A tap on the map puts the pin there. Escape is Cancel on the Mac.",
+                "A pin moved only a little keeps its place name. A pin moved further loses it and shows \"Pin 4\" (its number) until you name the place.",
+                "Tapping the map elsewhere still opens it big, to pinch, drag or double-tap to zoom, as before.",
+                "Where a dive sits is kept in two lines of the dive's details (\"Map spot\" and \"Map place\"). The dive's page and the Change dive form do not show them, and older copies of the app keep them when they save.",
+            ]),
+            WhatsNewGroup(title: "Changed", lines: [
+                "The first map of a project is now one card with its dives. Its heading is still \"Map to zoom into\". Further maps show in their own card called \"More maps\".",
+                "When a project has a map, the separate list \"The project's dives\" is gone: all the dives are under the map, on a pin or under \"Not on the map yet\". A project without a map still shows the list.",
+            ]),
+            WhatsNewGroup(title: "New in your logbook (data)", lines: [
+                "More projects were added as highlights, and the dives of the projects were put on their maps.",
+            ]),
+            WhatsNewGroup(title: "How it works", lines: [
+                "The board: one new line about the water background.",
+                "Highlights: new lines about the Projects shelf, the pins, Move and Place, and \"Not on the map yet\".",
+                "Signs in this app: three new signs (the rose numbered pin, the pin with a yellow ring, the rose frame round the map).",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.5.3", date: "8 December 2026", groups: [
             WhatsNewGroup(title: "New", lines: [
                 "Signature pictures: the top band of a dive now shows the place on the water's colour, with the first two photos as two square pictures on the right. A tap on one shows it bigger. Before, the first photo filled the whole band behind the place name (200 high) and there was no second picture.",

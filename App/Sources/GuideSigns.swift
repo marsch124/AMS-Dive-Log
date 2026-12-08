@@ -101,6 +101,15 @@ struct GuideSigns: View {
             GuideSign(meaning: "A magenta frame over a dive: let go and the photos or videos you hold are added to this dive.") {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(Tint.magenta.color, lineWidth: 3).frame(width: 28, height: 28)
             }
+            GuideSign(meaning: "A rose numbered pin on a project's map: where its dives were. Dives at the same spot share one pin.") {
+                PinMark(number: 3)
+            }
+            GuideSign(meaning: "A larger pin with a yellow ring: the pin you tapped. Its dives stand out in the list below the map.") {
+                PinMark(number: 3, chosen: true)
+            }
+            GuideSign(meaning: "A rose frame round a project's map: tap the map to put the dive there.") {
+                RoundedRectangle(cornerRadius: 8).strokeBorder(Tint.rose.color, lineWidth: 3).frame(width: 40, height: 28)
+            }
             GuideSign(meaning: "A violet button \"Let your buddy sign\": hand the device to your buddy to sign.") {
                 Image(systemName: "signature").foregroundStyle(Tint.violet.color)
             }

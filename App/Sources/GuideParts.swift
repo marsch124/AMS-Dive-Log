@@ -26,14 +26,15 @@ enum GuideCircles {
     /// picture key -> circles, numbered 1, 2, 3 ... to match the lines of that part. "<key>-2" is the second picture of a part;
     /// its circles go on where the first picture stops. Every line of a part with a picture has its own circle.
     static let table: [String: [GuideCircle]] = [
-        "board": [GuideCircle(n: 1, x: 0.5, y: 0.43), GuideCircle(n: 2, x: 0.96, y: 0.354), GuideCircle(n: 3, x: 0.04, y: 0.80), GuideCircle(n: 4, x: 0.500, y: 0.170), GuideCircle(n: 5, x: 0.400, y: 0.225), GuideCircle(n: 6, x: 0.5, y: 0.927)],
+        "board": [GuideCircle(n: 1, x: 0.5, y: 0.43), GuideCircle(n: 2, x: 0.96, y: 0.354), GuideCircle(n: 3, x: 0.04, y: 0.80), GuideCircle(n: 4, x: 0.500, y: 0.170), GuideCircle(n: 5, x: 0.400, y: 0.225), GuideCircle(n: 6, x: 0.5, y: 0.927), GuideCircle(n: 7, x: 0.04, y: 0.60)],
         "logdive": [GuideCircle(n: 1, x: 0.660, y: 0.078), GuideCircle(n: 2, x: 0.902, y: 0.453), GuideCircle(n: 3, x: 0.357, y: 0.950), GuideCircle(n: 4, x: 0.720, y: 0.345), GuideCircle(n: 5, x: 0.960, y: 0.515), GuideCircle(n: 6, x: 0.839, y: 0.780), GuideCircle(n: 7, x: 0.760, y: 0.078)],
         "scubalist": [GuideCircle(n: 1, x: 0.450, y: 0.273), GuideCircle(n: 2, x: 0.589, y: 0.123), GuideCircle(n: 3, x: 0.857, y: 0.172), GuideCircle(n: 4, x: 0.585, y: 0.222), GuideCircle(n: 5, x: 0.785, y: 0.222), GuideCircle(n: 6, x: 0.660, y: 0.715), GuideCircle(n: 7, x: 0.598, y: 0.318)],
         "divepage": [GuideCircle(n: 1, x: 0.839, y: 0.150), GuideCircle(n: 2, x: 0.536, y: 0.248), GuideCircle(n: 3, x: 0.339, y: 0.530), GuideCircle(n: 4, x: 0.690, y: 0.081)],
         "books": [GuideCircle(n: 1, x: 0.870, y: 0.190), GuideCircle(n: 2, x: 0.910, y: 0.137), GuideCircle(n: 3, x: 0.470, y: 0.249), GuideCircle(n: 4, x: 0.730, y: 0.303)],
         "free": [GuideCircle(n: 1, x: 0.500, y: 0.154), GuideCircle(n: 2, x: 0.920, y: 0.305), GuideCircle(n: 3, x: 0.550, y: 0.526), GuideCircle(n: 4, x: 0.393, y: 0.182)],
         "bests": [GuideCircle(n: 1, x: 0.973, y: 0.127), GuideCircle(n: 2, x: 0.536, y: 0.305), GuideCircle(n: 3, x: 0.589, y: 0.816)],
-        "highlights": [GuideCircle(n: 1, x: 0.893, y: 0.281), GuideCircle(n: 2, x: 0.893, y: 0.475), GuideCircle(n: 3, x: 0.321, y: 0.796), GuideCircle(n: 4, x: 0.732, y: 0.128)],
+        "highlights": [GuideCircle(n: 1, x: 0.66, y: 0.05), GuideCircle(n: 2, x: 0.33, y: 0.165), GuideCircle(n: 3, x: 0.72, y: 0.295), GuideCircle(n: 4, x: 0.30, y: 0.865), GuideCircle(n: 5, x: 0.82, y: 0.119)],
+        "highlights-2": [GuideCircle(n: 6, x: 0.70, y: 0.275), GuideCircle(n: 7, x: 0.60, y: 0.66), GuideCircle(n: 8, x: 0.80, y: 0.725), GuideCircle(n: 9, x: 0.44, y: 0.868)],
         "sites": [GuideCircle(n: 1, x: 0.500, y: 0.179), GuideCircle(n: 2, x: 0.839, y: 0.353), GuideCircle(n: 3, x: 0.620, y: 0.667)],
         "life": [GuideCircle(n: 1, x: 0.955, y: 0.198), GuideCircle(n: 2, x: 0.060, y: 0.366), GuideCircle(n: 3, x: 0.893, y: 0.372)],
         "people": [GuideCircle(n: 1, x: 0.304, y: 0.251), GuideCircle(n: 2, x: 0.384, y: 0.312), GuideCircle(n: 3, x: 0.800, y: 0.287)],
@@ -74,6 +75,7 @@ enum GuideParts {
             "Dives and \"With <partner>\" show the logbook of one diver or of the other.",
             "\"On this day\" shows up only when you dived on this day in an earlier year.",
             "Two big buttons at the bottom: Log a dive (royal blue) and Log freediving (pink).",
+            "Behind the cards every page has a faint picture of deep water, with sunlight patterns, a shimmering surface and a few small bubbles; the cards stay solid, and the forms where you change something keep the plain deep blue.",
         ]),
         GuidePart(key: "logdive", title: "Logging a scuba dive", symbol: "square.and.pencil", lines: [
             "Press Log a dive (royal blue). A new dive starts from your last dive in the same water.",
@@ -140,9 +142,14 @@ enum GuideParts {
         ]),
         GuidePart(key: "highlights", title: "Highlights", symbol: "sparkles", lines: [
             "Highlights are the stories of your diving: a trip, a record, a course, an expedition.",
+            "The \"Projects\" shelf comes first: every exploration with how many dives it has and how many are on its map; the other stories follow under \"Stories\".",
             "Each card shows its kind, title and year; open one for its page with a map, a PDF book, a journal, photos and video, dives, sessions, people and links.",
             "Under \"Stars\" every starred dive is listed by itself.",
             "Add (Option-Command-N on the Mac) starts a new highlight.",
+            "A project's first map shows its dives as numbered rose pins; dives at the same spot share one pin.",
+            "Under the map, \"Dives on the map\" lists each pin with its place name and dives; tap a pin and it grows a yellow ring while its dives stand out below.",
+            "\"Move\" (or \"Place\" for a dive not on the map) lets you tap the map where the dive was; \"Take off the map\" removes the pin.",
+            "\"Not on the map yet\" lists the dives without a pin.",
         ]),
         GuidePart(key: "sites", title: "Dive sites", symbol: "mappin.and.ellipse", lines: [
             "List or Map: on the map each pin has the colour of the water of that site.",

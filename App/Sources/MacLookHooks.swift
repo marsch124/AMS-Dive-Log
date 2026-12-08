@@ -7,7 +7,10 @@ private struct MacLookHooks: ViewModifier {
     @State private var key: String? = nil
     func body(content: Content) -> some View {
         content
-            .onAppear { if let k = RunMode.showKey, k.hasPrefix("mac") { key = k } }
+            .onAppear {
+                if let k = RunMode.showKey, k.hasPrefix("mac") { key = k }
+                MacLookHooks.giveMap(store)
+            }
             .sheet(isPresented: Binding(get: { key != nil }, set: { if !$0 { key = nil } })) {
                 switch key ?? "" {
                 case "macSite": SiteEditor(initial: Site(), isNew: true)
@@ -43,6 +46,15 @@ private struct MacLookHooks: ViewModifier {
     }
 }
 extension MacLookHooks {
+    /// Picture runs only ("-mapFile:<path>"): an invented cave map for the sample project, so its pins can be photographed.
+    @MainActor static func giveMap(_ store: Store) {
+        guard RunMode.isUITest, let path = RunMode.value("mapFile"), let raw = FileManager.default.contents(atPath: path),
+              var h = store.data.highlights.first(where: { $0.id == "hl_cave" }), h.fileIDs.isEmpty,
+              let id = store.addFile(raw, ext: "jpg", kind: "map", day: h.day) else { return }
+        h.fileIDs = [id]
+        h.diveIDs.append("dive_2012")   // one dive not on the map yet, for the picture
+        store.put(h, in: \.highlights, action: "picture run")
+    }
     /// Picture runs only: puts invented pictures (the app's own guide pictures) on the sample dive.
     @MainActor static func givePhotos(_ store: Store, count: Int) {
         guard var d = store.data.dive("dive_2380"), d.photoFileIDs.isEmpty else { return }

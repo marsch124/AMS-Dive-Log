@@ -28,7 +28,7 @@ struct MainView: View {
                         ForEach(Part.allCases) { p in SideRow(title: p.title, symbol: p.symbol, tint: p.tint).tag(p.rawValue as String?).accessibilityIdentifier("side.\(p.rawValue)") }
                     }
                     .scrollContentBackground(.hidden)
-                    .background(Look.bg)
+                    .background(PageBackdrop())
                     .navigationTitle("Dive Log")
                     #if os(macOS)
                     .navigationSplitViewColumnWidth(min: 200, ideal: 230)
@@ -48,7 +48,7 @@ struct MainView: View {
                 .onChange(of: selection) { _, _ in detailPath = [] }
             }
         }
-        .background(Look.bg)
+        .background(PageBackdrop())
         .tint(Look.text)   // the frame's own buttons are white; every part then sets its own colour
         .overlay(alignment: .bottom) { ToastView() }
         .sheet(item: $logging) { l in
