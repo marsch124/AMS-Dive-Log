@@ -91,6 +91,9 @@ struct GuideSigns: View {
             GuideSign(meaning: "Five dots: a mark from 1 to 5. Press a dot to set it; press it again to clear it.") {
                 MarkRow("Mark", value: $dots)
             }
+            GuideSign(meaning: "A question mark in a circle at the top of a part: How it works, opened at that part. On the Mac it says \"How it works\".") {
+                Image(systemName: "questionmark.circle")
+            }
             GuideSign(meaning: "Three lines: press and hold, then drag, to put things in your order.") { Image(systemName: "line.3.horizontal") }
             GuideSign(meaning: "Coloured bars in Numbers: counts. Each chart picks its own colours; only \"By water\" uses the water's.") {
                 HStack(spacing: 3) {

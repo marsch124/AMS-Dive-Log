@@ -33,7 +33,12 @@ enum Part: String, CaseIterable, Identifiable, Hashable {
     }
 
     /// The screen of a part, in the part's colour. Each screen lives in its own Lane…swift file.
-    var screen: some View { rawScreen.part(tint) }
+    var screen: some View {
+        rawScreen.part(tint)
+            .toolbar {
+                if let key = GuideKeys.forPart(rawValue) { ToolbarItem(placement: .primaryAction) { GuideButton(key: key) } }
+            }
+    }
     @ViewBuilder private var rawScreen: some View {
         switch self {
         case .scuba: ScubaLogScreen()

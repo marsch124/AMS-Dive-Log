@@ -30,4 +30,8 @@ public enum JoinedDiveRules {
         for p in d.parts where !p.diverID.isEmpty && !out.contains(p.diverID) { out.append(p.diverID) }
         return out.count >= 2 ? out : []
     }
+
+    /// The place on a dive's page where one diver's own facts start (the Dive card's column with that diver's name):
+    /// a tap on a name in "Dived together" scrolls there.
+    public static func sideKey(_ diverID: String) -> String { "side-" + diverID }
 }

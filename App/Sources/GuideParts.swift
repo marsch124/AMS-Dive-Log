@@ -106,7 +106,7 @@ enum GuideParts {
         GuidePart(key: "divepage", title: "A dive's page", symbol: "doc.text", lines: [
             "A photo stands on top; without one, a band in the colour of the water.",
             "The head card holds the date, the place, depth and time.",
-            "Each diver has a side; the plan stands beside what happened.",
+            "Each diver has a side; the plan stands beside what happened. In Team, a tap on a name under \"Dived together\" jumps to that diver's side.",
             "Change (Command-E), Print or share, and Remove (with Undo for a moment) sit in the top bar.",
             "Sea life: \"First seen on this dive\" lists what you saw here for the first time.",
             "A star explains itself: \"Why this dive has a star\".",
@@ -230,7 +230,7 @@ enum GuideParts {
             "Put back from this copy: first a copy of today is made, then the old state returns.",
             "The change log lists who changed what and when.",
             "The board: hide the tiles you do not use.",
-            "Bring in and help: Import, How it works, What's new and the version number.",
+            "Bring in and help: Import, How it works (from here it opens at the top), What's new and the version number. \"How it works\" at the top of every part opens this guide at that part.",
         ]),
         GuidePart(key: "keys", title: "The keys on the Mac", symbol: "command", lines: [
             "Command-N: log a scuba dive. Shift-Command-N: log a freediving session.",

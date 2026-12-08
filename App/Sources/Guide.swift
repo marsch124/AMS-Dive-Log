@@ -53,6 +53,8 @@ struct TintedHeading: View {
 }
 
 struct GuideView: View {
+    /// The part to open at (a part's How it works button); nil = the top (Settings, the All keys window).
+    var start: String? = nil
     var body: some View {
         ScrollViewReader { proxy in
             Page {
@@ -75,6 +77,11 @@ struct GuideView: View {
                     GuidePartCard(part: part).id(part.key)
                 }
                 GuideSigns().id("signs")
+            }
+            .task {
+                guard let start else { return }
+                try? await Task.sleep(for: .milliseconds(250))   // let the page lay out first
+                proxy.scrollTo(start, anchor: .top)
             }
         }
         .accessibilityIdentifier("guide.page")
@@ -161,5 +168,30 @@ enum AppVersion {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
         return "Version \(v) (\(b))"
+    }
+}
+
+/// "How it works" in a part's top bar: opens the guide at that part. On the Mac it shows its word too.
+struct GuideButton: View {
+    let key: String
+    @State private var shown = false
+    var body: some View {
+        Button { shown = true } label: { Label("How it works", systemImage: "questionmark.circle") }
+            #if os(macOS)
+            .labelStyle(.titleAndIcon)
+            #endif
+            .help("How it works: this part of the guide")
+            .accessibilityIdentifier("part.guide")
+            .sheet(isPresented: $shown) {
+                NavigationStack {
+                    GuideView(start: key)
+                        .navigationTitle("How it works")
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { shown = false }.accessibilityIdentifier("part.guide.done") } }
+                }
+                .preferredColorScheme(.dark)
+                #if os(macOS)
+                .frame(minWidth: 620, minHeight: 640)
+                #endif
+            }
     }
 }

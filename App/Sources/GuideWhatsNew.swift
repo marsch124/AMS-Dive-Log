@@ -6,6 +6,19 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.5.2", date: "8 December 2026", groups: [
+            WhatsNewGroup(title: "New", lines: [
+                "Every part now has a \"How it works\" button in its top bar (a question mark in a circle; on the Mac with the words). It opens the guide right at that part, for example Old logbooks opens at \"Old logbooks\". Before, the guide was only in Settings and always started at the top.",
+                "15 parts have the button: every part except Settings. Settings keeps its own \"How it works\" row, which still opens the guide at the top.",
+                "The guide opened from a part has a Done button to close it.",
+                "On a dive that both divers logged, the names under \"Dived together\" are now buttons, in the colours of each diver's side (violet and pink). A tap on a name jumps down to what that diver logged on the Dive card. Before, the names were plain words.",
+                "A line under the names says what a tap does.",
+            ]),
+            WhatsNewGroup(title: "How it works", lines: [
+                "Signs in this app: new sign for the question mark in a circle.",
+                "A dive's page and Settings say what the new buttons do.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.5.1", date: "8 December 2026", groups: [
             WhatsNewGroup(title: "Fixed", lines: [
                 "A dive that both you and your partner logged, with no buddy written, said \"Nobody written.\" under Team. It now says \"Dived together\" with both first names.",

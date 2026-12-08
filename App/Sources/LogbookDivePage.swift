@@ -40,6 +40,7 @@ struct DivePage: View {
         let panels = Set(Panel.shown(for: dive))
         let data = store.data
         let place = data.placeName(dive)
+        ScrollViewReader { proxy in
         Page {
             LogbookHero(dive: dive, place: place)
             headCard(dive, place: place)
@@ -50,7 +51,7 @@ struct DivePage: View {
             if panels.contains(.deco) { stopsCard(dive) }
             if panels.contains(.pulse) { pulseCard(dive) }
             if panels.contains(.conditions) { conditionsCard(dive) }
-            if panels.contains(.team) { teamCard(dive) }
+            if panels.contains(.team) { teamCard(dive, proxy: proxy) }
             if panels.contains(.wreck) { wreckCard(dive) }
             if panels.contains(.cave) { caveCard(dive) }
             if panels.contains(.ice) { iceCard(dive) }
@@ -69,6 +70,7 @@ struct DivePage: View {
             if panels.contains(.details) { detailsCard(dive) }
             starCard(dive)
             completenessCard(dive, place: place)
+        }
         }
         .accessibilityIdentifier("dive.page")
     }
@@ -127,7 +129,7 @@ struct DivePage: View {
     private func basicsCard(_ dive: Dive) -> some View {
         Card {
             Heading("Dive", symbol: "water.waves")
-            LogbookSides(parts: dive.parts, names: store.name(of:)) { p in
+            LogbookSides(parts: dive.parts, names: store.name(of:), anchors: true) { p in
                 let by = store.data.countByDate(of: p.diverID)[dive.id]
                 Fact("Dive number", LogbookRules.numberWords(written: p.number, byDate: by))
                 Fact("Max depth", p.maxDepth > 0 ? Num.text(p.maxDepth) + " m" : "not said")
@@ -254,7 +256,7 @@ struct DivePage: View {
         }
     }
 
-    private func teamCard(_ dive: Dive) -> some View {
+    private func teamCard(_ dive: Dive, proxy: ScrollViewProxy) -> some View {
         let buddies = dive.buddyIDs.compactMap { store.data.contact($0) }
         let guide = store.data.contact(dive.guideID)
         let centre = store.data.contact(dive.centreID)
@@ -262,16 +264,38 @@ struct DivePage: View {
             Heading("Team", symbol: "person.2")
             let written = JoinedDiveRules.writtenBuddies(dive)
             // Both divers logged this dive: they were each other's buddy, even when no buddy name was written.
-            let together = buddies.isEmpty && written.isEmpty ? JoinedDiveRules.divedTogether(dive).map { store.name(of: $0) }.filter { !$0.isEmpty } : []
+            let together = buddies.isEmpty && written.isEmpty ? JoinedDiveRules.divedTogether(dive).filter { !store.name(of: $0).isEmpty } : []
             if buddies.isEmpty && guide == nil && centre == nil && dive.boat.isEmpty && written.isEmpty && together.count < 2 { Text("Nobody written.").font(.subheadline).foregroundStyle(Look.quiet) }
             if !written.isEmpty { FactGrid { ForEach(written, id: \.label) { w in Fact(w.label, w.names) } } }
-            if together.count >= 2 { FactGrid { Fact("Dived together", together.joined(separator: " and ")) } }
+            if together.count >= 2 { togetherRow(together, proxy: proxy) }
             FieldGrid(minimum: 170) {
                 ForEach(buddies) { c in contactRow(c, role: "Buddy", symbol: "person.2", tint: .violet) }
                 if let g = guide { contactRow(g, role: "Guide", symbol: "figure.wave", tint: .lime) }
                 if let c = centre { contactRow(c, role: "Dive centre", symbol: "building.2", tint: .periwinkle) }
             }
             if !dive.boat.isEmpty { FactGrid { Fact("Boat", dive.boat) } }
+        }
+    }
+
+    /// "Dived together": each name is a button in that diver's colour (the colours of the Dive card's columns);
+    /// a tap scrolls to what that diver logged.
+    private func togetherRow(_ diverIDs: [String], proxy: ScrollViewProxy) -> some View {
+        let icon = FieldIcon.of("Dived together", unit: "")
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 5) {
+                IconBadge(symbol: icon.symbol, tint: icon.tint, size: 32)
+                Text("Dived together").font(.caption.weight(.medium)).foregroundStyle(icon.tint.color)
+            }
+            Flow(spacing: 6) {
+                ForEach(Array(diverIDs.enumerated()), id: \.element) { i, id in
+                    Button { withAnimation { proxy.scrollTo(JoinedDiveRules.sideKey(id), anchor: .top) } } label: {
+                        Label(store.name(of: id), systemImage: "person.fill")
+                    }
+                    .buttonStyle(SmallButtonStyle()).part(i == 0 ? .violet : .pink)
+                    .accessibilityIdentifier("dive.together.\(i)")
+                }
+            }
+            Text("Tap a name to see what that diver logged.").font(.footnote).foregroundStyle(Look.quiet)
         }
     }
 
@@ -528,6 +552,8 @@ struct LogbookSides<Content: View>: View {
     let parts: [DiverPart]
     let names: (String) -> String
     var grid = true
+    /// Marks where each diver's column starts, so "Dived together" can scroll to it (the Dive card only).
+    var anchors = false
     @ViewBuilder var content: (DiverPart) -> Content
     @Environment(\.horizontalSizeClass) private var width
 
@@ -543,6 +569,7 @@ struct LogbookSides<Content: View>: View {
                     if grid { FactGrid { content(p) } } else { content(p) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(alignment: .top) { if anchors { Color.clear.frame(height: 1).id(JoinedDiveRules.sideKey(p.diverID)) } }
             }
         }
     }

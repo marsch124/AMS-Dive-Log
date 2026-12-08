@@ -26,4 +26,25 @@ final class JoinedDiveTests: XCTestCase {
         d.parts = [DiverPart(diverID: "erik"), DiverPart(diverID: "")]
         XCTAssertEqual(JoinedDiveRules.divedTogether(d), [])
     }
+
+    /// 0.5.2: each name in "Dived together" leads to that diver's own column, one place per diver.
+    func testDivedTogetherNamesLeadToEachDiversSide() {
+        var d = Dive()
+        d.parts = [DiverPart(diverID: "erik"), DiverPart(diverID: "lena")]
+        let keys = JoinedDiveRules.divedTogether(d).map(JoinedDiveRules.sideKey)
+        XCTAssertEqual(keys, ["side-erik", "side-lena"])
+    }
+
+    /// 0.5.2: a part's How it works button opens the guide at that part; Settings has no button.
+    func testHowItWorksButtonOpensTheRightPart() {
+        XCTAssertEqual(GuideKeys.forPart("scuba"), "scubalist")
+        XCTAssertEqual(GuideKeys.forPart("oldBooks"), "books")
+        XCTAssertEqual(GuideKeys.forPart("medical"), "medical")
+        XCTAssertNil(GuideKeys.forPart("settings"))
+        let guideKeys: Set = ["scubalist", "books", "free", "highlights", "sites", "life", "people", "trips", "certificates",
+                              "career", "equipment", "planning", "due", "numbers", "medical"]
+        let parts = ["scuba", "free", "oldBooks", "highlights", "sites", "life", "people", "trips", "certificates", "career",
+                     "equipment", "planning", "due", "numbers", "medical"]
+        for p in parts { XCTAssertTrue(guideKeys.contains(GuideKeys.forPart(p) ?? ""), p) }
+    }
 }
