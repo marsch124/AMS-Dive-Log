@@ -496,6 +496,7 @@ struct DiveEditor: View {
         if diveID == nil, let scan { d.scan = scan }
         if !partnerOn { d.parts.removeAll { $0.diverID == secondID } }
         if d.scan.isSet && d.meta.origin.isEmpty { d.meta.origin = "logbook" }
+        d.fetched = WeatherRules.stillFetched(d.fetched, old: diveID.flatMap { store.data.dive($0) }, new: d)   // 0.10: an edited field is no longer "from Open-Meteo"
         // Nothing the person pressed or typed is dropped; only an untouched empty partner part never reaches here.
         return d
     }

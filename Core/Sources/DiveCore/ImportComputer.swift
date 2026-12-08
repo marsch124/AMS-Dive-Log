@@ -27,6 +27,8 @@ public struct ComputerDive: Equatable, Identifiable {
     public var temperature: Double? = nil
     public var diveNumber = ""
     public var samples: [ComputerSample] = []
+    /// True when the file wrote the date as "12/7/2025" and month first was only a guess.
+    public var dateGuessed = false
     public init() {}
 
     /// Fills what the file left out from the samples (maximum, length, average depth).
@@ -50,15 +52,25 @@ public struct ComputerDive: Equatable, Identifiable {
 }
 
 public enum ComputerFile {
-    /// Reads a computer file: UDDF when it is XML, else a Shearwater CSV. Empty when it is neither.
+    /// Reads a computer file: XML (Shearwater's own XML, else UDDF) or a Shearwater CSV. Empty when it is none of them
+    /// (a Shearwater ".db" database is not read: export UDDF or XML from Shearwater Cloud instead).
     public static func parse(_ data: Data, fileName: String = "") -> [ComputerDive] {
-        let head = data.prefix(512)
-        let first = head.first { !($0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09 || $0 == 0xEF || $0 == 0xBB || $0 == 0xBF) }
-        if first == UInt8(ascii: "<") {
-            let r = UDDFReader(); return r.read(data)
+        if data.prefix(15) == Data("SQLite format 3".utf8) { return [] }
+        guard var text = decode(data) else { return [] }
+        let first = text.first { !$0.isWhitespace && $0 != "\u{FEFF}" }
+        if first == "<" {
+            // Some Shearwater files say encoding="utf-16" but are not: say what they are.
+            if let r = text.range(of: #"encoding\s*=\s*["'][^"']*["']"#, options: .regularExpression) { text.replaceSubrange(r, with: "encoding=\"utf-8\"") }
+            let bytes = Data(text.utf8)
+            if text.contains("<diveLog") { return ShearwaterXMLReader().read(bytes) }
+            return UDDFReader().read(bytes)
         }
-        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else { return [] }
         return ShearwaterCSV.read(text, fileName: fileName)
+    }
+
+    private static func decode(_ data: Data) -> String? {
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) { return String(data: data, encoding: .utf16) }
+        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
     }
 
     /// "2025-08-12T09:14:00+02:00" or "2025-08-12 09:14" → ("2025-08-12", "09:14"). The time is read as written (local time).
@@ -163,33 +175,40 @@ enum ShearwaterCSV {
         // A header row with a time and a depth column: the samples of one dive.
         if let hi = rows.prefix(60).firstIndex(where: { r in
             let l = low(r)
-            return l.contains { $0.hasPrefix("time") } && l.contains { isDepth($0) }
+            return l.contains { isTime($0) } && l.contains { isDepth($0) }
         }) {
             let h = rows[hi], l = low(h)
-            let tc = l.firstIndex { $0.hasPrefix("time") }!, dc = l.firstIndex { isDepth($0) }!
+            let tc = l.firstIndex { isTime($0) }!, dc = l.firstIndex { isDepth($0) }!
+            // Shearwater Cloud puts two lines above the header: names ("Dive Number, Imperial Units, Start Date …") and their values.
+            var meta: [String: String] = [:]
+            var k = 0
+            while k + 1 < hi { for (n, v) in zip(low(rows[k]), rows[k + 1]) { meta[n] = v }; k += 2 }
+            let metaImperial = meta["imperial units"]?.lowercased() == "true"
             let tempc = l.firstIndex { $0.contains("temp") }
             let all = l.joined(separator: ",")
-            let imperial = all.contains("(ft") || all.contains("ft/min") || all.contains("(f)") || all.contains("(°f")
+            let imperial = metaImperial || all.contains("(ft") || all.contains("ft/min") || all.contains("(f)") || all.contains("(°f")
             let feet = l[dc].contains("ft") || (imperial && !l[dc].contains("(m"))
             let fahrenheit = tempc.map { l[$0].contains("(f") || l[$0].contains("°f") || (imperial && !l[$0].contains("c)") && !l[$0].contains("°c")) } ?? false
             let minutes = l[tc].contains("min")
+            let millis = l[tc].contains("(ms") || l[tc].contains("millis")
             var d = ComputerDive()
             for r in rows[(hi + 1)...] where r.count > max(tc, dc) {
                 guard let t = num(r[tc]), var depth = num(r[dc]) else { continue }
                 depth = abs(depth) * (feet ? 0.3048 : 1)
                 var temp: Double? = nil
                 if let tempc, r.count > tempc, var v = num(r[tempc]), v != 0 { if fahrenheit { v = (v - 32) / 1.8 }; temp = v }
-                d.samples.append(ComputerSample(seconds: minutes ? t * 60 : t, depth: depth, temperature: temp))
+                d.samples.append(ComputerSample(seconds: minutes ? t * 60 : (millis ? t / 1000 : t), depth: depth, temperature: temp))
             }
             guard !d.samples.isEmpty else { return [] }
             // The start: lines above the header, a date column, else the file name.
             let preamble = rows[..<hi].map { $0.joined(separator: " ") }.joined(separator: " ")
-            var start = ComputerFile.dayAndTime(preamble)
+            var start = meta["start date"].flatMap { ShearwaterDate.parse($0) } ?? ShearwaterDate.parse(preamble)
+            d.diveNumber = meta["dive number"] ?? ""
             if start == nil, let dateCol = l.firstIndex(where: { $0.contains("date") || $0.contains("start") || $0 == "timestamp" }), hi + 1 < rows.count, rows[hi + 1].count > dateCol {
-                start = ComputerFile.dayAndTime(rows[hi + 1][dateCol])
+                start = ShearwaterDate.parse(rows[hi + 1][dateCol])
             }
-            if start == nil { start = ComputerFile.dayAndTime(fileName.replacingOccurrences(of: "_", with: " ")) }
-            if let start { d.day = start.day; d.time = start.time }
+            if start == nil { start = ShearwaterDate.parse(fileName.replacingOccurrences(of: "_", with: " ")) }
+            if let start { d.day = start.day; d.time = start.time; d.dateGuessed = start.guessed }
             d.finish()
             return [d]
         }
@@ -199,6 +218,7 @@ enum ShearwaterCSV {
             let clean = l.map { $0.replacingOccurrences(of: " ", with: "") }
             guard let mc = clean.firstIndex(where: { $0.hasPrefix("maxdepth") }) else { return [] }
             let sc = l.firstIndex { $0.contains("start") || $0.contains("date") }
+            let timec = l.firstIndex { $0 == "time" || $0 == "start time" || $0 == "time in" || $0 == "dive time of day" }
             let dc = l.firstIndex { $0.contains("duration") || $0.contains("dive time") || $0.contains("divetime") }
             let ac = clean.firstIndex { $0.hasPrefix("avgdepth") || $0.hasPrefix("averagedepth") }
             let tc = l.firstIndex { $0.contains("temp") }
@@ -209,7 +229,8 @@ enum ShearwaterCSV {
                 guard let m = num(r[mc]), m > 0 else { continue }
                 var d = ComputerDive(); d.index = out.count
                 d.maxDepth = m * (feet ? 0.3048 : 1)
-                if let sc, r.count > sc, let s = ComputerFile.dayAndTime(r[sc]) { d.day = s.day; d.time = s.time }
+                if let sc, r.count > sc, let s = ShearwaterDate.parse(r[sc]) { d.day = s.day; d.time = s.time; d.dateGuessed = s.guessed }
+                if d.time.isEmpty, let timec, r.count > timec, let s = ShearwaterDate.parse("2000-01-01 " + r[timec]) { d.time = s.time }
                 if let dc, r.count > dc, let v = num(r[dc]) { d.minutes = secs ? v / 60 : v }
                 if let ac, r.count > ac, let v = num(r[ac]) { d.avgDepth = v * (feet ? 0.3048 : 1) }
                 if let tc, r.count > tc, let v = num(r[tc]) { d.temperature = l[tc].contains("(f") ? (v - 32) / 1.8 : v }
@@ -221,8 +242,14 @@ enum ShearwaterCSV {
         return []
     }
 
+    /// The time column of the samples: "Time (sec)", "Time (s)", "Time (ms)", "Time", "Seconds" — not "Time To Surface (min)".
+    private static func isTime(_ h: String) -> Bool {
+        if h.hasPrefix("time to") || h.contains("surface") || h.hasPrefix("time (text") { return false }
+        return h.hasPrefix("time")
+    }
+
     private static func isDepth(_ h: String) -> Bool {
-        guard h.hasPrefix("depth") else { return false }
+        guard h.hasPrefix("depth") || h.hasPrefix("actual depth") else { return false }
         return !["stop", "ceiling", "target", "max", "avg", "average"].contains { h.contains($0) }
     }
 

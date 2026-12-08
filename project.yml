@@ -48,6 +48,7 @@ targets:
         com.apple.security.files.bookmarks.app-scope: true
         com.apple.security.device.camera: true
         com.apple.security.print: true
+        com.apple.security.network.client: true   # 0.10: Open-Meteo weather
     settings:
       base:
         # The Mac file reads "AMS Dive Log.app"; module and executable keep the joined name.
