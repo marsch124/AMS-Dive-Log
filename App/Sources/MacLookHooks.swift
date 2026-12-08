@@ -60,11 +60,15 @@ extension MacLookHooks {
     /// Its own step: the map may already be there from an earlier run, and the photo must still come.
     @MainActor static func givePeekPhoto(_ store: Store) {
         guard RunMode.isUITest, let h = store.data.highlights.first(where: { $0.id == "hl_cave" }) else { return }
-        if let photo = RunMode.value("peekPhoto"), let bytes = FileManager.default.contents(atPath: photo),
-           var d = h.diveIDs.compactMap({ store.data.dive($0) }).first(where: { MapSpots.spot($0) != nil }), d.photoFileIDs.isEmpty,
-           let pid = store.addFile(bytes, ext: "jpg", kind: "photo", day: d.day) {
-            d.photoFileIDs = [pid]
-            store.put(d, in: \.dives, action: "picture run")
+        // Several photos may be given, split by "|", so the pin panel can page through them ("1 of 3").
+        if let list = RunMode.value("peekPhoto"),
+           var d = h.diveIDs.compactMap({ store.data.dive($0) }).first(where: { MapSpots.spot($0) != nil }), d.photoFileIDs.isEmpty {
+            for path in list.split(separator: "|").map(String.init) {
+                guard let bytes = FileManager.default.contents(atPath: path),
+                      let pid = store.addFile(bytes, ext: "jpg", kind: "photo", day: d.day) else { continue }
+                d.photoFileIDs.append(pid)
+            }
+            if !d.photoFileIDs.isEmpty { store.put(d, in: \.dives, action: "picture run") }
         }
     }
     /// Picture runs only: puts invented pictures (the app's own guide pictures) on the sample dive.

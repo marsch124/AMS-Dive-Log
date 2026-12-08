@@ -6,6 +6,25 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.8", date: "8 December 2026", groups: [
+            WhatsNewGroup(title: "New", lines: [
+                "The \"Projects\" tile on the board now also names the project you dived last. Under the line \"28 of 33 dives on the map\" it says, for example, \"Last: Box Ek \u{00B7} 2016\": the project's name and the year of its newest dive. Before, the tile had only the one line.",
+                "The last project is the one whose newest dive is the most recent. Dives without a day do not count. A project with no dive that has a day gives no \"Last\" line.",
+                "On a project's page, in the list \"Dives on the map\" under the map, a place name (the name written on the map at a pin, for example \"Blue Hall\") is now a button. Before, it was only text.",
+                "A tap on the place name opens a rose panel \"Dives in this place\" right under that name. It lists every dive of this project at this place, the oldest first. Each dive is a row, and a tap on it opens the dive.",
+                "Pins with the same place name count together. It does not matter whether the name is written in big or small letters, or has a space at the start or the end.",
+                "A second tap on the name, or \"Close\", puts the panel away. A pin without a name (\"Pin 3\") has no button, because it has no place to look up.",
+                "In the pin panel under the map (the one a tap on a numbered pin opens), each dive's picture now shows all the photos of that dive. Swipe sideways to go from one photo to the next. Videos are not shown there. Before, only the first photo showed.",
+                "When a dive has more than one photo, a small count such as \"1 of 3\" sits on the photo. With one photo there is no count. A tap on the dive still opens it.",
+                "On the Mac, where a mouse cannot swipe, two small arrows on the photo go to the photo before and the next one.",
+            ]),
+            WhatsNewGroup(title: "How it works", lines: [
+                "The board: the line about the Projects tile now also says it names the project you dived last, with its year.",
+                "Highlights: the project page picture is new (pin panel with \"1 of 3\" and \"Dives in this place\" open); the pin panel and the place names now have a line each, so the picture has 5 numbered circles instead of 4.",
+                "Signs in this app: the pin with a yellow ring now says its panel shows the dives' photos to swipe through. No new sign, no new colour.",
+                "The words under the map now also say: swipe through the photos, and tap a place name for every dive there.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.7", date: "8 December 2026", groups: [
             WhatsNewGroup(title: "New", lines: [
                 "Tap a numbered pin on a project's map and a small rose panel opens right under the map. It says the pin's number and place, then shows each of the pin's dives side by side: the dive's first photo (120 points big), its day and its place. A dive without a photo shows the water sign in the same size. Before, a tap on a pin only made it bigger and lifted its dives in the list below.",

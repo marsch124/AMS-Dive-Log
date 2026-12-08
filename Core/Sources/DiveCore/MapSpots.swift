@@ -69,19 +69,54 @@ public enum MapSpots {
         public let projects: Int
         public let dives: Int
         public let onMap: Int
+        /// The project whose newest dive is the newest of all, and that dive's year ("" when its day has no year).
+        public let lastProject: String?
+        public let lastYear: String
+        public init(projects: Int, dives: Int, onMap: Int, lastProject: String? = nil, lastYear: String = "") {
+            self.projects = projects; self.dives = dives; self.onMap = onMap; self.lastProject = lastProject; self.lastYear = lastYear
+        }
     }
     public static func summary(_ data: AppData) -> Summary {
         let projects = data.live(data.highlights).filter { $0.kind == HighlightKind.exploration.rawValue }
         let byID = Dictionary(data.dives.lazy.filter { !$0.isRemoved }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var seen = Set<String>(), dives = 0, onMap = 0
-        for h in projects { for id in h.diveIDs where seen.insert(id).inserted {
-            guard let d = byID[id] else { continue }
-            dives += 1
-            if spot(d) != nil { onMap += 1 }
-        } }
-        return Summary(projects: projects.count, dives: dives, onMap: onMap)
+        // The last project dived: the one holding the newest dated dive (a dive without a day does not count).
+        var last: (key: String, title: String, year: String)?
+        for h in projects {
+            for id in h.diveIDs {
+                guard let d = byID[id] else { continue }
+                if seen.insert(id).inserted {
+                    dives += 1
+                    if spot(d) != nil { onMap += 1 }
+                }
+                guard d.day.count >= 4 else { continue }
+                let key = DiveOrder.key(d)
+                if last == nil || key > last!.key { last = (key, h.title, String(d.day.prefix(4))) }
+            }
+        }
+        return Summary(projects: projects.count, dives: dives, onMap: onMap, lastProject: last?.title, lastYear: last?.year ?? "")
     }
 
     /// The small photo shown when a pin is tapped: the dive's first picture (never a video), if it has one.
     public static func peekPicture(_ d: Dive, in data: AppData) -> String? { DiveMedia.pictures(d, in: data).first }
+
+    /// The photos to page through on a tapped pin: all the dive's pictures, never a video, in the dive's own order.
+    public static func peekPictures(_ d: Dive, in data: AppData) -> [String] { DiveMedia.pictures(d, in: data) }
+
+    /// "2 of 3" under a photo that pages; nothing for a single photo.
+    public static func photoCount(_ index: Int, of total: Int) -> String {
+        total > 1 ? "\(min(max(index, 0), total - 1) + 1) of \(total)" : ""
+    }
+
+    /// A place name as compared: upper/lower case and spaces at the ends do not matter.
+    public static func nameKey(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+
+    /// "Dives in this place": every dive among these (one project's) written at the named place, oldest first.
+    /// Pins at different spots with the same name count together. An empty name gives nothing.
+    public static func divesAt(place name: String, in dives: [Dive]) -> [Dive] {
+        let want = nameKey(name)
+        guard !want.isEmpty else { return [] }
+        return dives.filter { spot($0) != nil && nameKey($0.details[placeKey] ?? "") == want }
+            .sorted { DiveOrder.key($0) < DiveOrder.key($1) }
+    }
 }

@@ -13,6 +13,10 @@ struct StoryMapCard: View {
     @State private var placing: String?
     /// The pin tapped last: its dives stand out in the list.
     @State private var chosen: Int?
+    /// The pin whose place name was tapped in the list: "Dives in this place" opens under it.
+    @State private var placeOpen: Int?
+    /// The photo shown for each dive in the pin panel (dive id → photo id), so the Mac arrows and a swipe agree.
+    @State private var page: [String: String] = [:]
 
     var body: some View {
         let pins = MapSpots.pins(dives)
@@ -22,14 +26,14 @@ struct StoryMapCard: View {
             mapView(pins)
             if placing == nil, let c = chosen, let p = pins.first(where: { $0.number == c }) { peek(p) }
             if !map.caption.isEmpty { Text(verbatim: map.caption).font(.footnote).foregroundStyle(Look.quiet) }
-            Label(placing == nil ? (pins.isEmpty ? "Tap the map to open it big, then pinch, drag or double-tap to zoom." : "Tap the map to open it big and zoom. Tap a numbered pin to see its dives with a photo.")
+            Label(placing == nil ? (pins.isEmpty ? "Tap the map to open it big, then pinch, drag or double-tap to zoom." : "Tap the map to open it big and zoom. Tap a numbered pin to see its dives and swipe through their photos. Tap a place name below for every dive there.")
                                  : "Tap the map where the dive was.",
                   systemImage: "hand.tap.fill").font(.footnote).foregroundStyle(Tint.marigold.color)
             if !dives.isEmpty { diveList(pins) }
         }
         .task(id: map.id) { await load() }
         // Pins number again when the project's dives change elsewhere: the open panel would show the wrong pin.
-        .onChange(of: pins.map(\.diveIDs)) { chosen = nil }
+        .onChange(of: pins.map(\.diveIDs)) { chosen = nil; placeOpen = nil }
         .accessibilityIdentifier("highlight.map")
     }
 
@@ -98,8 +102,9 @@ struct StoryMapCard: View {
     private func peekDive(_ d: Dive) -> some View {
         NavigationLink(value: Route.dive(d.id)) {
             VStack(alignment: .leading, spacing: 2) {
-                if let photo = MapSpots.peekPicture(d, in: store.data) {
-                    FileThumb(id: photo, side: 120)
+                let photos = MapSpots.peekPictures(d, in: store.data)
+                if !photos.isEmpty {
+                    PeekPhotos(ids: photos, diveID: d.id, current: Binding(get: { page[d.id] }, set: { page[d.id] = $0 }))
                 } else {
                     // No photo: the water sign in its place, so every dive looks the same size.
                     RoundedRectangle(cornerRadius: 8).fill(Look.field).frame(width: 120, height: 120)
@@ -113,9 +118,38 @@ struct StoryMapCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        #if os(macOS)
+        // A mouse cannot swipe: small arrows page through the photos, outside the link so a click on them does not open the dive.
+        .overlay(alignment: .top) { macArrows(d) }
+        #endif
         .accessibilityLabel("Dive of \(d.day.isEmpty ? "a day not said" : Day.shown(d.day)). Opens the dive.")
         .accessibilityIdentifier("highlight.peek.\(d.id)")
     }
+
+    #if os(macOS)
+    @ViewBuilder private func macArrows(_ d: Dive) -> some View {
+        let ids = MapSpots.peekPictures(d, in: store.data)
+        if ids.count > 1 {
+            let i = ids.firstIndex(of: page[d.id] ?? "") ?? 0
+            HStack {
+                arrow("chevron.left", label: "Photo before", on: i > 0) { page[d.id] = ids[i - 1] }
+                Spacer(minLength: 0)
+                arrow("chevron.right", label: "Next photo", on: i < ids.count - 1) { page[d.id] = ids[i + 1] }
+            }
+            .padding(.horizontal, 3)
+            .frame(width: 120, height: 120)
+        }
+    }
+    private func arrow(_ symbol: String, label: String, on: Bool, go: @escaping () -> Void) -> some View {
+        Button { withAnimation { go() } } label: {
+            Image(systemName: symbol).font(.caption.weight(.bold)).foregroundStyle(.white)
+                .frame(width: 22, height: 22).background(.black.opacity(0.55), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .opacity(on ? 1 : 0).disabled(!on)
+        .help(label).accessibilityLabel(label)
+    }
+    #endif
 
     private func placingBar(_ d: Dive) -> some View {
         HStack(spacing: 8) {
@@ -144,9 +178,21 @@ struct StoryMapCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     PinMark(number: p.number, chosen: chosen == p.number)
-                    Text(verbatim: p.place.isEmpty ? "Pin \(p.number)" : p.place).font(.subheadline.weight(.semibold))
+                    if p.place.isEmpty {
+                        Text(verbatim: "Pin \(p.number)").font(.subheadline.weight(.semibold))
+                    } else {
+                        // A named place: a tap shows every dive of the project there, also from other pins with that name.
+                        Button { placeOpen = (placeOpen == p.number ? nil : p.number) } label: {
+                            Label(p.place, systemImage: placeOpen == p.number ? "chevron.down.circle.fill" : "chevron.right.circle.fill")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Tint.rose.color)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Shows every dive in this place.")
+                        .accessibilityIdentifier("highlight.place.\(p.number)")
+                    }
                     Text(verbatim: StoryRules.diveWord(p.diveIDs.count)).font(.footnote).foregroundStyle(Look.quiet)
                 }
+                if placeOpen == p.number { placePanel(p, pins: pins) }
                 ForEach(p.diveIDs, id: \.self) { id in if let d = byID[id] { row(d, word: "Move") } }
             }
             .padding(4)
@@ -158,6 +204,26 @@ struct StoryMapCard: View {
             Text("Not on the map yet").font(.subheadline.weight(.semibold)).foregroundStyle(Look.quiet).padding(.top, 4)
             ForEach(loose) { d in row(d, word: "Place") }
         }
+    }
+
+    /// "Dives in this place": every dive of this project written at the pin's place name, oldest first; each opens the dive.
+    private func placePanel(_ p: MapSpots.Pin, pins: [MapSpots.Pin]) -> some View {
+        let here = MapSpots.divesAt(place: p.place, in: dives)
+        let pinCount = pins.filter { MapSpots.nameKey($0.place) == MapSpots.nameKey(p.place) }.count
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: "mappin.and.ellipse").foregroundStyle(Tint.rose.color)
+                Text(verbatim: "Dives in \(p.place)").font(.subheadline.weight(.semibold))
+                Text(verbatim: StoryRules.diveWord(here.count) + (pinCount > 1 ? " · \(pinCount) pins" : "")).font(.footnote).foregroundStyle(Look.quiet)
+                Spacer(minLength: 4)
+                Button("Close") { placeOpen = nil }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("highlight.place.close")
+            }
+            ForEach(here) { d in StoryDiveRow(dive: d) }
+        }
+        .padding(6)
+        .background(Tint.rose.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("highlight.placePanel")
     }
 
     private func row(_ d: Dive, word: String) -> some View {
@@ -193,6 +259,42 @@ struct StoryMapCard: View {
         if store.files.isWaitingForCloud(map.fileName) { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
         // About 2,700 px (the thumbnail side is in points, times 3): the names on the map stay readable, the memory light.
         image = await Task.detached(priority: .utility) { Pictures.thumbnail(url: url, ext: ext, side: 900) }.value
+    }
+}
+
+/// A dive's photos in the tapped-pin panel: swipe to page through them; "2 of 3" shows where you are.
+/// A tap (not a swipe) still opens the dive, through the link around it.
+struct PeekPhotos: View {
+    let ids: [String]
+    let diveID: String
+    @Binding var current: String?
+
+    var body: some View {
+        let index = ids.firstIndex(of: current ?? "") ?? 0
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 0) {
+                ForEach(ids, id: \.self) { id in FileThumb(id: id, side: 120) }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $current)
+        // A photo taken away while the panel is open: start again at the first, so the count and the picture agree.
+        .onChange(of: ids) { current = ids.first }
+        .scrollDisabled(ids.count < 2)
+        .frame(width: 120, height: 120)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(alignment: .bottomTrailing) {
+            let count = MapSpots.photoCount(index, of: ids.count)
+            if !count.isEmpty {
+                Text(verbatim: count).font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(.black.opacity(0.55), in: Capsule())
+                    .padding(4)
+                    .accessibilityIdentifier("highlight.peek.count.\(diveID)")
+            }
+        }
+        .accessibilityValue(MapSpots.photoCount(index, of: ids.count))
     }
 }
 

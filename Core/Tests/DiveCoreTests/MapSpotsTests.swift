@@ -73,3 +73,40 @@ final class MapSpotsSummaryTests: XCTestCase {
         XCTAssertEqual(MapSpots.summary(data), .init(projects: 2, dives: 2, onMap: 1))
     }
 }
+
+final class MapSpots08Tests: XCTestCase {
+    private func dive(_ id: String, _ day: String) -> Dive { var d = Dive(); d.id = id; d.day = day; return d }
+
+    func testSummaryNamesTheProjectDivedLast() {
+        var data = AppData()
+        let a = dive("a", "2014-05-01"), b = dive("b", "2016-02-10"), c = dive("c", "")
+        data.dives = [a, b, c]
+        var p1 = Highlight(); p1.kind = HighlightKind.exploration.rawValue; p1.title = "Mol Balam"; p1.diveIDs = ["a", "c"]
+        var p2 = Highlight(); p2.kind = HighlightKind.exploration.rawValue; p2.title = "Box Ek"; p2.diveIDs = ["b"]
+        var p3 = Highlight(); p3.kind = HighlightKind.exploration.rawValue; p3.title = "Bil's Tigre"
+        data.highlights = [p1, p2, p3]
+        let s = MapSpots.summary(data)
+        XCTAssertEqual(s.lastProject, "Box Ek")
+        XCTAssertEqual(s.lastYear, "2016")
+        data.highlights = [p3]
+        XCTAssertNil(MapSpots.summary(data).lastProject, "no dated dive, no last project")
+    }
+
+    func testDivesAtPlaceGroupsByNameAcrossPins() {
+        var x = dive("x", "2013-03-05"), y = dive("y", "2013-03-02"), z = dive("z", "2013-03-03"), w = dive("w", "2013-03-04")
+        MapSpots.set(&x, x: 0.2, y: 0.2, place: "Blue Hall")
+        MapSpots.set(&y, x: 0.7, y: 0.7, place: " blue hall ")   // another pin, same name
+        MapSpots.set(&z, x: 0.2, y: 0.2, place: "Station 14")
+        w.details[MapSpots.placeKey] = "Blue Hall"               // a name but no spot: not on the map
+        let at = MapSpots.divesAt(place: "Blue Hall", in: [x, y, z, w])
+        XCTAssertEqual(at.map(\.id), ["y", "x"])
+        XCTAssertTrue(MapSpots.divesAt(place: "  ", in: [x, y]).isEmpty)
+    }
+
+    func testPhotoCountOnlyWhenThereAreSeveral() {
+        XCTAssertEqual(MapSpots.photoCount(0, of: 3), "1 of 3")
+        XCTAssertEqual(MapSpots.photoCount(5, of: 3), "3 of 3")
+        XCTAssertEqual(MapSpots.photoCount(0, of: 1), "")
+        XCTAssertEqual(MapSpots.photoCount(0, of: 0), "")
+    }
+}

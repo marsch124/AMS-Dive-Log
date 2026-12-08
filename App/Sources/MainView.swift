@@ -140,7 +140,10 @@ struct BoardView: View {
         // The cave projects: how many, and how many of their dives sit on a map. Only once there is a project.
         let proj = MapSpots.summary(d)
         if proj.projects > 0 {
-            out.append(Tile(key: "projects", title: "Projects", figure: Num.grouped(proj.projects), line: "\(Num.grouped(proj.onMap)) of \(Num.count(proj.dives, "dive", "dives")) on the map", symbol: "map", route: .part(.highlights)))
+            // Second line: the project dived last, e.g. "Last: Box Ek · 2016".
+            let last = proj.lastProject.map { "Last: \($0)" + (proj.lastYear.isEmpty ? "" : " · \(proj.lastYear)") }
+            let line = ["\(Num.grouped(proj.onMap)) of \(Num.count(proj.dives, "dive", "dives")) on the map", last ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
+            out.append(Tile(key: "projects", title: "Projects", figure: Num.grouped(proj.projects), line: line, symbol: "map", route: .part(.highlights)))
         }
         out.append(Tile(key: "highlights", title: "Highlights", figure: Num.grouped(d.live(d.highlights).count), symbol: Part.highlights.symbol, route: .part(.highlights)))
         out.append(Tile(key: "sites", title: "Dive sites", figure: Num.grouped(d.live(d.sites).count), symbol: Part.sites.symbol, route: .part(.sites)))
@@ -216,7 +219,12 @@ struct BoardView: View {
                 if !t.figure.isEmpty { Text(verbatim: t.figure).font(.title.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6) }
             }
             Text(t.title).font(.subheadline.weight(.bold)).lineLimit(2)
-            if !t.line.isEmpty { Text(verbatim: t.line).font(.footnote.weight(.medium)).lineLimit(2).opacity(0.85) }
+            if t.line.contains("\n") {
+                // Two short lines (the Projects tile): each stays on one line; a long name shrinks a little, then shortens in the middle.
+                ForEach(t.line.components(separatedBy: "\n"), id: \.self) { l in
+                    Text(verbatim: l).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle).opacity(0.85)
+                }
+            } else if !t.line.isEmpty { Text(verbatim: t.line).font(.footnote.weight(.medium)).lineLimit(2).opacity(0.85) }
         }
         .foregroundStyle(tint.ink)
         .frame(maxWidth: .infinity, minHeight: 58, maxHeight: .infinity, alignment: .topLeading)
