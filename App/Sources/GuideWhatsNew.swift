@@ -6,6 +6,18 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.10.2", date: "15 December 2026", groups: [
+            WhatsNewGroup(title: "Changed", lines: [
+                "How it works: 22 pictures in 13 parts are new photos of today's screens (board, a dive's page, logging a dive, numbers, old logbooks, highlights, settings, dive sites, trips, freediving, planning, medical, the keys on the Mac). Before, several showed older screens without the search box, the drawn profile or the newer cards.",
+                "How it works: three more pictures (25 in these parts now) - a third one for a dive's page (photos from this day, buddy signature), a third one for Settings (the board, bring in and help) and a second one for Trips (the emergency card).",
+                "How it works: more lines have their own numbered circle. Before, 89 lines in these 13 parts had one; now 98. New circles: board 8 to 9 (search box, To check), logging a dive 10 to 11 (Same as the last dive), a dive's page 7 to 9 (pre-dive check, drawn profile, photos from this day), old logbooks 8 to 9 (Check one after another), trips 2 to 3 (emergency card), settings 8 to 11 (share with your partner, monthly reminder, weather for older dives).",
+                "How it works: in some parts the lines changed order so that the lines with a circle come first, in the order of the pictures. In Settings the two lines about hiding tiles are now one line (12 lines before, 11 now).",
+                "Every circle was checked against its picture and moved where the screen had changed.",
+            ]),
+            WhatsNewGroup(title: "Fixed", lines: [
+                "The written specification said version 0.9 at the top; it now says 0.10.2. It also listed the Option-Command keys for old logbook pages and the freediving Log a session key as still wrong; both were already right, and the list now says so. Your dives are untouched.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.10.1", date: "9 December 2026", groups: [
             WhatsNewGroup(title: "Fixed", lines: [
                 "The All keys window now fits the screen. Before, on an iPhone it was cut off on the left and right. Now the cards stand one under the other and scroll when they are tall. On a wide iPad they stand in two columns as before, and the Mac window is unchanged.",
