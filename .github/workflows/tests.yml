@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 jobs:
   rules:
-    runs-on: macos-15
+    runs-on: macos-26   # 25 Dec 2026: macos-15 has an older Swift that no longer builds this code
     steps:
       - uses: actions/checkout@v4
       - name: Rule tests (DiveCore)
