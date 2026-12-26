@@ -1,4 +1,4 @@
-# AMS Dive Log - specification (version 0.10.2)
+# AMS Dive Log - specification (version 0.10.3)
 
 Platforms: iPhone, iPad (iOS 26) and Mac (macOS 26). SwiftUI. Built with XcodeGen (`project.yml`).
 Rules live in the Swift package `Core/Sources/DiveCore` (no screens; `swift test --package-path Core`). Screens live in `App/Sources`.
@@ -272,3 +272,12 @@ Stored fields (all added, older copies keep them): `Dive.checklist` [ChecklistIt
 ## 18. Version 0.10.1 (9 Dec 2026): the All keys window fits every screen
 - AMS-Keys 1.1.3 (revision 74875a1): the page measures its room. 656 points or more = two columns as on the Mac; 440 up to 656 = two columns only if every line fits whole, else one; under 440 (every iPhone) = one column that scrolls when tall. Before (1.1.2) an iPhone showed it cut left and right. The Mac window is unchanged (iOS-only code in the package).
 - How it works › Keys line says two columns or one. No new mark or colour meaning, no new data rule, so no new test. Looked at on iPhone 17 Pro and iPad Pro 11, day and night. Data format unchanged (3).
+
+## 19. Version 0.10.3 (26 Dec 2026): reminders
+- `NoticeQueue`: notifications change on one serial background queue; only ids no longer wanted are removed, the rest are replaced in place.
+- `KitNotifier.scheduleAll` (app comes to the front; the shared file's state changes; the reminders change, here or on another device; Due soon opens; permission just given): all live reminders at once. A `kit.reminder.` notification without a live reminder is cleared, but only once the shared file has been read. Nothing while a newer version saved the file.
+- `NoticePermissionLine`: refused = a line; never asked = a line and the button "Allow notifications" (`notices.allow`). Read again on every return to the app.
+- `NoticesInFront` (set at launch): a reminder shows while the app is open.
+- Each change also asks the system to stay awake until it is done, and keeps the planned ids on the device (`noticeQueue.planned`), so old ones can be removed even when the system does not say what waits.
+- Monthly copy reminder: 30 days after the last copy at 10:00; when that has passed, the next 10:00 to come.
+- A failed add shows "The notification could not be changed: <why>". Data format unchanged (3).

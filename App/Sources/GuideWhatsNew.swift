@@ -6,6 +6,18 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.10.3", date: "26 December 2026", groups: [
+            WhatsNewGroup(title: "Fixed: reminders", lines: [
+                "Fixed: a reminder that is still wanted is never taken away first any more. Before, the app took all planned reminders away and set them again, so closing it at that moment could lose some. Now each one is replaced in its place.",
+                "Fixed: planning reminders no longer holds up the screen when the system is slow to answer. Before, the app could stand still for a moment. Now it happens in the background, one change after the other.",
+                "Fixed: when you allow notifications, all your reminders are set at once. Before, only the one you had open was set, and the others waited until you opened Due soon again.",
+                "Fixed: a reminder made, changed or removed on another device is followed here when you open the app, and at once while it is open. Before, only when you opened Due soon, and the notification of a removed one stayed.",
+                "Fixed: a reminder that comes while the app is open now shows. Before, it was dropped without a word.",
+                "Fixed: the monthly safety copy reminder could be set for ten o'clock on a day when ten had already passed, and then never came. Now it comes at the next ten o'clock.",
+                "New: next to the monthly reminder in Settings, and in a reminder itself, the app says when notifications are off. If the device was never asked, there is a button Allow notifications. Before, the switch looked on and nothing came.",
+                "New: if a notification could not be changed, the app says so and why. Your dives are untouched.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.10.2", date: "15 December 2026", groups: [
             WhatsNewGroup(title: "Changed", lines: [
                 "How it works: 22 pictures in 13 parts are new photos of today's screens (board, a dive's page, logging a dive, numbers, old logbooks, highlights, settings, dive sites, trips, freediving, planning, medical, the keys on the Mac). Before, several showed older screens without the search box, the drawn profile or the newer cards.",

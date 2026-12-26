@@ -1,5 +1,6 @@
 import SwiftUI
 import DiveCore
+import UserNotifications
 
 @main
 struct DiveLogApp: App {
@@ -18,6 +19,7 @@ struct DiveLogApp: App {
         #if DEBUG
         StoreDrill.runIfAsked()     // "-storeDrill:<result file>": runs the saving code against real files, then quits
         #endif
+        UNUserNotificationCenter.current().delegate = NoticesInFront.shared
     }
 
     var body: some Scene {
@@ -28,8 +30,12 @@ struct DiveLogApp: App {
                 .preferredColorScheme(.dark)
                 .onChange(of: phase) { _, p in
                     // Coming back to the app: fetch what another device saved. Leaving it: write at once.
-                    if p == .active { store.syncNow(); EmergencyLockScreen.refresh(store); if ShareFolder.isSet { ShareFolder.sync(store) } } else if p == .background { store.saveNow() }
+                    if p == .active { store.syncNow(); KitNotifier.scheduleAll(store); EmergencyLockScreen.refresh(store); if ShareFolder.isSet { ShareFolder.sync(store) } } else if p == .background { store.saveNow() }
                 }
+                // The logbook has just been read (or iCloud answered): the reminders follow it.
+                .onChange(of: store.fileState) { KitNotifier.scheduleAll(store) }
+                // One was made, changed or removed, here or on another device.
+                .onChange(of: store.data.reminders) { KitNotifier.scheduleAll(store) }
                 #if os(macOS)
                 .frame(minWidth: 760, minHeight: 520)
                 .onAppear { // test-run-only: "-windowSize:1312x848"

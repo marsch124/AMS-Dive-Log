@@ -18,28 +18,79 @@ enum KitNotifier {
         default: return false
         }
     }
-    /// Sets (or clears) the notification of one reminder. Does nothing when the device has not allowed notifications.
-    static func schedule(_ r: Reminder) {
-        if RunMode.isUITest { return }
-        Task {
-            let c = UNUserNotificationCenter.current()
-            c.removePendingNotificationRequests(withIdentifiers: [id(r)])
-            let day = KitRules.notifyDay(r)
-            guard !r.isRemoved, !day.isEmpty, day >= Day.today, let date = Day.date(day) else { return }
-            let s = await c.notificationSettings()
-            guard s.authorizationStatus == .authorized || s.authorizationStatus == .provisional else { return }
-            var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Europe/Stockholm")!
-            var parts = cal.dateComponents([.year, .month, .day], from: date); parts.hour = 9; parts.minute = 0
-            parts.timeZone = cal.timeZone
-            let content = UNMutableNotificationContent()
-            content.title = "Dive Log"
-            content.body = KitRules.notificationText(r)
-            try? await c.add(UNNotificationRequest(identifier: id(r), content: content, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+    /// Whether the device lets Dive Log remind: yes, refused, or not asked yet.
+    enum Permission { case on, off, notAsked }
+    static func permission() async -> Permission {
+        if RunMode.isUITest { return .on }
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .denied: return .off
+        case .notDetermined: return .notAsked
+        default: return .on
         }
     }
-    static func cancel(_ r: Reminder) {
+    /// The notification a reminder asks for; nil when it asks for none (any more).
+    private static func request(_ r: Reminder) -> UNNotificationRequest? {
+        let day = KitRules.notifyDay(r)
+        guard !r.isRemoved, !day.isEmpty, day >= Day.today, let date = Day.date(day) else { return nil }
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Europe/Stockholm")!
+        var parts = cal.dateComponents([.year, .month, .day], from: date); parts.hour = 9; parts.minute = 0
+        parts.timeZone = cal.timeZone
+        let content = UNMutableNotificationContent()
+        content.title = "Dive Log"
+        content.body = KitRules.notificationText(r)
+        return UNNotificationRequest(identifier: id(r), content: content, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
+    }
+    /// Says it when a notification could not be set.
+    @MainActor static func tell(_ store: Store?) -> @MainActor (String?) -> Void {
+        { [weak store] problem in
+            if let problem { store?.showToast("The notification could not be changed: \(problem)") }
+        }
+    }
+    /// Sets (or clears) the notification of one reminder.
+    @MainActor static func schedule(_ r: Reminder, _ store: Store?) {
         if RunMode.isUITest { return }
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id(r)])
+        let mine = id(r)
+        NoticeQueue.replace([request(r)].compactMap { $0 }, mine: { $0 == mine }, known: [mine], done: tell(store))
+    }
+    /// Every reminder this device knows of, as it stands now. What is no longer asked for is cleared, but only once the
+    /// shared logbook has been read: until then another device may know of more.
+    @MainActor static func scheduleAll(_ store: Store) {
+        guard !RunMode.isUITest, !store.needsUpdate else { return }
+        let wanted = store.data.live(store.data.reminders).compactMap(request)
+        let read = store.fileState == .ready
+        guard read || !wanted.isEmpty else { return }
+        NoticeQueue.replace(wanted, mine: { read && $0.hasPrefix("kit.reminder.") }, done: tell(store))
+    }
+    @MainActor static func cancel(_ r: Reminder, _ store: Store?) {
+        if RunMode.isUITest { return }
+        let mine = id(r)
+        NoticeQueue.replace([], mine: { $0 == mine }, known: [mine], done: tell(store))
+    }
+}
+
+/// One line (and a button, when the device was never asked) where a reminder is on but this device would stay silent.
+struct NoticePermissionLine: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.scenePhase) private var phase
+    /// Read again when it changes: the screen has just asked.
+    var asked = 0
+    var allowed: () -> Void = {}
+    @State private var state = KitNotifier.Permission.on
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            switch state {
+            case .on: EmptyView()
+            case .off:
+                Text("Notifications are off for Dive Log on this device, so the reminder shows only here. Turn them on in the device's Settings.").font(.footnote).foregroundStyle(Look.quiet)
+            case .notAsked:
+                Text("This device has not been asked yet, so the reminder shows only here.").font(.footnote).foregroundStyle(Look.quiet)
+                Button { Task { if await KitNotifier.askOnce() { KitNotifier.scheduleAll(store); allowed() }; state = await KitNotifier.permission() } }
+                    label: { Label("Allow notifications", systemImage: "bell") }.buttonStyle(SmallButtonStyle()).accessibilityIdentifier("notices.allow")
+            }
+        }
+        .task(id: asked) { state = await KitNotifier.permission() }
+        .onChange(of: phase) { _, p in if p == .active { Task { state = await KitNotifier.permission() } } }     // back from the device's Settings
     }
 }
 
@@ -93,9 +144,9 @@ struct KitDueScreen: View {
         .sheet(item: $editor) { KitReminderEditor(reminderID: $0.reminderID) }
         .onAppear {
             // Other devices may have changed a reminder: keep this device's notifications in step.
-            for r in store.data.live(store.data.reminders) { KitNotifier.schedule(r) }
+            KitNotifier.scheduleAll(store)
             // A look-back reminder whose session was removed is not left behind.
-            for r in KitFollowUp.orphans(store.data) { KitNotifier.cancel(r); store.remove(r.id, in: \.reminders) }
+            for r in KitFollowUp.orphans(store.data) { KitNotifier.cancel(r, store); store.remove(r.id, in: \.reminders) }
         }
     }
 
@@ -163,8 +214,8 @@ struct KitDueScreen: View {
     private func done(_ r: Reminder) {
         let n = KitRules.finished(r)
         store.put(n, in: \.reminders, action: n.doneDay.isEmpty ? "moved to the next day" : "done")
-        KitNotifier.schedule(n)
-        store.showToast(n.doneDay.isEmpty ? "Moved to \(Day.shown(n.dueDay))" : "Done") { [weak store] in store?.put(r, in: \.reminders, action: "put back"); KitNotifier.schedule(r) }
+        KitNotifier.schedule(n, store)
+        store.showToast(n.doneDay.isEmpty ? "Moved to \(Day.shown(n.dueDay))" : "Done") { [weak store] in store?.put(r, in: \.reminders, action: "put back"); KitNotifier.schedule(r, store) }
     }
 
     /// Done on a look-back is ticked on the SESSION (the one truth); saving the session makes its reminder follow.
@@ -183,7 +234,8 @@ struct KitReminderEditor: View {
     let reminderID: String?
     @State private var r = Reminder()
     @State private var loaded = false
-    @State private var notAllowed = false
+    /// Raised when the device has just been asked.
+    @State private var asked = 0
     static let kinds: [(value: String, title: String)] = [("medical", "Medical check"), ("insurance", "Insurance"), ("membership", "Membership"), ("licence", "Licence"),
                                                            ("firstAid", "First aid and oxygen training"), ("followUp", "Follow-up"), ("other", "Something else")]
     var body: some View {
@@ -208,14 +260,15 @@ struct KitReminderEditor: View {
                 if r.remind {
                     IntRow("Remind", value: $r.remindDays, unit: "days before")
                     Text(KitRules.isPrivateKind(r.kind) ? "The notification says only \"A reminder from Dive Log\"." : "The notification shows the words above.").font(.footnote).foregroundStyle(Look.quiet)
-                    if notAllowed { Text("Notifications are off for Dive Log on this device. Turn them on in the device's Settings; until then the reminder shows only here.").font(.footnote) }
+                    NoticePermissionLine(asked: asked)
                 }
             }
             if reminderID != nil { Button { remove() } label: { Label("Remove this reminder", systemImage: "minus.circle") }.buttonStyle(SmallButtonStyle()) }
         }
         .onChange(of: r.remind) { _, on in
-            // The only moment the device is asked for permission.
-            if on { Task { notAllowed = !(await KitNotifier.askOnce()) && !RunMode.isUITest; if r.remindDays == 0 { r.remindDays = 7 } } } else { notAllowed = false }
+            // The only moment the device is asked for permission. Once allowed, every reminder is set, also those that
+            // came from another device or were saved while the question was still open.
+            if on { Task { let ok = await KitNotifier.askOnce(); asked += 1; if r.remindDays == 0 { r.remindDays = 7 }; if ok { KitNotifier.scheduleAll(store) } } }
         }
         .onAppear {
             guard !loaded else { return }; loaded = true
@@ -223,13 +276,13 @@ struct KitReminderEditor: View {
             else { r.kind = "other"; r.diverID = store.me?.id ?? ""; r.dueDay = Day.adding(Day.today, months: 1) ?? Day.today }
         }
     }
-    private func save() { store.put(r, in: \.reminders); KitNotifier.schedule(r) }
+    private func save() { store.put(r, in: \.reminders); KitNotifier.schedule(r, store) }
     private func remove() {
         let removed = store.data.reminders.first(where: { $0.id == r.id }) ?? r
-        KitNotifier.cancel(removed)
+        KitNotifier.cancel(removed, store)
         store.remove(removed.id, in: \.reminders)
         // Undo puts the reminder back AND sets its notification again.
-        store.showToast("Reminder removed") { [weak store] in store?.put(removed, in: \.reminders, action: "put back"); KitNotifier.schedule(removed) }
+        store.showToast("Reminder removed") { [weak store] in store?.put(removed, in: \.reminders, action: "put back"); KitNotifier.schedule(removed, store) }
         dismiss()
     }
 }

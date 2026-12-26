@@ -345,6 +345,8 @@ struct DiveCheckCard: View {
 
 struct CopyReminderRow: View {
     @EnvironmentObject var store: Store
+    /// Raised when the device has just been asked.
+    @State private var asked = 0
     var body: some View {
         let last = SafetyCopyReminder.lastCopyDate(store)
         VStack(alignment: .leading, spacing: 4) {
@@ -355,8 +357,9 @@ struct CopyReminderRow: View {
             }
             ToggleRow("Remind me once a month to make a copy", isOn: Binding(
                 get: { !store.data.settings.copyReminderOff },
-                set: { on in store.updateSettings { $0.copyReminderOff = !on }; SafetyCopyReminder.schedule(store, ask: on) }))
+                set: { on in store.updateSettings { $0.copyReminderOff = !on }; SafetyCopyReminder.schedule(store, ask: on) { asked += 1 } }))
                 .accessibilityIdentifier("settings.copyReminder")
+            if !store.data.settings.copyReminderOff { NoticePermissionLine(asked: asked) { SafetyCopyReminder.schedule(store) } }
             if CopyReminder.due(last: last) && !store.data.settings.copyReminderOff {
                 Label("Over a month since the last copy: make one now.", systemImage: "clock.badge.exclamationmark").font(.subheadline).foregroundStyle(Tint.amber.color)
             }
@@ -372,24 +375,30 @@ enum SafetyCopyReminder {
         store.safetyCopies.compactMap { (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }.max()
     }
     /// One notification 30 days after the last copy, at 10:00. Cleared when the reminder is off.
-    @MainActor static func schedule(_ store: Store, ask: Bool = false) {
+    /// `told` is called once the device was asked.
+    @MainActor static func schedule(_ store: Store, ask: Bool = false, told: (() -> Void)? = nil) {
         if RunMode.isUITest { return }
         let off = store.data.settings.copyReminderOff
         let last = lastCopyDate(store) ?? Date()
-        Task {
-            let c = UNUserNotificationCenter.current()
-            c.removePendingNotificationRequests(withIdentifiers: [id])
-            guard !off else { return }
-            if ask { guard await KitNotifier.askOnce() else { return } }
-            let s = await c.notificationSettings()
-            guard s.authorizationStatus == .authorized || s.authorizationStatus == .provisional else { return }
+        if off { NoticeQueue.replace([], mine: { $0 == id }, known: [id], done: KitNotifier.tell(store)); return }
+        Task { @MainActor in
+            if ask {
+                let allowed = await KitNotifier.askOnce()
+                told?()
+                guard allowed else { return }
+                KitNotifier.scheduleAll(store)
+            }
+            guard !store.data.settings.copyReminderOff else { return }      // switched off while the device asked
             var when = Calendar.current.date(byAdding: .day, value: 30, to: last) ?? Date()
-            if when < Date() { when = Date().addingTimeInterval(3600) }
+            // At 10:00 on that day, or the next 10:00 still to come (a moment that has passed never rings).
+            let ten = { (d: Date) in Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: d) ?? d }
+            if ten(when) <= Date() { when = ten(Date()) > Date() ? Date() : Date().addingTimeInterval(86_400) }
             var parts = Calendar.current.dateComponents([.year, .month, .day], from: when); parts.hour = 10
             let content = UNMutableNotificationContent()
             content.title = "Dive Log"
             content.body = "Time for this month's safety copy of your logbook."
-            try? await c.add(UNNotificationRequest(identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+            NoticeQueue.replace([UNNotificationRequest(identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))],
+                                mine: { $0 == id }, done: KitNotifier.tell(store))
         }
     }
 }
