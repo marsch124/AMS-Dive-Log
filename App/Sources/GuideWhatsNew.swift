@@ -6,6 +6,16 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.10.4", date: "1 January 2027", groups: [
+            WhatsNewGroup(title: "New: search in long lists", lines: [
+                "New: a long list now opens with a search box on top. Before: a menu you had to scroll. Now: type a few letters and press the name. Short lists are menus as before.",
+                "This is so, once there are more than 10 names, for: Place (a dive and a plan), Safety diver, Person from People (a highlight's team), Dive centre (a trip), Certificate it led to, Start the checklists from, and the book or map in Side by side.",
+                "Agency, Course, Course level taught, and Level on a diver's certificate, open with the search: these lists have more than 10 lines.",
+                "Kind of paper, and the Kind of a piece of gear (11 choices each), open with the search too.",
+                "New: Buddies, Guide, Dive centre, Instructor, Teacher, People and Others: with more than 10 people the page shows only the ones you picked, and a button \"Pick…\" that opens everyone with a search box and ticks. Before: every person stood on the page as a button.",
+                "New: \"Pick from the life list\" gets the search box once more than 10 kinds are left; the Latin name and the group are searched too.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.10.3", date: "26 December 2026", groups: [
             WhatsNewGroup(title: "Fixed: reminders", lines: [
                 "Fixed: a reminder that is still wanted is never taken away first any more. Before, the app took all planned reminders away and set them again, so closing it at that moment could lose some. Now each one is replaced in its place.",

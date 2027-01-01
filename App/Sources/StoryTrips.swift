@@ -183,7 +183,8 @@ struct TripEditor: View {
                     TextRow("Boat", text: $draft.boat)
                     ChoiceRow("Dive centre", selection: $draft.centreID,
                               options: store.data.live(store.data.contacts).filter { $0.roles.contains(ContactRole.centre.rawValue) || $0.id == draft.centreID }
-                                  .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }.map { ($0.id, $0.name) }, none: "None")
+                                  .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }.map { ($0.id, $0.name) }, none: "None",
+                              details: DivePicks.peopleTwins(store.data.live(store.data.contacts)))
                 }
             }
             Card {

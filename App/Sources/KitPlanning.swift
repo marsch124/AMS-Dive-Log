@@ -335,7 +335,8 @@ struct KitPlanEditor: View {
                 TextRow("Name", text: $p.title, prompt: "Old mine, level 4").accessibilityIdentifier("planEditor.title")
                 FieldGrid {
                     ChoiceRow("Kind", selection: $p.kind, options: [("dive", "Planned dive"), ("day", "Dive day"), ("trip", "Trip")], none: nil)
-                    ChoiceRow("Place", selection: $p.siteID, options: store.data.live(store.data.sites).sorted { $0.name < $1.name }.map { ($0.id, $0.name) }, none: "Not one of my places")
+                    ChoiceRow("Place", selection: $p.siteID, options: store.data.live(store.data.sites).sorted { $0.name < $1.name }.map { ($0.id, $0.name) }, none: "Not one of my places",
+                              details: DivePicks.siteTwins(store.data.live(store.data.sites)))
                 }
                 DayRow("Day", day: $p.day)
                 FieldBox(name: "Divers") {

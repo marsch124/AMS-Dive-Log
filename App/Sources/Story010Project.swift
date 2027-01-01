@@ -204,7 +204,7 @@ private struct Story010TeamEditor: View {
                 Heading("Team", symbol: "person.3.fill")
                 KitEditableList(items: $team, addWord: "Add a person", make: { TeamMember() }) { $m in
                     VStack(alignment: .leading, spacing: 4) {
-                        ChoiceRow("Person from People", selection: $m.contactID, options: contacts.map { ($0.id, $0.name) }, none: "Someone not in People")
+                        ChoiceRow("Person from People", selection: $m.contactID, options: contacts.map { ($0.id, $0.name) }, none: "Someone not in People", details: DivePicks.peopleTwins(contacts))
                         if m.contactID.isEmpty { TextRow("Name", text: $m.name) }
                         FieldBox(name: "Role") {
                             Flow(spacing: 6) {

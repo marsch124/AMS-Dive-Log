@@ -101,7 +101,8 @@ struct SessionEditor: View {
             Card {
                 Heading("Buddies and safety", symbol: "person.2")
                 ContactsRow(name: "Buddies", ids: $s.buddyIDs, roles: [.buddy])
-                ChoiceRow("Safety diver", selection: $s.safetyID, options: store.data.live(store.data.contacts).sorted { $0.name < $1.name }.map { ($0.id, $0.name) }, none: "Nobody")
+                ChoiceRow("Safety diver", selection: $s.safetyID, options: store.data.live(store.data.contacts).sorted { $0.name < $1.name }.map { ($0.id, $0.name) }, none: "Nobody",
+                          details: DivePicks.peopleTwins(store.data.live(store.data.contacts)))
             }
             Card {
                 NoteRow("Notes", text: $s.notes)

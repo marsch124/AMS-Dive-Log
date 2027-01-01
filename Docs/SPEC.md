@@ -1,4 +1,4 @@
-# AMS Dive Log - specification (version 0.10.3)
+# AMS Dive Log - specification (version 0.10.4)
 
 Platforms: iPhone, iPad (iOS 26) and Mac (macOS 26). SwiftUI. Built with XcodeGen (`project.yml`).
 Rules live in the Swift package `Core/Sources/DiveCore` (no screens; `swift test --package-path Core`). Screens live in `App/Sources`.
@@ -281,3 +281,14 @@ Stored fields (all added, older copies keep them): `Dive.checklist` [ChecklistIt
 - Each change also asks the system to stay awake until it is done, and keeps the planned ids on the device (`noticeQueue.planned`), so old ones can be removed even when the system does not say what waits.
 - Monthly copy reminder: 30 days after the last copy at 10:00; when that has passed, the next 10:00 to come.
 - A failed add shows "The notification could not be changed: <why>". Data format unchanged (3).
+
+## 20. Version 0.10.4 (1 Jan 2027): search in long lists
+- `SearchPick.swift` (the list shared by his apps, unchanged) and `Picks.swift` (this app's use of it). Search on top, ready to type in; every typed word must be in the name or the second line; names that begin with it come first; capitals and accents do not matter. Popover on iPad and Mac, sheet on iPhone with Cancel (Done where several are ticked). On a keyboard: arrows, Enter, Escape.
+- Long = more than 10 names (not counting the "Not said" line). Up to 10 the old menu stays.
+- `ChoiceRow` (every menu row of one choice): the same button, opening the list when long. The first line ("Not said", "Not one of my places", "Nobody", "None", "Someone not in People", "None yet", "Nothing, empty plan") stays on top. A chosen value that is not in the list is shown on the button as before and kept until another is picked. Identifier `choice-<field name>`; the list uses `-search`, `-row-<name>`.
+- Places with the same name show region and country on a second line; people with the same name show what they are and where (Safety diver, Person from People, Dive centre).
+- Fixed lists with 11 lines get it too: "Kind of paper" and the gear "Kind". So does "Level" on a diver's certificate (14 levels); for instructor, first aid and gas blender papers it has 5 or fewer and stays a menu. Every fixed list with 10 or fewer stays a menu.
+- `ContactsRow`: more than 10 people = only the picked ones stand on the page (press one to take it off) and "Pick…" (`people-<field name>`) opens everyone, with ticks; the second line shows the roles. The same people as before are offered (by role), by name.
+- Sea life "Pick from the life list" (`sealife-pick`) and the book or map menu in Side by side (`pages-book`): the list when more than 10.
+- Escape and Command-S of the page wait while a list is open (Mac, and a keyboard on iPad); each list button has its own flag. Picking what is chosen already changes nothing.
+- Data format unchanged (3).

@@ -53,6 +53,8 @@ struct DiveEditor: View {
 
     // MARK: Body
 
+    @State private var openLists: Set<String> = []
+    private var listOpen: Bool { !openLists.isEmpty }
     var body: some View {
         Group {
             if !ready {
@@ -105,6 +107,7 @@ struct DiveEditor: View {
             Button("Remove", role: .destructive) { setPartner(false) }
             Button("Keep", role: .cancel) {}
         } message: { Text("Their number, depth, time, gas and notes on this dive will not be saved.") }
+        .environment(\.pickOpen, $openLists)
         .accessibilityIdentifier("editor.dive")
     }
 
@@ -113,12 +116,12 @@ struct DiveEditor: View {
         HStack(spacing: 6) {
             Button("Cancel") { reset(afterSave: nil) }
                 .buttonStyle(LogbookCancelStyle())
-                .keyboardShortcut(.cancelAction)
+                .keyboardShortcut(listOpen ? nil : .cancelAction)
                 .accessibilityIdentifier("editor.cancel")
             Button("Save") { saveEmbedded() }
                 .buttonStyle(MainButtonStyle())
                 .disabled(!hasAnything || store.needsUpdate)
-                .keyboardShortcut("s", modifiers: .command)
+                .keyboardShortcut(listOpen ? nil : KeyboardShortcut("s", modifiers: .command))
                 .accessibilityIdentifier("editor.save")
         }
     }

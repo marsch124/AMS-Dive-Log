@@ -276,7 +276,13 @@ struct LogbookSeaLifeEditor: View {
             }
             if ids.isEmpty { Text("Nothing seen yet.").font(.footnote).foregroundStyle(Look.quiet) }
             let rest = all.filter { !ids.contains($0.id) }
-            if !rest.isEmpty {
+            if DivePicks.isLong(rest.count) {
+                PickOpener(items: rest.map { PickItem(id: $0.id, name: $0.name, detail: [$0.latin, $0.group].filter { !$0.isEmpty }.joined(separator: " · ")) },
+                           key: "sealife-pick", pick: { ids.append($0) }) {
+                    Label("Pick from the life list", systemImage: "magnifyingglass")
+                }
+                .buttonStyle(SmallButtonStyle())
+            } else if !rest.isEmpty {
                 Menu {
                     ForEach(rest) { s in Button(s.name) { ids.append(s.id) } }
                 } label: {

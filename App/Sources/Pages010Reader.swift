@@ -54,6 +54,7 @@ struct Pages010SideBySide: View {
     let startPage: Int
     @State private var other = ""
 
+    @State private var openLists: Set<String> = []
     var body: some View {
         NavigationStack {
             let ids = candidates()
@@ -70,9 +71,10 @@ struct Pages010SideBySide: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("pages.sideBySide.done") } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(openLists.isEmpty ? .cancelAction : nil).accessibilityIdentifier("pages.sideBySide.done") } }
             .onAppear { if other.isEmpty { other = ids.first { $0 != startFileID } ?? startFileID } }
         }
+        .environment(\.pickOpen, $openLists)
         .preferredColorScheme(.dark)
         #if os(macOS)
         .frame(minWidth: 980, minHeight: 680)
@@ -103,12 +105,18 @@ private struct Pages010Pane: View {
     @State private var ready = false
     var body: some View {
         VStack(spacing: 6) {
-            Menu {
-                ForEach(choices, id: \.self) { id in
-                    Button(title(id)) { fileID = id; page = 1; zoom = 1 }
-                }
-            } label: { Label(title(fileID), systemImage: "book").lineLimit(1).frame(maxWidth: .infinity) }
-                .buttonStyle(SmallButtonStyle())
+            if DivePicks.isLong(choices.count) {
+                PickOpener(items: choices.map { PickItem(id: $0, name: title($0)) }, chosen: [fileID], key: "pages-book",
+                           pick: { fileID = $0; page = 1; zoom = 1 }) { Label(title(fileID), systemImage: "book").lineLimit(1).frame(maxWidth: .infinity) }
+                    .buttonStyle(SmallButtonStyle())
+            } else {
+                Menu {
+                    ForEach(choices, id: \.self) { id in
+                        Button(title(id)) { fileID = id; page = 1; zoom = 1 }
+                    }
+                } label: { Label(title(fileID), systemImage: "book").lineLimit(1).frame(maxWidth: .infinity) }
+                    .buttonStyle(SmallButtonStyle())
+            }
             if let ref = store.data.file(fileID), let url = store.fileURL(fileID) {
                 let isPDF = ref.ext.lowercased() == "pdf"
                 let p = isPDF ? min(max(page, 1), max(count, 1)) : 1

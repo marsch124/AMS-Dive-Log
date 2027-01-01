@@ -201,6 +201,8 @@ struct FormSheet<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.partTint) private var tint
     @EnvironmentObject private var store: Store
+    @State private var openLists: Set<String> = []   // while a search list is open, Escape and ⌘S wait for it
+    private var listOpen: Bool { !openLists.isEmpty }
     var body: some View {
         #if os(macOS)
         // On the Mac the system draws grey bars round a sheet; here the title and the buttons sit on the deep blue.
@@ -216,13 +218,14 @@ struct FormSheet<Content: View>: View {
             Divider().overlay(Look.line)
             HStack(spacing: 8) {
                 Spacer()
-                Button("Cancel") { dismiss() }.buttonStyle(SheetCancelStyle()).frame(width: 120).keyboardShortcut(.cancelAction).accessibilityIdentifier("form.cancel")
-                Button(saveWord) { onSave(); dismiss() }.buttonStyle(MainButtonStyle()).frame(width: 120).disabled(!canSave || store.needsUpdate).keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("form.save")
+                Button("Cancel") { dismiss() }.buttonStyle(SheetCancelStyle()).frame(width: 120).keyboardShortcut(listOpen ? nil : .cancelAction).accessibilityIdentifier("form.cancel")
+                Button(saveWord) { onSave(); dismiss() }.buttonStyle(MainButtonStyle()).frame(width: 120).disabled(!canSave || store.needsUpdate).keyboardShortcut(listOpen ? nil : KeyboardShortcut("s", modifiers: .command)).accessibilityIdentifier("form.save")
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
         }
         .background(Look.bg)
         .preferredColorScheme(.dark)
+        .environment(\.pickOpen, $openLists)
         .frame(minWidth: 560, idealWidth: 640, minHeight: 520, idealHeight: 680)
         #else
         NavigationStack {
@@ -238,10 +241,11 @@ struct FormSheet<Content: View>: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("form.cancel") }
-                    ToolbarItem(placement: .confirmationAction) { Button(saveWord) { onSave(); dismiss() }.disabled(!canSave || store.needsUpdate).keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("form.save") }
+                    ToolbarItem(placement: .confirmationAction) { Button(saveWord) { onSave(); dismiss() }.disabled(!canSave || store.needsUpdate).keyboardShortcut(listOpen ? nil : KeyboardShortcut("s", modifiers: .command)).accessibilityIdentifier("form.save") }
                 }
         }
         .preferredColorScheme(.dark)
+        .environment(\.pickOpen, $openLists)
         #endif
     }
 }
@@ -379,27 +383,38 @@ struct ChoiceRow: View {
     @Binding var selection: String
     let options: [(value: String, title: String)]
     var none: String? = "Not said"
-    init(_ name: String, selection: Binding<String>, options: [(value: String, title: String)], none: String? = "Not said") {
-        self.name = name; _selection = selection; self.options = options; self.none = none
+    /// A quiet second line in the long list, to tell two same names apart.
+    /// Worked out only when the list opens.
+    private let details: () -> [String: String]
+    init(_ name: String, selection: Binding<String>, options: [(value: String, title: String)], none: String? = "Not said",
+         details: @autoclosure @escaping () -> [String: String] = [:]) {
+        self.name = name; _selection = selection; self.options = options; self.none = none; self.details = details
     }
     var body: some View {
         FieldBox(name: name) {
-            Menu {
-                if let none { Button(none) { selection = "" } }
-                ForEach(options, id: \.value) { o in Button(o.title) { selection = o.value } }
-            } label: {
-                HStack {
-                    Text(options.first { $0.value == selection }?.title ?? (selection.isEmpty ? (none ?? "Pick") : selection))
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Look.quiet)
-                }
-                .padding(.horizontal, 7).frame(minHeight: 32).background(Look.field, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
+            if DivePicks.isLong(options.count) {
+                PickOpener(items: DivePicks.choices(options, none: none, details: details()), chosen: [selection], key: "choice-\(name)", pick: { selection = $0 }) { shown }
+                    .buttonStyle(.plain)
+            } else {
+                Menu {
+                    if let none { Button(none) { selection = "" } }
+                    ForEach(options, id: \.value) { o in Button(o.title) { selection = o.value } }
+                } label: { shown }
+                .buttonStyle(.plain)
+                #if os(macOS)
+                .menuStyle(.borderlessButton)
+                #endif
+                .accessibilityIdentifier("choice-\(name)")
             }
-            .buttonStyle(.plain)
-            #if os(macOS)
-            .menuStyle(.borderlessButton)
-            #endif
         }
+    }
+    private var shown: some View {
+        HStack {
+            Text(options.first { $0.value == selection }?.title ?? (selection.isEmpty ? (none ?? "Pick") : selection)).lineLimit(2)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Look.quiet)
+        }
+        .padding(.horizontal, 7).frame(minHeight: 32).background(Look.field, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
     }
 }
 
@@ -534,7 +549,8 @@ struct SiteRow: View {
     var body: some View {
         let sites = store.data.live(store.data.sites).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         VStack(alignment: .leading, spacing: 6) {
-            ChoiceRow("Place", selection: $siteID, options: sites.map { ($0.id, $0.name) }, none: "Not one of my places")
+            ChoiceRow("Place", selection: $siteID, options: sites.map { ($0.id, $0.name) }, none: "Not one of my places",
+                      details: DivePicks.siteTwins(sites))
             if siteID.isEmpty { TextRow("Place as written", text: $siteName) }
         }
     }
@@ -550,14 +566,26 @@ struct ContactsRow: View {
         let all = store.data.live(store.data.contacts)
             .filter { c in roles.isEmpty || c.roles.contains { r in roles.map(\.rawValue).contains(r) } || ids.contains(c.id) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let long = DivePicks.isLong(all.count)
         FieldBox(name: name) {
             Flow {
-                ForEach(all) { c in
-                    Chip(title: c.name, on: ids.contains(c.id)) { if let i = ids.firstIndex(of: c.id) { ids.remove(at: i) } else { ids.append(c.id) } }
+                // Many people: only the picked ones stay on the page (press to take one off), the rest are behind "Pick…".
+                ForEach(long ? all.filter { ids.contains($0.id) } : all) { c in
+                    Chip(title: c.name, on: ids.contains(c.id)) { toggle(c.id) }
+                }
+                if long {
+                    PickOpener(items: all.map { c in PickItem(id: c.id, name: c.name, detail: c.roles.compactMap { ContactRole(rawValue: $0)?.title }.joined(separator: ", ")) },
+                               chosen: Set(ids), several: true, key: "people-\(name)", pick: toggle) {
+                        Label("Pick…", systemImage: "magnifyingglass")
+                    }
+                    .buttonStyle(SmallButtonStyle())
                 }
                 if all.isEmpty { Text("Add people in the People part first.").font(.footnote).foregroundStyle(Look.quiet) }
             }
         }
+    }
+    private func toggle(_ id: String) {
+        if let i = ids.firstIndex(of: id) { ids.remove(at: i) } else { ids.append(id) }
     }
 }
 
